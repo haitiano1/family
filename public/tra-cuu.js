@@ -41,6 +41,8 @@ const contacts = () => [
 // One inline link (first contact the shop set) or the row of contact buttons with icons.
 const contactLink = (text = 'Nhắn shop', type = 'btn') => { const first = contacts()[0]; return first ? `<a class="${type}" href="${escape(first.href)}" target="_blank" rel="noopener noreferrer">${escape(text)}</a>` : ''; };
 const contactButtons = () => { if (seller) return `<p class="seller-help">${SELLER_HELP}</p>`; const list = contacts(); return list.length ? `<div class="contacts">${list.map(c => `<a class="btn contact ${c.key}" href="${escape(c.href)}" target="_blank" rel="noopener noreferrer">${icons[c.key]}<span>${escape(c.text)}</span></a>`).join('')}</div>` : ''; };
+// Shop page, plan expired: Gia hạn buttons go straight to the shop's Zalo / Facebook (the CTV page keeps its own text).
+const renewButtons = () => { const list = seller ? [] : contacts(); return list.length ? `<div class="contacts renew-cta">${list.map(c => `<a class="btn contact ${c.key}" href="${escape(c.href)}" target="_blank" rel="noopener noreferrer">${icons[c.key]}<span>${c.key === 'other' ? 'Gia hạn · ' + escape(c.text) : 'Gia hạn qua ' + escape(c.text)}</span></a>`).join('')}</div>` : ''; };
 function footer() {
   if (seller) { $('#foot').innerHTML = `<p>${SELLER_HELP}</p>`; return; }
   $('#foot').innerHTML = (shop.help_text ? `<p>${escape(shop.help_text)}</p>` : '') + (contacts().length ? `<p>Cần hỗ trợ? Nhắn shop qua</p>${contactButtons()}` : '');
@@ -224,12 +226,15 @@ function calmCard(item) {
   return `<section class="card status ${expired ? 'stop' : 'done'}">
       <div class="status-meta"><span class="live">${expired ? 'Hết hạn' : 'Đang hoạt động'}</span></div>
       <h1>${expired ? `Gói đã hết hạn ${Math.abs(item.days_left)} ngày` : 'Shop chưa ghi nhận lỗi từ nhóm này'}</h1>
-      <p class="status-sub">${expired ? 'Gia hạn xong, thông tin mới hiện ngay trên trang này.' : 'Nhóm của bạn hoạt động bình thường. Bạn không cần làm gì thêm.'}</p>
+      <p class="status-sub">${expired ? (renewButtons() ? 'Nhắn shop để chọn gói và thanh toán. Gia hạn xong, thông tin mới hiện ngay trên trang này.' : 'Gia hạn xong, thông tin mới hiện ngay trên trang này.') : 'Nhóm của bạn hoạt động bình thường. Bạn không cần làm gì thêm.'}</p>
+      ${expired ? renewButtons() : ''}
     </section>`
     + (handled ? note('Shop đã xử lý báo lỗi của bạn' + (item.problem.handled_at ? ' lúc ' + time(item.problem.handled_at) : ''), item.problem.handled_note || 'Mở lại YouTube để kiểm tra. Vẫn lỗi thì báo lại cho shop.', 'green') : '')
     + planCard(item)
     + (expired
-      ? `<section class="card"><h2>Gia hạn gói</h2><p class="muted">${seller ? 'Gia hạn xong, bạn tải lại trang này.' : 'Nhắn shop để chọn gói và thanh toán. Shop xác nhận xong, bạn tải lại trang này.'}</p>${contactButtons()}${open ? '' : `<button type="button" class="btn alert" data-act="problem-open" data-member="${item.member_ref}">Vẫn đang gia hạn mà mất Premium? Báo cho shop</button>`}</section>`
+      ? (seller || !renewButtons()
+        ? `<section class="card"><h2>Gia hạn gói</h2><p class="muted">${seller ? 'Gia hạn xong, bạn tải lại trang này.' : 'Nhắn shop để chọn gói và thanh toán. Shop xác nhận xong, bạn tải lại trang này.'}</p>${contactButtons()}${open ? '' : `<button type="button" class="btn alert" data-act="problem-open" data-member="${item.member_ref}">Vẫn đang gia hạn mà mất Premium? Báo cho shop</button>`}</section>`
+        : `<section class="card"><h2>Đã gia hạn mà vẫn mất Premium?</h2><p class="muted">Shop chưa cập nhật hạn mới thì báo để shop kiểm tra.</p>${open ? '' : `<button type="button" class="btn alert" data-act="problem-open" data-member="${item.member_ref}">Báo cho shop</button>`}</section>`)
       : `<section class="card"><h2>YouTube chưa hiện Premium?</h2><ul class="tips"><li>Kiểm tra YouTube đang đăng nhập đúng ${escape(data.email)}.</li><li>Đăng xuất YouTube rồi đăng nhập lại, đợi vài phút.</li></ul>${open ? '' : `<div class="actions"><button type="button" class="btn alert big" data-act="problem-open" data-member="${item.member_ref}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 2 20h20z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M12 10v4M12 17v.5" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>Báo mất Premium cho shop</button></div>`}</section>`)
     + (open ? problemForm(item) : '');
 }
