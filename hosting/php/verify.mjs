@@ -853,3 +853,21 @@ test('PHP lookup page: Family status, invite pool, bulk move, Gmail + code sign-
  state=await a('state');assert.equal(state.family_statuses.find(x=>x.family_id===s40.id).status,'scanned');const i40=state.issues.find(i=>i.id===c40.id);
  await a('issues/'+c40.id,'DELETE',{revision:i40.revision,expected_created_at:i40.created_at});state=await a('state');assert.equal(state.issues.some(i=>i.id===c40.id),false);assert.equal(state.family_statuses.find(x=>x.family_id===s40.id).status,'active');
 });
+test('PHP Thống kê sửa/xóa and Thu tiền kỳ hiện tại on MySQL',async()=>{
+ const f=await fixture();await f.login();const a=f.req;
+ const family=await a('families','POST',{name:'Family 77',manager_email:'stats77@example.com'},201);let state=await a('state');const today=state.today;
+ const m=await a('members','POST',{family_id:family.id,email:'pay77@example.com',customer_name:'Khách 77',joined_at:today,plan_months:3,payment_status:'unpaid',amount:0,membership_status:'new'},201);
+ state=await a('state');const before=state.members.find(x=>x.id===m.id);
+ await a('members/'+m.id+'/payment','POST',{revision:before.renewal_revision+1,amount:100000},409);await a('members/'+m.id+'/payment','POST',{revision:before.renewal_revision,amount:0},400);
+ assert.deepEqual(await a('members/'+m.id+'/payment','POST',{revision:before.renewal_revision,amount:100000,payment_status:'paid'}),{ok:true,purchase_updated:true});
+ state=await a('state');const after=state.members.find(x=>x.id===m.id);assert.deepEqual([after.joined_at,after.expires_at,after.payment_status,after.amount],[before.joined_at,before.expires_at,'paid',100000]);
+ let stats=await a('statistics?month=all');const p=stats.new_purchases.rows.find(r=>r.member_id===m.id);assert.deepEqual([p.amount,p.payment_status],[100000,'paid']);
+ await a('members/'+m.id+'/renewal','PATCH',{revision:after.renewal_revision,status:'paid',amount:50000,paid_at:today,plan_months:1,apply_now:true});
+ stats=await a('statistics?month=all');const h=stats.rows.find(r=>r.member_id===m.id);assert.equal(h.amount,50000);
+ await a('renewal-history/'+h.id,'PATCH',{amount:1,paid_at:'2999-01-01',note:''},400);assert.equal((await a('renewal-history/'+h.id,'PATCH',{amount:45000,paid_at:today,note:'Giảm'})).history.amount,45000);
+ await a('renewal-history/'+h.id,'DELETE');await a('renewal-history/'+h.id,'DELETE',undefined,404);await a('new-purchases/'+p.id,'DELETE');
+ stats=await a('statistics?month=all');assert.equal(stats.rows.some(r=>r.id===h.id),false);assert.equal(stats.new_purchases.rows.some(r=>r.id===p.id),false);
+ assert.deepEqual((await a('members/'+m.id+'/renewal-history')).history,[]);
+ const actions=(await a('journal')).entries.map(e=>e.action);for(const x of ['Sửa thanh toán khách','Sửa lượt gia hạn','Xóa lượt gia hạn','Xóa lượt mua mới'])assert.ok(actions.includes(x),x);
+ const backup=await a('backup');assert.ok(backup.tables.renewal_history.every(r=>r.deleted_at!==undefined)&&backup.tables.new_purchase_history.some(r=>r.deleted_at!==''));
+});

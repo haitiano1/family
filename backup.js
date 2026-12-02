@@ -37,6 +37,8 @@ export function restoreCustomers(db,data,fail) {
         if(data.version<4&&row&&typeof row==='object')row={...(table==='families'?{archived_at:''}:table==='other_purchases'?{plan_months:0}:table==='archived_customers'?{family_archive_id:null}:{}),...row};
         if(table==='other_purchases'&&data.version<9&&row&&typeof row==='object'&&!Object.hasOwn(row,'purchase_source'))row={...row,purchase_source:''};
         if(table==='family_invites'&&row&&typeof row==='object')row={sent_at:'',retired_at:'',recipients:'',...row};
+        // Thống kê sửa/xóa (0.32.26): files made before have no deleted_at; their rows are all live.
+        if(['renewal_history','new_purchase_history'].includes(table)&&row&&typeof row==='object')row={deleted_at:'',...row};
         if(table==='invite_mails'&&row&&typeof row==='object')row={auto_assign:0,...row};
         if(table==='family_statuses'&&row&&typeof row==='object')row={notice:'',notice_at:'',notice_video:'',notice_link:'',notice_link_note:'',...row};
         if (!row || typeof row!=='object' || columns.some(c=>!Object.hasOwn(row,c) || (row[c]!==null && !['string','number'].includes(typeof row[c])))) fail('Dữ liệu sao lưu thiếu trường hoặc sai định dạng.');

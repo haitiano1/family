@@ -55,12 +55,16 @@ try {
     if(preg_match('~^/api/import/(preview|commit)$~D',$route,$p)&&$method==='POST')reply(importCustomers($db,body(2000000),$p[1]==='commit',$c));
     if(preg_match('~^/api/members/(\d+)/transfer$~D',$route,$p)&&$method==='POST'){$r=transferMember($db,(int)$p[1],body());$moved=one($db,'SELECT family_id FROM members WHERE id=?',[(int)$p[1]]);if($moved)lookupAutoAssign($db,(int)$moved['family_id']);reply($r);}
     if(preg_match('~^/api/members/(\d+)/renewal(/apply)?$~D',$route,$p)&&$method===(isset($p[2])?'POST':'PATCH'))reply(renew($db,(int)$p[1],body(),isset($p[2])));
-    if(preg_match('~^/api/members/(\d+)/renewal-history$~D',$route,$p)&&$method==='GET'){if(!one($db,'SELECT id FROM members WHERE id=?',[(int)$p[1]]))fail('Không tìm thấy khách.',404);reply(['history'=>all($db,'SELECT * FROM renewal_history WHERE member_id=? ORDER BY id DESC',[(int)$p[1]])]);}
+    if(preg_match('~^/api/members/(\d+)/renewal-history$~D',$route,$p)&&$method==='GET'){if(!one($db,'SELECT id FROM members WHERE id=?',[(int)$p[1]]))fail('Không tìm thấy khách.',404);reply(['history'=>all($db,"SELECT * FROM renewal_history WHERE member_id=? AND deleted_at='' ORDER BY id DESC",[(int)$p[1]])]);}
+    // Thống kê: sửa/xóa một lượt gia hạn hoặc mua mới; thu tiền kỳ hiện tại của khách.
+    if(preg_match('~^/api/renewal-history/(\d+)$~D',$route,$p)&&in_array($method,['PATCH','DELETE'],true))reply($method==='PATCH'?editRenewalHistory($db,(int)$p[1],body()):deleteRenewalHistory($db,(int)$p[1]));
+    if(preg_match('~^/api/new-purchases/(\d+)$~D',$route,$p)&&in_array($method,['PATCH','DELETE'],true))reply($method==='PATCH'?editPurchaseHistory($db,(int)$p[1],body()):deletePurchaseHistory($db,(int)$p[1]));
+    if(preg_match('~^/api/members/(\d+)/payment$~D',$route,$p)&&$method==='POST')reply(recordMemberPayment($db,(int)$p[1],body()));
     if(preg_match('~^/api/archived-families/(\d+)$~D',$route,$p)&&$method==='DELETE')reply(deleteArchivedFamily($db,(int)$p[1],body()));
     if(preg_match('~^/api/archived-families/(\d+)/restore$~D',$route,$p)&&$method==='POST')reply(restoreFamily($db,(int)$p[1]));
     if(preg_match('~^/api/archives/(\d+)$~D',$route,$p)&&$method==='DELETE')reply(deleteArchive($db,(int)$p[1],body()));
     if(preg_match('~^/api/archives/(\d+)/restore$~D',$route,$p)&&$method==='POST')reply(restoreArchive($db,(int)$p[1],body()));
-    if(preg_match('~^/api/archives/(\d+)/history$~D',$route,$p)&&$method==='GET')reply(['history'=>all($db,'SELECT * FROM renewal_history WHERE archive_id=? ORDER BY id DESC',[(int)$p[1]])]);
+    if(preg_match('~^/api/archives/(\d+)/history$~D',$route,$p)&&$method==='GET')reply(['history'=>all($db,"SELECT * FROM renewal_history WHERE archive_id=? AND deleted_at='' ORDER BY id DESC",[(int)$p[1]])]);
     if(preg_match('~^/api/other-products(?:/(\d+))?$~D',$route,$p)&&in_array($method,['POST','PATCH','DELETE'],true)){
         $id=isset($p[1])?(int)$p[1]:null;
         if($method==='POST'&&!$id)reply(saveProduct($db,null,body()),201);
