@@ -357,7 +357,9 @@ document.addEventListener('click', async event => {
 window.addEventListener('hashchange', () => { if (!data && codeFromLink() && $('#code')) $('#code').value = codeFromLink(); });
 
 if (!seller) try { shop = (await call('info')).shop || {}; } catch { shop = {}; }
-// The customer page keeps its own heading; the shop name is still used elsewhere (Telegram, notes).
+// Shop page only: the heading and the tab show the shop name set in Tra cứu khách → Sửa thông tin (empty keeps
+// the old title). The CTV page (kiem-tra.html) keeps its own neutral heading and never gets the shop name.
+if (!seller) { const name = (shop.shop_name || '').trim(); $('#shop-name').textContent = name || 'Fix lỗi YouTube Premium'; if (name) document.title = name; }
 footer();
 try { const current = await call('me'); if (current.signed_in === false) loginView(); else render(current, false); }
 catch (error) { loginView(error.message); }

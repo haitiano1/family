@@ -291,7 +291,7 @@ test('hosted mode keeps admin APIs behind the access password while the lookup p
     const c = f.customer();
     assert.ok((await c('info')).shop);
     const sellerPage = await fetch(f.base + '/kiem-tra.html'); assert.equal(sellerPage.status, 200); const sellerHtml = await sellerPage.text();
-    assert.match(sellerHtml, /data-page="seller"/); assert.doesNotMatch(sellerHtml, /Fix lỗi Youtube Premium|icon-192/);
+    assert.match(sellerHtml, /data-page="seller"/); assert.doesNotMatch(sellerHtml, /Fix lỗi YouTube Premium|icon-192/i); assert.match(sellerHtml, /<span id="shop-name">Tra cứu Premium<\/span>/, 'the CTV page keeps its neutral heading');
     const sellerJoin = await fetch(f.base + '/api/lookup/guide-video/join-seller'); assert.equal(sellerJoin.status, 200); assert.ok((await sellerJoin.arrayBuffer()).byteLength > 100000);
     const response = await f.call('lookup/verify', 'POST', { email: 'nobody@example.com', code: 'AAAAAA' }, 401);
     assert.equal(response.response.headers.get('set-cookie'), null);
