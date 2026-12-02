@@ -157,5 +157,13 @@ check(lookupSaveTodo($db,$t1['id'],['done'=>true])['done_at']===$done['done_at']
 $e=lookupSaveTodo($db,$t1['id'],['text'=>'Gọi','due_on'=>'','done'=>false]);check([$e['text'],$e['due_on'],$e['done_at']]===['Gọi','',''],'todo edited');
 fails(fn()=>lookupSaveTodo($db,9999,['done'=>true]),404,'missing todo');check(lookupDeleteTodo($db,$t2['id'])===['ok'=>true],'todo deleted');fails(fn()=>lookupDeleteTodo($db,$t2['id']),404,'deleted twice');
 check(array_key_exists('todos',lookupAdminState($db))&&count(lookupAdminState($db)['todos'])===1,'todos in state');
+// Số tiền có sẵn: same rules as Node.
+check(lookupAmountPresets($db)===[],'no amount presets yet');
+check(lookupSaveAmountPresets($db,['amounts'=>[150000,'35000',35000]])['amounts']===[35000,150000],'amount presets sorted and unique');
+check(lookupAmountPresets($db)===[35000,150000]&&lookupAdminState($db)['amount_presets']===[35000,150000],'amount presets in state');
+foreach(['35000',[0],[-5],[1.5],[1000000001],['1e5'],[null],range(1000,1012)] as $bad)fails(fn()=>lookupSaveAmountPresets($db,['amounts'=>$bad]),400,'refused amount presets '.json_encode($bad));
+check(lookupAmountPresets($db)===[35000,150000],'a refused list changes nothing');
+check(lookupSaveAmountPresets($db,['amounts'=>[]])['amounts']===[]&&lookupAmountPresets($db)===[],'amount presets cleared');
+check(auditActionLabel('PATCH','/api/amount-presets')==='Sửa số tiền có sẵn','amount presets journal label');
 echo "ok\n";
 function auditActionLabel(string $m,string $r): string {require_once dirname(__DIR__).'/hosting/php/family-private/audit.php';return auditAction($m,$r);}

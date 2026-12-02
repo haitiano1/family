@@ -41,6 +41,8 @@ const contacts = () => [
 // One inline link (first contact the shop set) or the row of contact buttons with icons.
 const contactLink = (text = 'Nhắn shop', type = 'btn') => { const first = contacts()[0]; return first ? `<a class="${type}" href="${escape(first.href)}" target="_blank" rel="noopener noreferrer">${escape(text)}</a>` : ''; };
 const contactButtons = () => { if (seller) return `<p class="seller-help">${SELLER_HELP}</p>`; const list = contacts(); return list.length ? `<div class="contacts">${list.map(c => `<a class="btn contact ${c.key}" href="${escape(c.href)}" target="_blank" rel="noopener noreferrer">${icons[c.key]}<span>${escape(c.text)}</span></a>`).join('')}</div>` : ''; };
+// Shop page, plan expired: Gia hạn buttons go straight to the shop's Zalo / Facebook (the CTV page keeps its own text).
+const renewButtons = () => { const list = seller ? [] : contacts(); return list.length ? `<div class="contacts renew-cta">${list.map(c => `<a class="btn contact ${c.key}" href="${escape(c.href)}" target="_blank" rel="noopener noreferrer">${icons[c.key]}<span>${c.key === 'other' ? 'Gia hạn · ' + escape(c.text) : 'Gia hạn qua ' + escape(c.text)}</span></a>`).join('')}</div>` : ''; };
 function footer() {
   if (seller) { $('#foot').innerHTML = `<p>${SELLER_HELP}</p>`; return; }
   $('#foot').innerHTML = (shop.help_text ? `<p>${escape(shop.help_text)}</p>` : '') + (contacts().length ? `<p>Cần hỗ trợ? Nhắn shop qua</p>${contactButtons()}` : '');
@@ -188,8 +190,11 @@ function timelineCard(flow) {
   }).join('')}</ol></section>`;
 }
 function planCard(item) {
+  // The badge is the Family group's state (not the plan), so it says "Nhóm: …". Shown for expired plans too:
+  // some customers keep using the group while they wait to pay.
+  const group = `<span class="badge ${statusColors[item.status] || ''}">Nhóm: ${escape(familyStatusLabels[item.status] || item.status)}</span>`;
   return `<section class="card plan">
-    <div class="plan-name"><div><span class="label">Mail của bạn</span><strong>${escape(data.email)}</strong></div><span class="badge ${statusColors[item.status] || ''}">${escape(familyStatusLabels[item.status] || item.status)}</span></div>
+    <div class="plan-name"><div><span class="label">Mail của bạn</span><strong>${escape(data.email).replace('@', '<wbr>@')}</strong></div>${group}</div>
     <div><span class="label">Gói</span><strong>YouTube Premium</strong><span class="sub">${escape(plan(item))}</span></div>
     <div><span class="label">Hạn dùng</span><strong>${day(item.expires_at)}</strong>${expiryLine(item)}</div>
   </section>`;
@@ -222,12 +227,15 @@ function calmCard(item) {
   return `<section class="card status ${expired ? 'stop' : 'done'}">
       <div class="status-meta"><span class="live">${expired ? 'Hết hạn' : 'Đang hoạt động'}</span></div>
       <h1>${expired ? `Gói đã hết hạn ${Math.abs(item.days_left)} ngày` : 'Shop chưa ghi nhận lỗi từ nhóm này'}</h1>
-      <p class="status-sub">${expired ? 'Gia hạn xong, thông tin mới hiện ngay trên trang này.' : 'Nhóm của bạn hoạt động bình thường. Bạn không cần làm gì thêm.'}</p>
+      <p class="status-sub">${expired ? (renewButtons() ? 'Nhắn shop để chọn gói và thanh toán. Gia hạn xong, thông tin mới hiện ngay trên trang này.' : 'Gia hạn xong, thông tin mới hiện ngay trên trang này.') : 'Nhóm của bạn hoạt động bình thường. Bạn không cần làm gì thêm.'}</p>
+      ${expired ? renewButtons() : ''}
     </section>`
     + (handled ? note('Shop đã xử lý báo lỗi của bạn' + (item.problem.handled_at ? ' lúc ' + time(item.problem.handled_at) : ''), item.problem.handled_note || 'Mở lại YouTube để kiểm tra. Vẫn lỗi thì báo lại cho shop.', 'green') : '')
     + planCard(item)
-    + (expired
-      ? `<section class="card"><h2>Gia hạn gói</h2><p class="muted">${seller ? 'Gia hạn xong, bạn tải lại trang này.' : 'Nhắn shop để chọn gói và thanh toán. Shop xác nhận xong, bạn tải lại trang này.'}</p>${contactButtons()}${open ? '' : `<button type="button" class="btn alert" data-act="problem-open" data-member="${item.member_ref}">Vẫn đang gia hạn mà mất Premium? Báo cho shop</button>`}</section>`
+    // Shop page: an expired customer only gains the Gia hạn buttons on top; the rest works as for anyone (some pay
+    // after payday and keep using the group). The CTV page keeps its Gia hạn gói card.
+    + (expired && seller
+      ? `<section class="card"><h2>Gia hạn gói</h2><p class="muted">Gia hạn xong, bạn tải lại trang này.</p>${contactButtons()}${open ? '' : `<button type="button" class="btn alert" data-act="problem-open" data-member="${item.member_ref}">Vẫn đang gia hạn mà mất Premium? Báo cho shop</button>`}</section>`
       : `<section class="card"><h2>YouTube chưa hiện Premium?</h2><ul class="tips"><li>Kiểm tra YouTube đang đăng nhập đúng ${escape(data.email)}.</li><li>Đăng xuất YouTube rồi đăng nhập lại, đợi vài phút.</li></ul>${open ? '' : `<div class="actions"><button type="button" class="btn alert big" data-act="problem-open" data-member="${item.member_ref}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 2 20h20z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M12 10v4M12 17v.5" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>Báo mất Premium cho shop</button></div>`}</section>`)
     + (open ? problemForm(item) : '');
 }
@@ -357,7 +365,9 @@ document.addEventListener('click', async event => {
 window.addEventListener('hashchange', () => { if (!data && codeFromLink() && $('#code')) $('#code').value = codeFromLink(); });
 
 if (!seller) try { shop = (await call('info')).shop || {}; } catch { shop = {}; }
-// The customer page keeps its own heading; the shop name is still used elsewhere (Telegram, notes).
+// Shop page only: the heading and the tab show the shop name set in Tra cứu khách → Sửa thông tin (empty keeps
+// the old title). The CTV page (kiem-tra.html) keeps its own neutral heading and never gets the shop name.
+if (!seller) { const name = (shop.shop_name || '').trim(); $('#shop-name').textContent = name || 'Fix lỗi YouTube Premium'; if (name) document.title = name; }
 footer();
 try { const current = await call('me'); if (current.signed_in === false) loginView(); else render(current, false); }
 catch (error) { loginView(error.message); }

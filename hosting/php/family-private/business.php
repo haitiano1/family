@@ -21,6 +21,55 @@ function pendingPayment(array $m): bool {return !in_array($m['renewal_status'],[
 function recordNewPurchase(PDO $db,int $id): void {
     q($db,"INSERT INTO new_purchase_history(member_id,email,customer_name,contact,family_name,joined_at,expires_at,plan_months,payment_status,amount,note,created_at) SELECT m.id,m.email,m.customer_name,m.contact,f.name,m.joined_at,m.expires_at,m.plan_months,m.payment_status,m.amount,m.note,? FROM members m JOIN families f ON f.id=m.family_id WHERE m.id=? AND m.membership_status='new' AND NOT EXISTS(SELECT 1 FROM new_purchase_history h WHERE h.member_id=m.id)",[stamp(),$id]);
 }
+// Thống kê: fix or remove a recorded renewal / first purchase, and record the money of the current period.
+// Removal keeps the row with deleted_at: not counted, not listed, and a later customer edit cannot add the first
+// purchase again (recordNewPurchase only adds one when none exists). Mirrors history-edits.js of the Node build.
+function historyRow(PDO $db,string $table,int $id,string $label): array {$row=one($db,"SELECT * FROM `$table` WHERE id=?",[$id]);if(!$row||$row['deleted_at']!=='')fail("Không tìm thấy $label. Có thể đã bị xóa; tải lại trang.",404);return $row;}
+function historyAmount(mixed $value): int {if(!is_int($value)&&!(is_string($value)&&preg_match('/^\d{1,10}$/D',$value)))fail('Số tiền phải là số nguyên từ 0 đến 1 tỷ đồng.');return integer($value,0,1000000000,'Số tiền phải là số nguyên từ 0 đến 1 tỷ đồng.');}
+function editRenewalHistory(PDO $db,int $id,array $d): array {
+    return transaction($db,function()use($db,$id,$d){
+        $row=historyRow($db,'renewal_history',$id,'lượt gia hạn');$amount=historyAmount($d['amount']??null);$note=text($d['note']??'');
+        $paid=calendarDate($d['paid_at']??'');if($paid==='')fail('Nhập ngày nhận tiền.');if($paid>today())fail('Ngày nhận tiền không được ở tương lai.');
+        q($db,'UPDATE renewal_history SET amount=?,paid_at=?,note=? WHERE id=?',[$amount,$paid,$note,$id]);
+        logEntry($db,"Cá nhân: sửa lượt gia hạn #$id của {$row['email']}: {$row['amount']} → $amount VND, nhận tiền $paid");
+        return ['ok'=>true,'history'=>one($db,'SELECT * FROM renewal_history WHERE id=?',[$id])];
+    });
+}
+function deleteRenewalHistory(PDO $db,int $id): array {
+    return transaction($db,function()use($db,$id){
+        $row=historyRow($db,'renewal_history',$id,'lượt gia hạn');q($db,'UPDATE renewal_history SET deleted_at=? WHERE id=?',[stamp(),$id]);
+        logEntry($db,"Cá nhân: xóa lượt gia hạn #$id của {$row['email']} ({$row['amount']} VND) khỏi thống kê; hạn của khách giữ nguyên");return ['ok'=>true];
+    });
+}
+function editPurchaseHistory(PDO $db,int $id,array $d): array {
+    return transaction($db,function()use($db,$id,$d){
+        $row=historyRow($db,'new_purchase_history',$id,'lượt mua mới');$amount=historyAmount($d['amount']??null);$note=text($d['note']??'');
+        $status=$d['payment_status']??$row['payment_status'];if(!in_array($status,['unknown','unpaid','partial','paid'],true))fail('Trạng thái thanh toán không hợp lệ.');
+        q($db,'UPDATE new_purchase_history SET amount=?,payment_status=?,note=? WHERE id=?',[$amount,$status,$note,$id]);
+        logEntry($db,"Cá nhân: sửa lượt mua mới #$id của {$row['email']}: {$row['amount']} → $amount VND");
+        return ['ok'=>true,'purchase'=>one($db,'SELECT * FROM new_purchase_history WHERE id=?',[$id])];
+    });
+}
+function deletePurchaseHistory(PDO $db,int $id): array {
+    return transaction($db,function()use($db,$id){
+        $row=historyRow($db,'new_purchase_history',$id,'lượt mua mới');q($db,'UPDATE new_purchase_history SET deleted_at=? WHERE id=?',[stamp(),$id]);
+        logEntry($db,"Cá nhân: xóa lượt mua mới #$id của {$row['email']} ({$row['amount']} VND) khỏi thống kê; hồ sơ khách giữ nguyên");return ['ok'=>true];
+    });
+}
+// Money for the period the customer already has (bought, not yet paid): dates stay, and the first purchase of this
+// period in Khách mua mới gets the same amount, so revenue shows it.
+function recordMemberPayment(PDO $db,int $id,array $d): array {
+    return transaction($db,function()use($db,$id,$d){
+        $m=one($db,'SELECT * FROM members WHERE id=?',[$id]);if(!$m)fail('Không tìm thấy khách.',404);
+        if(!is_int($d['revision']??null)||$d['revision']!==$m['renewal_revision'])fail('Thông tin khách đã thay đổi. Đóng hộp thoại, tải lại trang rồi thử lại.',409);
+        $status=($d['payment_status']??'')?:'paid';if(!in_array($status,['paid','partial'],true))fail('Chọn Đã thanh toán đủ hoặc Thanh toán một phần.');
+        $amount=historyAmount($d['amount']??null);if($amount===0)fail('Nhập số tiền đã nhận.');
+        q($db,'UPDATE members SET payment_status=?,amount=?,renewal_revision=renewal_revision+1 WHERE id=?',[$status,$amount,$id]);
+        $synced=q($db,"UPDATE new_purchase_history SET payment_status=?,amount=? WHERE member_id=? AND joined_at=? AND deleted_at=''",[$status,$amount,$id,$m['joined_at']])->rowCount();
+        logEntry($db,"Cá nhân: thu tiền kỳ hiện tại khách #$id ({$m['email']}): $amount VND, ".($status==='paid'?'đã thanh toán đủ':'thanh toán một phần').'; hạn giữ nguyên '.($m['expires_at']?:'chưa đặt'));
+        return ['ok'=>true,'purchase_updated'=>$synced>0];
+    });
+}
 function renew(PDO $db,int $id,array $d,bool $apply): array {
     return transaction($db,function()use($db,$id,$d,$apply){
         $m=one($db,'SELECT m.*,f.name AS family_name FROM members m JOIN families f ON f.id=m.family_id WHERE m.id=?',[$id]);if (!$m) fail('Không tìm thấy khách.',404);
@@ -164,6 +213,8 @@ function restoreBackup(PDO $db,array $d): array {
                 if($d['version']<4)$row=[...($t==='families'?['archived_at'=>'']:($t==='other_purchases'?['plan_months'=>0]:($t==='archived_customers'?['family_archive_id'=>null]:[]))),...$row];
                 if($t==='other_purchases'&&$d['version']<9&&!array_key_exists('purchase_source',$row))$row['purchase_source']='';
                 if($t==='family_invites')$row=['sent_at'=>'','retired_at'=>'','recipients'=>'',...$row];
+                // Thống kê sửa/xóa (0.32.26): files made before have no deleted_at; their rows are all live.
+                if(in_array($t,['renewal_history','new_purchase_history'],true))$row=['deleted_at'=>'',...$row];
                 if($t==='invite_mails')$row=['auto_assign'=>0,...$row];
                 if($t==='family_statuses')$row=['notice'=>'','notice_at'=>'','notice_video'=>'','notice_link'=>'','notice_link_note'=>'',...$row];
                 foreach($columns as $c) if (!array_key_exists($c,$row) || (!is_null($row[$c]) && !is_string($row[$c]) && !is_int($row[$c]) && !is_float($row[$c]))) fail('Dữ liệu sao lưu thiếu trường hoặc sai định dạng.');

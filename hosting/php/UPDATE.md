@@ -1,3 +1,7 @@
+# 0.32.26 — Thu tiền giữ hạn, Thống kê có Sửa/Xóa, số tiền có sẵn
+
+Dùng **Cập nhật một chạm**. Dữ liệu cũ giữ nguyên; lần mở đầu tiên web tự thêm cột `deleted_at` vào Lịch sử gia hạn và Khách mua mới (dùng cho nút Xóa trong Thống kê). Bản sao lưu cũ vẫn khôi phục được.
+
 # 0.32.25 — Trang tra cứu cho khách của CTV
 
 Dùng **Cập nhật một chạm**. Không đổi dữ liệu. Thêm `public_html/kiem-tra.html` và video `family-private/guide-video-join-seller.php`.

@@ -18,5 +18,5 @@ function report(history,options,now,dateField,metric){
 export function summarizeRenewals(history,options={},now=new Date()){return report(history,options,now,'old_expires_at','renewals');}
 export function summarizeNewPurchases(history,options={},now=new Date()){return report(history,options,now,'joined_at','purchases');}
 export function renewalStatistics(db,options={},now=new Date()){
-  return {...summarizeRenewals(db.prepare('SELECT * FROM renewal_history').all(),options,now),new_purchases:summarizeNewPurchases(db.prepare('SELECT * FROM new_purchase_history').all(),{...options,page:options.new_page},now)};
+  return {...summarizeRenewals(db.prepare("SELECT * FROM renewal_history WHERE deleted_at=''").all(),options,now),new_purchases:summarizeNewPurchases(db.prepare("SELECT * FROM new_purchase_history WHERE deleted_at=''").all(),{...options,page:options.new_page},now)};
 }

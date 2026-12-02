@@ -28,5 +28,5 @@ function statisticsReport(array $history,array $options,DateTimeImmutable $now,s
 }
 function renewalStatistics(PDO $db,array $options=[],?DateTimeImmutable $now=null): array {
     $now=$now??new DateTimeImmutable('now');
-    return [...statisticsReport(all($db,'SELECT * FROM renewal_history'),$options,$now,'old_expires_at','renewals'),'new_purchases'=>statisticsReport(all($db,'SELECT * FROM new_purchase_history'),[...$options,'page'=>$options['new_page']??1],$now,'joined_at','purchases')];
+    return [...statisticsReport(all($db,"SELECT * FROM renewal_history WHERE deleted_at=''"),$options,$now,'old_expires_at','renewals'),'new_purchases'=>statisticsReport(all($db,"SELECT * FROM new_purchase_history WHERE deleted_at=''"),[...$options,'page'=>$options['new_page']??1],$now,'joined_at','purchases')];
 }

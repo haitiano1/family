@@ -120,6 +120,23 @@ function lookupSaveMessageTemplates(PDO $db,array $d): array {
         logEntry($db,'Cá nhân: sửa lời nhắn mẫu ('.count($list).' mẫu)');return ['ok'=>true,'templates'=>$list];
     });
 }
+// Số tiền có sẵn: amounts the shop taps to fill a money field. One row 'amount_presets', comma-separated, smallest first.
+const LOOKUP_AMOUNT_PRESETS_MAX=12;
+function lookupAmountPresets(PDO $db): array {
+    $row=one($db,"SELECT value FROM lookup_settings WHERE name='amount_presets'");if(!$row)return [];
+    return array_values(array_filter(array_map('intval',explode(',',(string)$row['value'])),fn($n)=>$n>0));
+}
+function lookupSaveAmountPresets(PDO $db,array $d): array {
+    $in=$d['amounts']??null;if(!is_array($in)||!array_is_list($in)||count($in)>LOOKUP_AMOUNT_PRESETS_MAX)fail('Tối đa '.LOOKUP_AMOUNT_PRESETS_MAX.' số tiền có sẵn.');
+    $list=[];
+    foreach($in as $v){$n=is_int($v)?$v:(is_string($v)&&preg_match('/^\d{1,10}$/D',$v)?(int)$v:null);if($n===null||$n<1||$n>1000000000)fail('Số tiền có sẵn cần là số nguyên từ 1 đến 1 tỷ đồng.');$list[$n]=$n;}
+    $list=array_values($list);sort($list);
+    return transaction($db,function()use($db,$list){
+        q($db,"DELETE FROM lookup_settings WHERE name='amount_presets'");
+        if($list)q($db,'INSERT INTO lookup_settings(name,value) VALUES (?,?)',['amount_presets',implode(',',$list)]);
+        logEntry($db,'Cá nhân: sửa số tiền có sẵn ('.count($list).' số)');return ['ok'=>true,'amounts'=>$list];
+    });
+}
 // ---- Video hướng dẫn: uploaded in base64 pieces of 768 KB, kept as family-private/media/<id>.video ----
 const LOOKUP_MEDIA_MAX=83886080,LOOKUP_MEDIA_CHUNK=786432;
 function lookupMediaPath(string $id,bool $part=false): string {return __DIR__.'/media/'.$id.($part?'.part':'.video');}
@@ -808,7 +825,7 @@ function lookupAdminState(PDO $db): array {
     return ['lookup_supported'=>true,'gmail_import'=>$gmail,'gmail_mailbox'=>$mailbox,'invite_base_email'=>LOOKUP_INVITE_MAIL_INBOX,'invite_mails'=>array_map(fn($r)=>[...$r,'id'=>(int)$r['id'],'family_id'=>(int)$r['family_id'],'auto_assign'=>(int)$r['auto_assign']],all($db,'SELECT id,family_id,email,created_at,auto_assign FROM invite_mails ORDER BY id')),'lookup_settings'=>lookupSettings($db),'family_statuses'=>all($db,'SELECT family_id,status,note,updated_at,revision,notice,notice_at,notice_video,notice_link,notice_link_note FROM family_statuses'),'media'=>array_map(fn($m)=>[...$m,'size'=>(int)$m['size']],all($db,'SELECT id,name,size FROM media WHERE ready=1')),'message_templates'=>lookupMessageTemplates($db),'invites'=>$invites,'moves'=>$moves,'lookup_codes'=>(object)$codes,
         // Open reports, and the ones handled in the last week for context.
         'customer_reports'=>array_map(fn($r)=>[...$r,'id'=>(int)$r['id'],'member_id'=>$r['member_id']===null?null:(int)$r['member_id'],'family_id'=>$r['family_id']===null?null:(int)$r['family_id'],'revision'=>(int)$r['revision']],all($db,"SELECT * FROM customer_reports WHERE handled_at='' OR handled_at>? ORDER BY id DESC LIMIT 300",[gmdate('Y-m-d\TH:i:s.000\Z',time()-604800)])),
-        'problem_reasons'=>LOOKUP_PROBLEM_REASONS,'telegram'=>lookupTelegramState($db),'todos'=>lookupTodoList($db)];
+        'problem_reasons'=>LOOKUP_PROBLEM_REASONS,'telegram'=>lookupTelegramState($db),'todos'=>lookupTodoList($db),'amount_presets'=>lookupAmountPresets($db)];
 }
 
 // ---- Public lookup (customer) ----
@@ -1012,6 +1029,7 @@ function lookupAdminRequest(PDO $db,string $route,string $method): void {
     if($route==='/api/moves'&&$method==='POST')reply(lookupBulkMove($db,body()));
     if(preg_match('~^/api/moves/(\d+)$~D',$route,$p)&&$method==='PATCH')reply(lookupUpdateMove($db,(int)$p[1],body()));
     if($route==='/api/message-templates'&&$method==='PATCH')reply(lookupSaveMessageTemplates($db,body()));
+    if($route==='/api/amount-presets'&&$method==='PATCH')reply(lookupSaveAmountPresets($db,body()));
     if($route==='/api/lookup-settings'&&$method==='PATCH')reply(lookupSaveSettings($db,body()));
     if($route==='/api/lookup-codes'&&$method==='POST')reply(lookupRotateCode($db,body()));
     if(preg_match('~^/api/customer-reports/(\d+)$~D',$route,$p)&&$method==='PATCH')reply(lookupHandleReport($db,(int)$p[1],body()));
@@ -1035,6 +1053,7 @@ function lookupAuditAction(string $method,string $route): string {
     if($route==='/api/moves')return 'Chuyển Family';
     if(preg_match('~^/api/moves/\d+$~D',$route))return 'Sửa chuyển nhóm';
     if($route==='/api/message-templates')return 'Sửa lời nhắn mẫu';
+    if($route==='/api/amount-presets')return 'Sửa số tiền có sẵn';
     if($route==='/api/lookup-settings')return 'Sửa trang tra cứu';
     if($route==='/api/lookup-codes')return 'Sửa mã tra cứu';
     if(preg_match('~^/api/customer-reports/\d+$~D',$route))return 'Xử lý khách báo lỗi';

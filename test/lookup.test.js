@@ -291,7 +291,7 @@ test('hosted mode keeps admin APIs behind the access password while the lookup p
     const c = f.customer();
     assert.ok((await c('info')).shop);
     const sellerPage = await fetch(f.base + '/kiem-tra.html'); assert.equal(sellerPage.status, 200); const sellerHtml = await sellerPage.text();
-    assert.match(sellerHtml, /data-page="seller"/); assert.doesNotMatch(sellerHtml, /Fix lỗi Youtube Premium|icon-192/);
+    assert.match(sellerHtml, /data-page="seller"/); assert.doesNotMatch(sellerHtml, /Fix lỗi YouTube Premium|icon-192/i); assert.match(sellerHtml, /<span id="shop-name">Tra cứu Premium<\/span>/, 'the CTV page keeps its neutral heading');
     const sellerJoin = await fetch(f.base + '/api/lookup/guide-video/join-seller'); assert.equal(sellerJoin.status, 200); assert.ok((await sellerJoin.arrayBuffer()).byteLength > 100000);
     const response = await f.call('lookup/verify', 'POST', { email: 'nobody@example.com', code: 'AAAAAA' }, 401);
     assert.equal(response.response.headers.get('set-cookie'), null);
@@ -1014,4 +1014,23 @@ test('Cho khách vào a prepared Family: its ready Gen mail links go to the cust
     const item = (await f.customer()('verify', 'POST', { email: 's2@example.com', code: state.lookup_codes['s2@example.com'] })).items[0];
     assert.equal(item.move.invite_url, inviteUrl(701));
   } finally { await f.close(); }
+});
+
+test('số tiền có sẵn: saved sorted and unique, validated, kept in backups, never sent to the customer page', async () => {
+  const f = await server(), target = await server(); try {
+    const a = f.admin;
+    assert.deepEqual((await a('state')).amount_presets, []);
+    assert.deepEqual((await a('amount-presets', 'PATCH', { amounts: [150000, 35000, 35000, '100000'] })).amounts, [35000, 100000, 150000]);
+    assert.deepEqual((await a('state')).amount_presets, [35000, 100000, 150000]);
+    for (const amounts of ['35000', [0], [-5], [1.5], [1000000001], ['1e5'], [null], Array.from({ length: 13 }, (_, i) => 1000 + i)]) await a('amount-presets', 'PATCH', { amounts }, 400);
+    assert.deepEqual((await a('state')).amount_presets, [35000, 100000, 150000], 'a refused list changes nothing');
+    assert.ok((await a('journal')).entries.some(e => e.action === 'Sửa số tiền có sẵn' && e.actor === 'Cá nhân'));
+    assert.equal('amount_presets' in (await f.customer()('info')).shop, false);
+    const backup = await a('backup');
+    assert.ok(backup.tables.lookup_settings.some(r => r.name === 'amount_presets' && r.value === '35000,100000,150000'));
+    await target.admin('restore', 'POST', backup);
+    assert.deepEqual((await target.admin('state')).amount_presets, [35000, 100000, 150000], 'restored with the backup');
+    assert.deepEqual((await a('amount-presets', 'PATCH', { amounts: [] })).amounts, []);
+    assert.deepEqual((await a('state')).amount_presets, []);
+  } finally { await f.close(); await target.close(); }
 });

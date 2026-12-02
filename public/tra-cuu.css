@@ -191,7 +191,9 @@ main { padding-top: 22px; padding-bottom: 32px; display: flex; flex-direction: c
 
 /* Plan facts */
 .plan { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
-.plan-name { grid-column: 1 / -1; display: flex; align-items: center; justify-content: space-between; gap: 10px; padding-bottom: 12px; border-bottom: 1px solid var(--line); }
+.plan-name { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 10px; padding-bottom: 12px; border-bottom: 1px solid var(--line); }
+/* The mail keeps its line; the group badge drops under it when both do not fit. */
+.plan-name > div { flex: 1 1 210px; min-width: 0; }
 .plan-name strong { font-size: 17px; overflow-wrap: anywhere; }
 .label { display: block; color: var(--soft); font-size: 13px; }
 .plan strong { display: block; }
@@ -281,3 +283,6 @@ fieldset { margin: 0; padding: 0; border: 0; min-width: 0; display: grid; gap: 1
 
 /* Trang người bán (kiem-tra.html): one neutral line instead of the shop's contact buttons */
 .seller-help { margin: 4px 0 0; padding: 12px 14px; border-radius: 12px; background: var(--blue-tint); color: var(--blue-ink); font-weight: 600; }
+/* Hết hạn (trang của shop): nút Gia hạn qua Zalo / Facebook ngay trong thẻ đầu trang. */
+.renew-cta { margin-top: 16px; }
+.renew-cta .btn { min-height: 54px; font-size: 16px; }

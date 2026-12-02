@@ -35,6 +35,8 @@ try {
   const historyColumns = new Set(db.prepare('PRAGMA table_info(renewal_history)').all().map(c => c.name));
   for (const name of ['old_purchase_at','new_purchase_at']) if (!historyColumns.has(name)) db.exec(`ALTER TABLE renewal_history ADD COLUMN ${name} TEXT NOT NULL DEFAULT ''`);
   if (!historyColumns.has('archive_id')) db.exec('ALTER TABLE renewal_history ADD COLUMN archive_id INTEGER');
+  // Thống kê: a removed renewal keeps its row with deleted_at (not counted, not listed).
+  if (!historyColumns.has('deleted_at')) db.exec("ALTER TABLE renewal_history ADD COLUMN deleted_at TEXT NOT NULL DEFAULT ''");
   if (currentVersion < 9) db.prepare("UPDATE members SET declined_at=? WHERE renewal_status='declined' AND declined_at=''").run(new Date().toISOString());
   db.exec(`CREATE TABLE IF NOT EXISTS archived_customers (id INTEGER PRIMARY KEY,original_member_id INTEGER NOT NULL,email TEXT NOT NULL,customer_name TEXT NOT NULL,family_name TEXT NOT NULL,manager_email TEXT NOT NULL,snapshot TEXT NOT NULL,archived_at TEXT NOT NULL,reason TEXT NOT NULL,restored_at TEXT,restored_by TEXT,restored_member_id INTEGER);
   CREATE TABLE IF NOT EXISTS other_purchases (id INTEGER PRIMARY KEY,product TEXT NOT NULL,customer_name TEXT NOT NULL,email TEXT NOT NULL,contact TEXT NOT NULL,joined_at TEXT NOT NULL,expires_at TEXT NOT NULL,payment_status TEXT NOT NULL,amount INTEGER NOT NULL,note TEXT NOT NULL,created_at TEXT NOT NULL);
@@ -51,6 +53,7 @@ try {
   if(!db.prepare('PRAGMA table_info(vault_items)').all().some(c=>c.name==='family_id'))db.exec('ALTER TABLE vault_items ADD COLUMN family_id INTEGER REFERENCES families(id)');
   db.exec('CREATE UNIQUE INDEX IF NOT EXISTS vault_family_link ON vault_items(family_id)');
   db.exec(`CREATE TABLE IF NOT EXISTS new_purchase_history(id INTEGER PRIMARY KEY,member_id INTEGER UNIQUE REFERENCES members(id) ON DELETE SET NULL,archive_id INTEGER,email TEXT NOT NULL,customer_name TEXT NOT NULL,contact TEXT NOT NULL,family_name TEXT NOT NULL,joined_at TEXT NOT NULL,expires_at TEXT NOT NULL,plan_months INTEGER NOT NULL,payment_status TEXT NOT NULL,amount INTEGER NOT NULL,note TEXT NOT NULL,created_at TEXT NOT NULL);`);
+  if (!db.prepare('PRAGMA table_info(new_purchase_history)').all().some(c => c.name === 'deleted_at')) db.exec("ALTER TABLE new_purchase_history ADD COLUMN deleted_at TEXT NOT NULL DEFAULT ''");
   // Tra cứu & chuyển nhóm: additive tables only, so user_version stays 16 and older builds still open the file.
   db.exec(`CREATE TABLE IF NOT EXISTS family_statuses(id INTEGER PRIMARY KEY,family_id INTEGER NOT NULL UNIQUE REFERENCES families(id) ON DELETE CASCADE,status TEXT NOT NULL DEFAULT 'active',note TEXT NOT NULL DEFAULT '',updated_at TEXT NOT NULL,revision INTEGER NOT NULL DEFAULT 0,notice TEXT NOT NULL DEFAULT '',notice_at TEXT NOT NULL DEFAULT '');
   CREATE TABLE IF NOT EXISTS family_invites(id INTEGER PRIMARY KEY,family_id INTEGER NOT NULL REFERENCES families(id) ON DELETE CASCADE,label TEXT NOT NULL DEFAULT '',url TEXT NOT NULL,sent_on TEXT NOT NULL DEFAULT '',revision INTEGER NOT NULL DEFAULT 0,created_at TEXT NOT NULL,updated_at TEXT NOT NULL,sent_at TEXT NOT NULL DEFAULT '');

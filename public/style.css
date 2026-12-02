@@ -567,7 +567,7 @@ code { background: #f0f4fa; color: #3c5679; padding: 3px 6px; border-radius: 5px
 .quick-links > a > svg { width: 17px; height: 17px; margin-left: auto; color: #6f86a5; flex: 0 0 auto; }
 .dashboard-grid { margin-bottom: 22px; }
 .date-cell, .date-value, .numeric, .money-cell, .money { font-variant-numeric: tabular-nums; }
-.date-value { font-size: 13px; color: var(--ink-strong); }
+.date-value { font-size: 13px; color: var(--ink-strong); white-space: nowrap; }
 .money-cell, .money { color: #294f7c; }
 .money { font-weight: 700; }
 .form-field { min-width: 0; }
@@ -700,6 +700,11 @@ code { background: #f0f4fa; color: #3c5679; padding: 3px 6px; border-radius: 5px
 .lookup-callout > div { flex: 1 1 260px; }
 .lookup-table td[data-column="invite"] { min-width: 220px; max-width: 360px; white-space: normal; }
 .lookup-url { max-width: 340px; white-space: normal; word-break: break-all; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 11px; }
+@media (max-width: 760px) {
+  /* Phone cards: the invite cell holds a mail and a long link, so it takes the full width instead of running into the Family column. */
+  .lookup-table td[data-column="invite"] { grid-column: 1 / -1; min-width: 0; max-width: none; }
+  .lookup-table .lookup-url { max-width: none; }
+}
 .lookup-table td[data-column="state"] .subtext { white-space: normal; max-width: 260px; }
 .lookup-family-badge { display: inline-flex; margin-left: 8px; vertical-align: middle; }
 .lookup-warning { color: var(--red); }
@@ -787,11 +792,14 @@ td[data-column="actions"] .more-actions[open] > summary { margin-left: auto; wid
 tr:has(.more-actions[open]) > td { vertical-align: top; }
 .customer-info { min-width: 200px; max-width: 320px; }
 .customer-info .info-line { min-height: 24px; }
+/* The lookup code sits beside the name; when the name is long the code drops under it instead of breaking the name. */
+.customer-info .customer-name { flex-wrap: wrap; row-gap: 2px; }
 .customer-info .subtext { margin-top: 0; line-height: 1.5; }
 .customer-info .copy-info { width: 24px; height: 24px; min-height: 24px; padding: 3px; }
 .code-chip { flex: 0 0 auto; align-self: center; margin: 0; padding: 0 7px; min-height: 22px; border: 1px solid var(--border); border-radius: 6px; background: var(--surface-soft); color: var(--ink-strong); font: 700 11px/20px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; letter-spacing: .06em; }
 .code-chip:hover { border-color: #c4d5f7; background: var(--blue-soft); color: var(--blue-dark); }
 td[data-column="family"] .subtext { margin-top: 1px; }
+td[data-column="family"] .purchase-line { margin-top: 0; }
 .expiry-line { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .status-stack { display: flex; flex-direction: column; align-items: flex-start; gap: 5px; white-space: normal; max-width: 250px; }
 .status-stack .subtext { margin-top: 0; }
@@ -990,3 +998,28 @@ button.danger.armed, button.danger.armed:hover:not(:disabled) { color: #fff; bac
   .app-sidebar .nav-more-links::before { color: #92a7c5; font-size: 9px; }
   .nav-more-links a { min-height: 44px; padding: 11px 14px; font-size: 13px; }
 }
+/* Số tiền có sẵn: chips under an amount field (tap to fill, × twice to remove). */
+.amount-presets { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0 2px; }
+.amount-chip { display: inline-flex; align-items: stretch; border: 1px solid var(--border); border-radius: 999px; background: var(--surface); overflow: hidden; font-size: 14px; }
+.amount-chip button { min-height: 38px; border: 0; border-radius: 0; background: transparent; font-size: inherit; }
+.amount-pick { padding: 0 3px 0 12px; color: var(--ink-strong); font-weight: 700; font-variant-numeric: tabular-nums; }
+.amount-remove { padding: 0 11px 0 5px; color: var(--muted); font-size: 17px; font-weight: 500; line-height: 1; }
+.amount-chip.is-active { border-color: var(--blue); background: var(--blue-soft); }
+.amount-chip.is-active .amount-pick { color: var(--blue-dark); }
+.amount-chip.is-confirm { border-color: var(--red); background: var(--red-soft); }
+.amount-chip.is-confirm .amount-remove { color: var(--red); font-weight: 800; }
+.amount-save { min-height: 38px; padding: 0 13px; font-size: 14px; border: 1px dashed #b8c7dd; border-radius: 999px; background: transparent; color: var(--blue-dark); font-weight: 650; }
+.amount-save:disabled { opacity: .45; }
+/* Touch screens: the small copy buttons keep their size but get a 36px tap area. */
+@media (pointer: coarse) {
+  .customer-info .copy-info { position: relative; }
+  .customer-info .copy-info::after { content: ""; position: absolute; inset: -6px; }
+}
+.report-badge { display: inline-flex; margin-top: 6px; text-decoration: none; }
+.report-badge:hover { text-decoration: underline; }
+td[data-column="family"] .plan-text { font-weight: 650; color: var(--ink-strong); }
+/* Hộp Thu tiền: chọn thu tiền kỳ hiện tại (hạn giữ nguyên) hay gia hạn kỳ mới. */
+.renew-mode { margin: 16px 0 0; padding: 10px 14px 12px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface-soft); }
+.renew-mode legend { float: left; width: 100%; padding: 0; font-weight: 700; color: var(--ink-strong); }
+.renew-mode legend + * { clear: both; }
+.renew-mode .check-label { display: flex; align-items: center; gap: 9px; margin: 8px 0 0; font-weight: 600; }

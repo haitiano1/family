@@ -139,7 +139,7 @@ function initializeSchema(PDO $db): void {
 // 8 (0.32.16): family_statuses.notice/notice_at, Thông báo cho khách of one Family.
 // 9 (0.32.18): deleted_invites, links the shop deleted so Lấy link mời does not bring them back.
 // 10 (0.32.19): media + family_statuses.notice_video/notice_link/notice_link_note, Lỗi ngoại lệ with a guide video.
-const FAMILY_LOOKUP_SCHEMA_VERSION=10;
+const FAMILY_LOOKUP_SCHEMA_VERSION=11;
 function ensureLookupSchema(PDO $db): void {
     $row=one($db,"SELECT value FROM app_meta WHERE name='lookup_schema'");
     if(($row['value']??'')===(string)FAMILY_LOOKUP_SCHEMA_VERSION)return;
@@ -155,6 +155,8 @@ function ensureLookupSchema(PDO $db): void {
     if(!in_array('notice_link',$statusColumns,true))$db->exec("ALTER TABLE family_statuses ADD COLUMN notice_link VARCHAR(500) NOT NULL DEFAULT ''");
     if(!in_array('notice_link_note',$statusColumns,true))$db->exec("ALTER TABLE family_statuses ADD COLUMN notice_link_note VARCHAR(1000) NOT NULL DEFAULT ''");
     if(!in_array('recipients',array_column(all($db,'SHOW COLUMNS FROM family_invites'),'Field'),true))$db->exec("ALTER TABLE family_invites ADD COLUMN recipients VARCHAR(3000) NOT NULL DEFAULT ''");
+    // 0.32.26 Thống kê sửa/xóa: a removed renewal or first purchase keeps its row with deleted_at (not counted, not listed).
+    foreach(['renewal_history','new_purchase_history'] as $t)if(!in_array('deleted_at',array_column(all($db,"SHOW COLUMNS FROM `$t`"),'Field'),true))$db->exec("ALTER TABLE `$t` ADD COLUMN deleted_at VARCHAR(32) NOT NULL DEFAULT ''");
     q($db,"INSERT IGNORE INTO lookup_settings(name,value) VALUES ('code_salt',?)",[bin2hex(random_bytes(32))]);
     q($db,"INSERT INTO app_meta(name,value) VALUES ('lookup_schema',?) ON DUPLICATE KEY UPDATE value=VALUES(value)",[(string)FAMILY_LOOKUP_SCHEMA_VERSION]);
 }

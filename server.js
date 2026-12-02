@@ -8,6 +8,7 @@ import { initProductImport } from './product-import.js';
 import { validators } from './validation.js';
 import { initArchive } from './archive.js';
 import { initRenewals } from './renewal.js';
+import { initHistoryEdits } from './history-edits.js';
 import { renewalStatistics } from './statistics.js';
 import { recordNewPurchase } from './purchases.js';
 import { initImporter } from './importer.js';
@@ -43,6 +44,7 @@ await withAudit(db,'Tự động lưu trữ',()=>archive.sweep(),'Hệ thống')
 let requestQueue=Promise.resolve();
 const housekeeper = setInterval(() => { requestQueue=requestQueue.then(()=>withAudit(db,'Tự động lưu trữ',()=>archive.sweep(),'Hệ thống')).catch(()=>console.error('Archive sweep failed. Retry on the next interval.')); },60000); housekeeper.unref();
 const renewMember = initRenewals(db, { fail, text, calendarDate, log });
+const historyEdits = initHistoryEdits(db, { fail, text, calendarDate, log });
 const importCustomers = initImporter(db, { fail, email, text, memberData, log });
 async function body(req, limit = 16384) {
   if(Object.hasOwn(req,'famBody'))return req.famBody;
@@ -139,6 +141,7 @@ async function handle(req, res) {
     if(req.method==='POST'&&/^\/api\/media\/[a-f0-9]{32}\/chunk$/.test(url.pathname))return send(res,200,lookup.mediaChunk(url.pathname.split('/')[3],await body(req)));
     if(req.method==='POST'&&/^\/api\/media\/[a-f0-9]{32}\/finish$/.test(url.pathname))return send(res,200,lookup.mediaFinish(url.pathname.split('/')[3]));
     if(req.method==='PATCH'&&url.pathname==='/api/message-templates')return send(res,200,lookup.saveMessageTemplates(await body(req)));
+    if(req.method==='PATCH'&&url.pathname==='/api/amount-presets')return send(res,200,lookup.saveAmountPresets(await body(req)));
     if(req.method==='PATCH'&&url.pathname==='/api/lookup-settings')return send(res,200,lookup.saveSettings(await body(req)));
     if(req.method==='POST'&&url.pathname==='/api/lookup-codes')return send(res,200,lookup.rotateCode(await body(req)));
     if(req.method==='PATCH'&&/^\/api\/customer-reports\/\d+$/.test(url.pathname))return send(res,200,lookup.handleReport(Number(url.pathname.split('/')[3]),await body(req)));
@@ -179,12 +182,16 @@ async function handle(req, res) {
     if (req.method === 'POST' && /^\/api\/archives\/\d+\/restore$/.test(url.pathname)) {
       const data = await body(req); return send(res,200,archive.restore(Number(url.pathname.split('/')[3]),data.family_id,actor));
     }
-    if (req.method === 'GET' && /^\/api\/archives\/\d+\/history$/.test(url.pathname)) return send(res,200,{ history:all('SELECT * FROM renewal_history WHERE archive_id=? ORDER BY id DESC',Number(url.pathname.split('/')[3])) });
+    if (req.method === 'GET' && /^\/api\/archives\/\d+\/history$/.test(url.pathname)) return send(res,200,{ history:all("SELECT * FROM renewal_history WHERE archive_id=? AND deleted_at='' ORDER BY id DESC",Number(url.pathname.split('/')[3])) });
+    // Thống kê: sửa/xóa một lượt gia hạn hoặc mua mới (xóa = không tính doanh thu, hồ sơ khách giữ nguyên).
+    if (['PATCH','DELETE'].includes(req.method) && /^\/api\/renewal-history\/\d+$/.test(url.pathname)) { const id = Number(url.pathname.split('/').pop()); return send(res,200,req.method==='PATCH'?historyEdits.editRenewal(id,await body(req)):historyEdits.deleteRenewal(id)); }
+    if (['PATCH','DELETE'].includes(req.method) && /^\/api\/new-purchases\/\d+$/.test(url.pathname)) { const id = Number(url.pathname.split('/').pop()); return send(res,200,req.method==='PATCH'?historyEdits.editPurchase(id,await body(req)):historyEdits.deletePurchase(id)); }
+    if (req.method === 'POST' && /^\/api\/members\/\d+\/payment$/.test(url.pathname)) return send(res,200,historyEdits.recordPayment(Number(url.pathname.split('/')[3]),await body(req)));
     if(req.method==='POST'&&/^\/api\/members\/\d+\/transfer$/.test(url.pathname)){const id=Number(url.pathname.split('/')[3]),result=transferMember(id,await body(req)),moved=db.prepare('SELECT family_id FROM members WHERE id=?').get(id);if(moved)lookup.autoAssign(moved.family_id);return send(res,200,result);}
     if (req.method === 'GET' && /^\/api\/members\/\d+\/renewal-history$/.test(url.pathname)) {
       const id = Number(url.pathname.split('/')[3]);
       if (!one('SELECT id FROM members WHERE id=?', id)) fail('Không tìm thấy khách.', 404);
-      return send(res, 200, { history: all('SELECT * FROM renewal_history WHERE member_id=? ORDER BY id DESC', id) });
+      return send(res, 200, { history: all("SELECT * FROM renewal_history WHERE member_id=? AND deleted_at='' ORDER BY id DESC", id) });
     }
     if (['PATCH','POST'].includes(req.method) && /^\/api\/members\/\d+\/renewal(?:\/apply)?$/.test(url.pathname)) {
       const apply = url.pathname.endsWith('/apply');

@@ -4,7 +4,7 @@ export const VAULT_SESSION_MS=30*60*1000;
 const bad=message=>{throw Object.assign(new Error(message),{status:400});};
 export const fingerprint=value=>createHash('sha256').update(value).digest('hex');
 export function validVaultPassword(value,common=''){
-  if(typeof value!=='string'||[...value].length<5||[...value].length>128||Buffer.byteLength(value)>512)bad('Mật khẩu kho cần từ 5 đến 128 ký tự.');
+  if(typeof value!=='string'||[...value].length<10||[...value].length>128||Buffer.byteLength(value)>512)bad('Mật khẩu kho cần từ 10 đến 128 ký tự.');
   if(common&&value===common)bad('Chọn mật khẩu kho khác mật khẩu truy cập website.');
   return value;
 }
