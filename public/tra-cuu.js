@@ -190,8 +190,9 @@ function timelineCard(flow) {
   }).join('')}</ol></section>`;
 }
 function planCard(item) {
-  // The badge is the Family group's state (not the plan), so it says "Nhóm: …"; an expired plan shows no group state.
-  const group = item.expiry_status === 'expired' ? '' : `<span class="badge ${statusColors[item.status] || ''}">Nhóm: ${escape(familyStatusLabels[item.status] || item.status)}</span>`;
+  // The badge is the Family group's state (not the plan), so it says "Nhóm: …". Shown for expired plans too:
+  // some customers keep using the group while they wait to pay.
+  const group = `<span class="badge ${statusColors[item.status] || ''}">Nhóm: ${escape(familyStatusLabels[item.status] || item.status)}</span>`;
   return `<section class="card plan">
     <div class="plan-name"><div><span class="label">Mail của bạn</span><strong>${escape(data.email).replace('@', '<wbr>@')}</strong></div>${group}</div>
     <div><span class="label">Gói</span><strong>YouTube Premium</strong><span class="sub">${escape(plan(item))}</span></div>
@@ -231,10 +232,10 @@ function calmCard(item) {
     </section>`
     + (handled ? note('Shop đã xử lý báo lỗi của bạn' + (item.problem.handled_at ? ' lúc ' + time(item.problem.handled_at) : ''), item.problem.handled_note || 'Mở lại YouTube để kiểm tra. Vẫn lỗi thì báo lại cho shop.', 'green') : '')
     + planCard(item)
-    + (expired
-      ? (seller || !renewButtons()
-        ? `<section class="card"><h2>Gia hạn gói</h2><p class="muted">${seller ? 'Gia hạn xong, bạn tải lại trang này.' : 'Nhắn shop để chọn gói và thanh toán. Shop xác nhận xong, bạn tải lại trang này.'}</p>${contactButtons()}${open ? '' : `<button type="button" class="btn alert" data-act="problem-open" data-member="${item.member_ref}">Vẫn đang gia hạn mà mất Premium? Báo cho shop</button>`}</section>`
-        : `<section class="card"><h2>Đã gia hạn mà vẫn mất Premium?</h2><p class="muted">Shop chưa cập nhật hạn mới thì báo để shop kiểm tra.</p>${open ? '' : `<button type="button" class="btn alert" data-act="problem-open" data-member="${item.member_ref}">Báo cho shop</button>`}</section>`)
+    // Shop page: an expired customer only gains the Gia hạn buttons on top; the rest works as for anyone (some pay
+    // after payday and keep using the group). The CTV page keeps its Gia hạn gói card.
+    + (expired && seller
+      ? `<section class="card"><h2>Gia hạn gói</h2><p class="muted">Gia hạn xong, bạn tải lại trang này.</p>${contactButtons()}${open ? '' : `<button type="button" class="btn alert" data-act="problem-open" data-member="${item.member_ref}">Vẫn đang gia hạn mà mất Premium? Báo cho shop</button>`}</section>`
       : `<section class="card"><h2>YouTube chưa hiện Premium?</h2><ul class="tips"><li>Kiểm tra YouTube đang đăng nhập đúng ${escape(data.email)}.</li><li>Đăng xuất YouTube rồi đăng nhập lại, đợi vài phút.</li></ul>${open ? '' : `<div class="actions"><button type="button" class="btn alert big" data-act="problem-open" data-member="${item.member_ref}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 2 20h20z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M12 10v4M12 17v.5" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>Báo mất Premium cho shop</button></div>`}</section>`)
     + (open ? problemForm(item) : '');
 }
