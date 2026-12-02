@@ -139,6 +139,7 @@ async function handle(req, res) {
     if(req.method==='POST'&&/^\/api\/media\/[a-f0-9]{32}\/chunk$/.test(url.pathname))return send(res,200,lookup.mediaChunk(url.pathname.split('/')[3],await body(req)));
     if(req.method==='POST'&&/^\/api\/media\/[a-f0-9]{32}\/finish$/.test(url.pathname))return send(res,200,lookup.mediaFinish(url.pathname.split('/')[3]));
     if(req.method==='PATCH'&&url.pathname==='/api/message-templates')return send(res,200,lookup.saveMessageTemplates(await body(req)));
+    if(req.method==='PATCH'&&url.pathname==='/api/amount-presets')return send(res,200,lookup.saveAmountPresets(await body(req)));
     if(req.method==='PATCH'&&url.pathname==='/api/lookup-settings')return send(res,200,lookup.saveSettings(await body(req)));
     if(req.method==='POST'&&url.pathname==='/api/lookup-codes')return send(res,200,lookup.rotateCode(await body(req)));
     if(req.method==='PATCH'&&/^\/api\/customer-reports\/\d+$/.test(url.pathname))return send(res,200,lookup.handleReport(Number(url.pathname.split('/')[3]),await body(req)));

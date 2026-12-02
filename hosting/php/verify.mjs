@@ -779,6 +779,8 @@ test('PHP lookup page: Family status, invite pool, bulk move, Gmail + code sign-
  // Lời nhắn mẫu: kept in order, blanks dropped, private to the shop.
  const tplAB=[{text:'Mẫu A',video:'',link:'',link_note:'',name:''},{text:'Mẫu B',video:'',link:'',link_note:'',name:''}];assert.deepEqual((await a('message-templates','PATCH',{templates:[' Mẫu A ','','Mẫu B']})).templates,tplAB);assert.deepEqual((await a('state')).message_templates,tplAB);
  assert.equal(JSON.stringify((await lookup('info')).body).includes('Mẫu A'),false);await a('message-templates','PATCH',{templates:Array(21).fill('x')},400);
+ // Số tiền có sẵn on MySQL: sorted, unique, validated, in the state, not on the customer page.
+ assert.deepEqual((await a('amount-presets','PATCH',{amounts:[150000,'35000',35000]})).amounts,[35000,150000]);assert.deepEqual((await a('state')).amount_presets,[35000,150000]);await a('amount-presets','PATCH',{amounts:[0]},400);await a('amount-presets','PATCH',{amounts:Array.from({length:13},(_,i)=>1000+i)},400);assert.equal(JSON.stringify((await lookup('info')).body).includes('150000'),false);assert.deepEqual((await a('amount-presets','PATCH',{amounts:[]})).amounts,[]);
  // Lỗi ngoại lệ: a video uploaded in pieces, served with ranges, shown with the link and note to that Family's customers.
  const vid=Buffer.concat([Buffer.from([0,0,0,24]),Buffer.from('ftypmp42'),Buffer.alloc(786432+500,9)]);const upv=await a('media','POST',{name:'loi.mp4',size:vid.length,type:'video/mp4'},201);
  for(let o=0;o<vid.length;o+=upv.chunk)await a('media/'+upv.id+'/chunk','POST',{offset:o,data:vid.subarray(o,o+upv.chunk).toString('base64')});

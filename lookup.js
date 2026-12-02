@@ -135,6 +135,23 @@ export function initLookup(db, { fail, email, text, calendarDate, log, mediaDir 
     });
   }
 
+  // Số tiền có sẵn: amounts the shop taps to fill a money field. One row 'amount_presets', comma-separated, smallest first.
+  const AMOUNT_PRESETS_MAX = 12;
+  function amountPresets() {
+    const row = one("SELECT value FROM lookup_settings WHERE name='amount_presets'");
+    return row ? String(row.value).split(',').map(Number).filter(n => Number.isSafeInteger(n) && n > 0) : [];
+  }
+  function saveAmountPresets(data) {
+    if (!Array.isArray(data.amounts) || data.amounts.length > AMOUNT_PRESETS_MAX) fail(`Tối đa ${AMOUNT_PRESETS_MAX} số tiền có sẵn.`);
+    const list = [...new Set(data.amounts.map(value => { const n = typeof value === 'string' && /^\d+$/.test(value) ? Number(value) : value; if (!Number.isSafeInteger(n) || n < 1 || n > 1000000000) fail('Số tiền có sẵn cần là số nguyên từ 1 đến 1 tỷ đồng.'); return n; }))].sort((a, b) => a - b);
+    return atomic('amount_presets_save', () => {
+      run("DELETE FROM lookup_settings WHERE name='amount_presets'");
+      if (list.length) run('INSERT INTO lookup_settings(name,value) VALUES (?,?)', 'amount_presets', list.join(','));
+      log(`Cá nhân: sửa số tiền có sẵn (${list.length} số)`);
+      return { ok: true, amounts: list };
+    });
+  }
+
   // ---- Video hướng dẫn: uploaded in base64 pieces of 768 KB, kept as DATA_DIR/media/<id>.video ----
   const MEDIA_MAX = 80 * 1024 * 1024, MEDIA_CHUNK = 786432;
   const mediaId = id => typeof id === 'string' && /^[a-f0-9]{32}$/.test(id) ? id : null;
@@ -732,6 +749,7 @@ export function initLookup(db, { fail, email, text, calendarDate, log, mediaDir 
       family_statuses: all('SELECT family_id,status,note,updated_at,revision,notice,notice_at,notice_video,notice_link,notice_link_note FROM family_statuses'),
       media: all('SELECT id,name,size FROM media WHERE ready=1'),
       message_templates: messageTemplates(),
+      amount_presets: amountPresets(),
       invites, moves, lookup_codes: Object.fromEntries(all('SELECT DISTINCT email FROM members').map(r => [r.email, codeFor(r.email, key)])),
       invite_mails: all('SELECT id,family_id,email,created_at,auto_assign FROM invite_mails ORDER BY id'), invite_base_email: inviteMailInbox,
       // Open reports, and the ones handled in the last week for context.
@@ -882,5 +900,5 @@ export function initLookup(db, { fail, email, text, calendarDate, log, mediaDir 
     return { ok: true };
   }
 
-  return { mediaStart, mediaChunk, mediaFinish, mediaFile, deleteInvites, saveNotice, saveMessageTemplates, setHolder, autoAssign, assignFamilyLinks, saveRecipients, todoList, saveTodo, deleteTodo, adminState, settings, saveSettings, rotateCode, generateInviteMails, deleteInviteMails, markInviteSent, handOver, issueStatus, ownerReplaced, saveStatus, customerProblem, handleReport, connectTelegram, testTelegram, disconnectTelegram, saveInvite, deleteInvite, bulkMove, updateMove, result, verify, sessionEmail, logout, customerOpen, customerJoined, customerReport };
+  return { mediaStart, mediaChunk, mediaFinish, mediaFile, deleteInvites, saveNotice, saveMessageTemplates, saveAmountPresets, setHolder, autoAssign, assignFamilyLinks, saveRecipients, todoList, saveTodo, deleteTodo, adminState, settings, saveSettings, rotateCode, generateInviteMails, deleteInviteMails, markInviteSent, handOver, issueStatus, ownerReplaced, saveStatus, customerProblem, handleReport, connectTelegram, testTelegram, disconnectTelegram, saveInvite, deleteInvite, bulkMove, updateMove, result, verify, sessionEmail, logout, customerOpen, customerJoined, customerReport };
 }
