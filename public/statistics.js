@@ -1,7 +1,7 @@
 const escape=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const day=value=>value?escape(String(value).split('-').reverse().join('/')):'—';
 const monthLabel=value=>value==='all'?'Toàn bộ lịch sử':'Tháng '+value.slice(5)+'/'+value.slice(0,4);
-const money=value=>Number(value).toLocaleString('vi-VN')+' ₫';
+const money=value=>Number(value).toLocaleString('vi-VN')+'\u00a0₫';
 const timestamp=value=>Number.isFinite(Date.parse(value))?new Date(value).toLocaleString('vi-VN',{timeZone:'Asia/Ho_Chi_Minh'}):'Chưa rõ thời điểm';
 const payments={unknown:'Chưa ghi nhận',unpaid:'Chưa thanh toán',partial:'Thanh toán một phần',paid:'Đã thanh toán'};
 let active;
@@ -29,7 +29,7 @@ async function load(view){
     const find=id=>view.container.querySelector('#'+id),selection=data.selected,purchases=data.new_purchases;
     find('statistics-error').textContent='';view.page=data.page;view.newPage=purchases.page;
     find('statistics-months').innerHTML=`<div class="table-wrap"><table class="statistics-table"><thead><tr><th scope="col">THÁNG</th><th scope="col">KHOẢNG THỜI GIAN</th><th scope="col">KHÁCH GIA HẠN</th><th scope="col">TIỀN GIA HẠN</th><th scope="col">KHÁCH MUA MỚI</th><th scope="col">TIỀN MUA MỚI</th></tr></thead><tbody>${data.months.map((m,i)=>`<tr><td><button class="secondary tiny" data-statistics-month="${m.month}">${monthLabel(m.month)}</button></td><td class="date-cell">${day(m.start_date)} → ${day(m.end_date)}</td><td class="numeric">${m.customers}</td><td class="money-cell">${money(m.amount)}</td><td class="numeric">${purchases.months[i].customers}</td><td class="money-cell">${money(purchases.months[i].amount)}</td></tr>`).join('')}</tbody></table></div>`;
-    find('statistics-totals').innerHTML=`<section class="statistics-selection"><h2>Gia hạn · ${monthLabel(selection.month)}</h2><p>${selection.start_date?day(selection.start_date)+' → '+day(selection.end_date)+'. ':''}Đếm khách theo email khác nhau; cộng mọi lượt đã hoàn tất vào tháng của hạn cũ. Khách Confirmed chưa trả đủ chưa được tính.</p></section>`+cards([['Khách gia hạn',selection.customers],['Lượt gia hạn',selection.renewals],['Tổng tiền gia hạn',money(selection.amount)]]);
+    find('statistics-totals').innerHTML=`<section class="statistics-selection"><h2>Gia hạn · ${monthLabel(selection.month)}</h2><p>${selection.start_date?day(selection.start_date)+' → '+day(selection.end_date)+'. ':''}Đếm khách theo email khác nhau; cộng mọi lượt đã hoàn tất vào tháng của hạn cũ. Khách chờ thanh toán chưa trả đủ thì chưa được tính.</p></section>`+cards([['Khách gia hạn',selection.customers],['Lượt gia hạn',selection.renewals],['Tổng tiền gia hạn',money(selection.amount)]]);
     find('statistics-new-totals').innerHTML=`<p><strong>${monthLabel(selection.month)}</strong></p>`+cards([['Khách mua mới',purchases.selected.customers],['Lượt mua mới',purchases.selected.purchases],['Tiền mua mới đã ghi nhận',money(purchases.selected.amount)]]);
     const options=[...data.months.map(m=>m.month),'all'];if(!options.includes(view.month))options.unshift(view.month);
     find('statistics-month').innerHTML=options.map(month=>`<option value="${month}" ${month===view.month?'selected':''}>${monthLabel(month)}</option>`).join('');
