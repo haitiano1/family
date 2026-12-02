@@ -188,8 +188,10 @@ function timelineCard(flow) {
   }).join('')}</ol></section>`;
 }
 function planCard(item) {
+  // The badge is the Family group's state (not the plan), so it says "Nhóm: …"; an expired plan shows no group state.
+  const group = item.expiry_status === 'expired' ? '' : `<span class="badge ${statusColors[item.status] || ''}">Nhóm: ${escape(familyStatusLabels[item.status] || item.status)}</span>`;
   return `<section class="card plan">
-    <div class="plan-name"><div><span class="label">Mail của bạn</span><strong>${escape(data.email).replace('@', '<wbr>@')}</strong></div><span class="badge ${statusColors[item.status] || ''}">${escape(familyStatusLabels[item.status] || item.status)}</span></div>
+    <div class="plan-name"><div><span class="label">Mail của bạn</span><strong>${escape(data.email).replace('@', '<wbr>@')}</strong></div>${group}</div>
     <div><span class="label">Gói</span><strong>YouTube Premium</strong><span class="sub">${escape(plan(item))}</span></div>
     <div><span class="label">Hạn dùng</span><strong>${day(item.expires_at)}</strong>${expiryLine(item)}</div>
   </section>`;

@@ -1010,3 +1010,11 @@ button.danger.armed, button.danger.armed:hover:not(:disabled) { color: #fff; bac
 .amount-chip.is-confirm .amount-remove { color: var(--red); font-weight: 800; }
 .amount-save { min-height: 38px; padding: 0 13px; font-size: 14px; border: 1px dashed #b8c7dd; border-radius: 999px; background: transparent; color: var(--blue-dark); font-weight: 650; }
 .amount-save:disabled { opacity: .45; }
+/* Touch screens: the small copy buttons keep their size but get a 36px tap area. */
+@media (pointer: coarse) {
+  .customer-info .copy-info { position: relative; }
+  .customer-info .copy-info::after { content: ""; position: absolute; inset: -6px; }
+}
+.report-badge { display: inline-flex; margin-top: 6px; text-decoration: none; }
+.report-badge:hover { text-decoration: underline; }
+td[data-column="family"] .plan-text { font-weight: 650; color: var(--ink-strong); }
