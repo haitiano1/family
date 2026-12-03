@@ -1,15 +1,7 @@
-**Tiện ích → Nháp trial**: mục mới ở thanh bên (máy tính) và trong menu **Tiện ích** trên đầu trang. Chọn luồng trước: **Bên tôi** hoặc **Làm cho người khác** (đổi tên và mô tả bằng nút ✎); mỗi luồng có bảng và thống kê riêng.
+**Kho tài khoản dạng bảng như Nháp trial**: cột # và **Mail Family** cố định khi kéo ngang, tiêu đề cố định khi kéo dọc. Bấm vào ô (mail, ngày trial, mật khẩu, khóa 2FA, mã 2FA, mail khôi phục, Note) là sao chép; nút mắt để hiện / ẩn mật khẩu và khóa 2FA; mã 2FA có giây đếm ngược, chuyển cam khi còn 5 giây; ↗ cạnh mail để mở Family. ✎ sửa, × xóa thông tin kho, **+ Nhập** cho Family chưa có thông tin.
 
-**Dán là ra đúng cột**: dán vào ô (hoặc Ctrl+V ở bất kỳ đâu trên trang), kéo thả hoặc **Nhập file .txt**. Mỗi dòng tự xếp Gmail, mật khẩu, mail khôi phục, khóa 2FA (dạng nhóm 4 ký tự, liền hoặc otpauth://) và cột Khác; cột cách nhau bằng khoảng trắng, tab, |, ;, , hoặc :. Gmail đã có thì bỏ qua.
+**Dòng vừa sao chép được tô màu** (cả dòng màu nhạt, mail tài khoản nổi bật có vạch cam) ở **Kho tài khoản** và **Nháp trial**, để biết đang làm tài khoản nào.
 
-**Bảng kiểu Google Sheets**: cố định tiêu đề, cột # và Gmail; bấm ô để sao chép; cột **Mã 2FA** chạy theo thời gian thực (đếm ngược, chuyển cam khi còn 5 giây); nút ✓ xong / ✗ lỗi, ghi chú, lọc, tìm, sửa, xóa dòng.
+**Nháp trial · + Thêm luồng**: thẻ **Thêm luồng** ở trang Chọn luồng và nút **+ Thêm luồng** cạnh các luồng. Luồng mới có bảng và thống kê riêng, đổi tên bằng ✎, xóa bằng 🗑 (chỉ luồng tự thêm): tài khoản của luồng bị xóa chuyển vào **Khách lưu trữ → Mail trial lưu trữ**, khôi phục sẽ về luồng đầu tiên. Khi có từ 3 luồng, thanh chọn nhiều dòng có ô **Chuyển sang luồng…** để chuyển sang luồng bất kỳ. File Tải .txt đặt tên theo luồng.
 
-**Chọn nhiều dòng**: tick ô đầu dòng (giữ Shift để chọn một đoạn, ô trên cùng để chọn hết) rồi **Chuyển sang luồng kia** (tài khoản nằm cuối danh sách bên đó, giữ ✓/✗ và ghi chú), ✓ Xong, ✗ Lỗi, Bỏ đánh dấu, Copy cả dòng, Copy Gmail hoặc Xóa.
-
-**Thống kê theo ngày**: mỗi ngày làm được bao nhiêu ✓ / ✗, xem lại danh sách, **Copy cả dòng** (dán vào Google Sheets ra đúng cột) hoặc **Copy Gmail**, **Xóa dòng lỗi**. Xóa nháp chỉ làm trống bảng, thống kê vẫn còn.
-
-**Mail trial lưu trữ**: mọi tài khoản xóa ở Nháp trial (xóa dòng, xóa nhiều dòng, Xóa dòng lỗi, dòng chưa làm khi Xóa nháp) nằm trong **Khách lưu trữ → Mail trial lưu trữ**, giữ luồng, ✓/✗ và ghi chú; **Khôi phục** đưa về cuối danh sách của luồng cũ, **Xóa hẳn** hoặc **Xóa hết** để dọn.
-
-**Gọn hơn**: ô Dán danh sách thu gọn, bấm mới mở (tự mở khi bảng trống); Ctrl+V ở bất kỳ đâu trên trang vẫn dán được.
-
-Dữ liệu Nháp trial chỉ lưu trên trình duyệt của máy đang dùng (không gửi lên máy chủ, không có trong Sao lưu); bấm Tải .txt để giữ lại. Dùng Cập nhật một chạm.
+Dùng Cập nhật một chạm. Không đổi dữ liệu trên máy chủ.

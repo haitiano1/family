@@ -271,11 +271,7 @@ code { background: #f0f4fa; color: #3c5679; padding: 3px 6px; border-radius: 5px
 .vault-access { max-width: 560px; }
 .vault-access form > button { margin-top: 18px; min-width: 130px; }
 .vault-access > p:last-child { font-size: 12px; margin-top: 20px; }
-.vault-table td { white-space: normal; max-width: 340px; overflow-wrap: anywhere; }
-.vault-code { font-size: 22px; font-weight: 750; letter-spacing: 2px; font-variant-numeric: tabular-nums; color: #684fb9; background: #f2effb; padding: 6px 8px; border-radius: 8px; }
-.vault-key { font: 12px/1.7 ui-monospace, SFMono-Regular, Consolas, monospace; }
 .vault-password-value, .vault-note { white-space: pre-wrap; overflow-wrap: anywhere; }
-.vault-table .row-actions { margin-top: 7px; }
 #vault-dialog { width: min(560px, calc(100vw - 32px)); }
 #vault-dialog-fields > button { margin-top: 7px; }
 #vault-dialog.vault-import-dialog { width: min(880px, calc(100vw - 32px)); }
@@ -287,7 +283,6 @@ code { background: #f0f4fa; color: #3c5679; padding: 3px 6px; border-radius: 5px
 #vault-count { margin: 14px 0; }
 #vault-unlinked { border-top: 1px solid var(--border); padding-top: 17px; margin-top: 24px; }
 #vault-unlinked summary { cursor: pointer; font-weight: 650; }
-#vault-table tr.vault-last-copied td[data-label="MAIL FAMILY"] .info-text { color: #a64e09; }
 
 /* Statistics, integrations and update tools. */
 .statistics-field { flex: 1; min-width: 0; }
@@ -475,10 +470,6 @@ code { background: #f0f4fa; color: #3c5679; padding: 3px 6px; border-radius: 5px
   .issue-dates, .audit-value { font-size: 12px; }
   .journal-message { min-width: 0; }
   .family-issue-notice .subtext { font-size: 11px; }
-  .vault-table td { max-width: none; }
-  .vault-table td:nth-child(5), .vault-table td:nth-child(6), .vault-table td:nth-child(7) { grid-column: 1 / -1; }
-  .vault-code { font-size: 26px; }
-  .vault-key { font-size: 13px; }
   #vault-dialog, #vault-dialog.vault-import-dialog { max-width: calc(100vw - 24px); width: calc(100vw - 24px); }
   #vault-sheet-mapping { grid-template-columns: 1fr; gap: 8px; }
   #vault-sheet-mapping label { margin-top: 8px; }
@@ -1174,6 +1165,18 @@ td[data-column="family"] .plan-text { font-weight: 650; color: var(--ink-strong)
 .trial-switch a svg { width: 16px; height: 16px; }
 .trial-switch a.active { background: #1d4ed8; border-color: #1d4ed8; color: #fff; }
 .trial-switch a.trial-switch-back { border-style: dashed; color: #5a6f89; }
+/* + Thêm luồng (chooser card and the chip beside the flows) and Xóa luồng (added flows only). */
+.trial-switch-add { all: unset; box-sizing: border-box; cursor: pointer; display: inline-flex; align-items: center; padding: 7px 12px; border-radius: 999px; border: 1px dashed #93b4f5; color: #1d4ed8; font-size: 13px; font-weight: 650; background: #f5f8ff; }
+.trial-switch-add:hover { background: #e8f0ff; }
+.trial-switch-add:focus-visible, .trial-flow-add:focus-visible { outline: 3px solid #84a9ff; outline-offset: 2px; }
+.trial-flow-add { all: unset; box-sizing: border-box; cursor: pointer; display: grid; grid-template-columns: auto 1fr; gap: 12px 14px; align-items: center; align-content: center; min-height: 150px; padding: 20px; border: 1.5px dashed #a9c2f5; border-radius: 14px; background: #f8fbff; color: #334155; transition: border-color .15s, background .15s; }
+.trial-flow-add:hover { border-color: #2563eb; background: #eef4ff; transform: none; box-shadow: none; }
+.trial-flow-add .trial-flow-icon { font-size: 28px; font-weight: 500; line-height: 1; background: #fff; border: 1px dashed #a9c2f5; }
+.trial-flow-add strong { color: #1d4ed8; }
+.trial-remove-flow:hover { background: #fdecec; color: #b42318; }
+.trial-move { width: auto; min-height: 30px; height: 30px; padding: 0 8px; font-size: 12.5px; font-weight: 700; color: #1d4ed8; background-color: #fff; border: 1px solid #93b4f5; border-radius: 8px; cursor: pointer; }
+.trial-move option { color: #0f172a; font-weight: 500; }
+@media (max-width: 760px) { .trial-move { font-size: 16px; height: 34px; } }
 .trial-pick-label { display: flex; align-items: center; gap: 7px; margin: 0; cursor: pointer; font: inherit; color: inherit; font-weight: 600; }
 .trial-grid input.trial-pick, .trial-grid input.trial-pick-all { width: 16px; height: 16px; min-height: 0; margin: 0; padding: 0; flex: 0 0 auto; accent-color: #2563eb; cursor: pointer; box-shadow: none; }
 .trial-grid tr.is-picked td { background: #e6efff; }
@@ -1191,3 +1194,30 @@ td[data-column="family"] .plan-text { font-weight: 650; color: var(--ink-strong)
 .trial-archive-table td.trial-archive-key .info-text { white-space: normal; overflow-wrap: anywhere; line-height: 1.4; font-size: 11.5px; color: #475569; }
 .trial-archive-flow { display: block; margin-bottom: 4px; font-weight: 600; }
 .trial-archive .section-heading { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 10px; }
+
+/* Kho tài khoản: the same sheet as Nháp trial (trial-sheet / trial-grid / trial-cell / trial-code / trial-mini). */
+.vault-sheet { max-height: calc(100vh - 240px); }
+/* No tick boxes here, so the row number column is narrower than in Nháp trial. */
+.vault-grid .trial-num { width: 40px; min-width: 40px; }
+.vault-grid .trial-mail { left: 40px; }
+@media (max-width: 760px) { .vault-grid td.trial-mail, .vault-grid th.trial-mail { max-width: 174px; } .vault-grid .trial-mail .trial-cell { max-width: 142px; } }
+.vault-mail { display: flex; align-items: center; gap: 4px; }
+.vault-open { display: inline-grid; place-items: center; width: 24px; height: 24px; border-radius: 6px; color: #64748b; flex: 0 0 auto; position: relative; }
+.vault-open:hover { background: #e8eef7; color: #1d4ed8; }
+.vault-open svg, .vault-grid .trial-mini svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.vault-issue { display: inline-block; margin-top: 3px; font-size: 11px; white-space: nowrap; }
+.vault-secret { display: flex; align-items: center; gap: 6px; }
+.vault-secret .trial-cell { flex: 0 1 auto; min-width: 0; }
+.vault-grid td.vault-key-cell { max-width: 210px; white-space: normal; }
+.vault-key-cell .trial-cell { white-space: normal; overflow-wrap: anywhere; font-size: 11.5px; line-height: 1.35; color: #475569; }
+.vault-code-line { display: flex; align-items: center; gap: 8px; }
+.vault-ttl { min-width: 26px; font-size: 11.5px; font-weight: 750; color: #1d4ed8; font-variant-numeric: tabular-nums; }
+.trial-code.is-soon { color: #c2410c; background: #fff1e5; }
+.vault-code-line:has(.is-soon) .vault-ttl { color: #c2410c; }
+.vault-grid td.vault-note-cell { max-width: 240px; white-space: normal; }
+.vault-note-cell .trial-cell { white-space: pre-wrap; overflow-wrap: anywhere; }
+.vault-grid .trial-mini.vault-add { color: #1d4ed8; border-color: #c7d7fb; background: #f3f7ff; white-space: nowrap; }
+/* The row last copied from (Kho tài khoản and Nháp trial): warm row, the account mail stands out. */
+.trial-grid tr.vault-last-copied td, .trial-grid tr.is-copied td { background: #fff8ec; }
+.trial-grid tr.vault-last-copied td.trial-mail, .trial-grid tr.is-copied td.trial-mail { background: #ffedd5; box-shadow: inset 3px 0 0 #f97316, 1px 0 0 #dfe5ee; }
+.trial-grid tr.vault-last-copied td.trial-mail .trial-cell, .trial-grid tr.is-copied td.trial-mail .trial-cell { color: #9a3412; }

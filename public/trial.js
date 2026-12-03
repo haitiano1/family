@@ -1,32 +1,81 @@
 // Tiện ích → Nháp trial: a scratch sheet for trial accounts (Gmail, mật khẩu, mail khôi phục, 2FA…).
 // Paste lines or import a .txt file: each line is split into the right columns and every 2FA key shows
-// its live code. Two flows, chosen first: Bên tôi (the shop's own trials) and Làm cho người khác (done
-// for others), each with its own sheet and daily statistics. Everything lives in this browser only
-// (localStorage): passwords and 2FA keys never reach the server, its database or its backups.
+// its live code. Flows, chosen first: Bên tôi (the shop's own trials), Làm cho người khác (done for others)
+// and any flow added with + Thêm luồng, each with its own sheet and daily statistics. Everything lives in
+// this browser only (localStorage): passwords and 2FA keys never reach the server, its database or its backups.
 export const TRIAL_STORE = 'fam-trial-v1';
 export const TRIAL_FLOWS = { mine: { name: 'Bên tôi', hint: 'Tài khoản trial tôi tự làm cho mình.' }, others: { name: 'Làm cho người khác', hint: 'Tài khoản người khác gửi nhờ làm.' } };
 const storeKey = flow => `${TRIAL_STORE}:${flow}`, NAMES_KEY = `${TRIAL_STORE}:flows`, NAME_MAX = 40, HINT_MAX = 120;
-// Flow names can be changed (✎); an empty name goes back to the original one.
-function savedNames() { try { const data = JSON.parse(localStorage.getItem(NAMES_KEY) || '{}'); return data && typeof data === 'object' ? data : {}; } catch { return {}; } }
-export function trialFlows() {
-  const saved = savedNames();
-  return Object.fromEntries(Object.entries(TRIAL_FLOWS).map(([key, base]) => {
-    const own = saved[key] || {}, name = typeof own.name === 'string' ? own.name.trim().slice(0, NAME_MAX) : '';
-    return [key, { name: name || base.name, hint: typeof own.hint === 'string' ? own.hint.trim().slice(0, HINT_MAX) : base.hint }];
-  }));
+// Flows added with + Thêm luồng: key c + base-36 time (never "flows" or "archive", the other storage keys).
+export const TRIAL_CUSTOM_MAX = 20;
+const CUSTOM_KEY = /^c[a-z0-9]{6,20}$/;
+// Saved as { mine: {name, hint}, others: {...}, c…: {name, hint, custom: true, at} } under fam-trial-v1:flows
+// (0.34.0 saved only renamed built-in flows there, in the same shape).
+function savedNames() { try { const data = JSON.parse(localStorage.getItem(NAMES_KEY) || '{}'); return data && typeof data === 'object' && !Array.isArray(data) ? data : {}; } catch { return {}; } }
+function saveNames(saved) { try { localStorage.setItem(NAMES_KEY, JSON.stringify(saved)); } catch { throw Error('Trình duyệt không cho lưu (bộ nhớ đầy hoặc đang ở chế độ ẩn danh).'); } }
+const clean = (value, max) => typeof value === 'string' ? value.trim().slice(0, max) : '';
+// The two built-in flows first (renamable; an empty name goes back to the original), then added flows in the order made.
+// No prototype: a key from the address bar such as "constructor" is not a flow.
+export function trialFlowsFrom(saved) {
+  const flows = Object.create(null);
+  for (const [key, base] of Object.entries(TRIAL_FLOWS)) {
+    const own = saved?.[key] && typeof saved[key] === 'object' ? saved[key] : {};
+    flows[key] = { name: clean(own.name, NAME_MAX) || base.name, hint: typeof own.hint === 'string' ? clean(own.hint, HINT_MAX) : base.hint, custom: false };
+  }
+  Object.entries(saved || {}).filter(([key, f]) => CUSTOM_KEY.test(key) && f?.custom === true && clean(f.name, NAME_MAX))
+    .sort((a, b) => (Number(a[1].at) || 0) - (Number(b[1].at) || 0) || (a[0] < b[0] ? -1 : 1)).slice(0, TRIAL_CUSTOM_MAX)
+    .forEach(([key, f]) => { flows[key] = { name: clean(f.name, NAME_MAX), hint: clean(f.hint, HINT_MAX), custom: true }; });
+  return flows;
 }
+export const trialFlows = () => trialFlowsFrom(savedNames());
 export const trialFlowName = key => trialFlows()[key]?.name || '';
+// File names: "Làm cho người khác" → lam-cho-nguoi-khac.
+export const trialSlug = text => String(text ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[đĐ]/g, 'd').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40);
 const pencil = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16v4z"/><path d="m13.5 6.5 4 4"/></svg>';
+const trash = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16"/><path d="M9 7V4.8h6V7"/><path d="M6.5 7l1 12.2h9l1-12.2"/><path d="M10 11v5M14 11v5"/></svg>';
 const renameButton = (key, name) => `<button type="button" class="trial-rename" data-trial-rename="${key}" title="Đổi tên luồng" aria-label="Đổi tên luồng ${escape(name)}">${pencil}</button>`;
+const removeButton = (key, name) => `<button type="button" class="trial-rename trial-remove-flow" data-trial-remove-flow="${key}" title="Xóa luồng" aria-label="Xóa luồng ${escape(name)}">${trash}</button>`;
+const flowFields = (ctx, name, hint, base) => ctx.input('name', 'Tên luồng', 'text', name, !base, `maxlength="${NAME_MAX}" autocomplete="off" placeholder="${escape(base?.name || 'Ví dụ: Làm cho CTV')}"`)
+  + ctx.input('hint', 'Mô tả ngắn (không bắt buộc)', 'text', hint, false, `maxlength="${HINT_MAX}" autocomplete="off"${base ? ` placeholder="${escape(base.hint)}"` : ''}`);
+function sameName(flows, name, except = '') { const n = name.toLowerCase(); return Object.entries(flows).some(([key, f]) => key !== except && f.name.toLowerCase() === n); }
 function renameFlow(ctx, key, after) {
-  const flow = trialFlows()[key], base = TRIAL_FLOWS[key];
-  ctx.modal('Đổi tên luồng', ctx.input('name', 'Tên luồng', 'text', flow.name, false, `maxlength="${NAME_MAX}" autocomplete="off" placeholder="${escape(base.name)}"`)
-    + ctx.input('hint', 'Mô tả ngắn (không bắt buộc)', 'text', flow.hint, false, `maxlength="${HINT_MAX}" autocomplete="off" placeholder="${escape(base.hint)}"`)
-    + '<p class="subtext">Để trống tên là quay về tên gốc. Đổi tên không ảnh hưởng tài khoản và thống kê trong luồng.</p>', async data => {
-    const saved = savedNames(); saved[key] = { name: String(data.name ?? '').trim().slice(0, NAME_MAX), hint: String(data.hint ?? '').trim().slice(0, HINT_MAX) };
-    try { localStorage.setItem(NAMES_KEY, JSON.stringify(saved)); } catch { throw Error('Trình duyệt không cho lưu (bộ nhớ đầy hoặc đang ở chế độ ẩn danh).'); }
-    after(); ctx.toast('Đã đổi tên luồng.');
+  const flow = trialFlows()[key], base = TRIAL_FLOWS[key]; if (!flow) return;
+  ctx.modal('Đổi tên luồng', flowFields(ctx, flow.name, flow.hint, base)
+    + `<p class="subtext">${base ? 'Để trống tên là quay về tên gốc. ' : ''}Đổi tên không ảnh hưởng tài khoản và thống kê trong luồng.</p>`, async data => {
+    const saved = savedNames(), name = clean(data.name, NAME_MAX), hint = clean(data.hint, HINT_MAX);
+    if (!name && !base) throw Error('Nhập tên luồng.');
+    if (sameName(trialFlows(), name || base.name, key)) throw Error('Đã có luồng tên này.');
+    saved[key] = base ? { name, hint } : { ...saved[key], name, hint, custom: true };
+    saveNames(saved); after(); ctx.toast('Đã đổi tên luồng.');
   }, 'Lưu tên');
+}
+// + Thêm luồng: a new flow with its own sheet and statistics; it opens right away.
+function addFlow(ctx) {
+  const flows = trialFlows();
+  if (Object.values(flows).filter(f => f.custom).length >= TRIAL_CUSTOM_MAX) { ctx.toast(`Đã có ${TRIAL_CUSTOM_MAX} luồng tự thêm (tối đa). Xóa bớt luồng không dùng rồi thêm lại.`, 7000); return; }
+  ctx.modal('Thêm luồng', flowFields(ctx, '', '', null) + '<p class="subtext">Luồng mới có bảng và thống kê theo ngày riêng; chuyển tài khoản qua lại với các luồng khác được.</p>', async data => {
+    const name = clean(data.name, NAME_MAX), hint = clean(data.hint, HINT_MAX), saved = savedNames();
+    if (!name) throw Error('Nhập tên luồng.');
+    if (sameName(trialFlows(), name)) throw Error('Đã có luồng tên này.');
+    let key; do key = 'c' + Date.now().toString(36) + Math.random().toString(36).slice(2, 4); while (saved[key] || localStorage.getItem(storeKey(key)) !== null);
+    saved[key] = { name, hint, custom: true, at: Date.now() }; saveNames(saved);
+    ctx.toast(`Đã thêm luồng «${name}».`);
+    return { route: 'trial/' + key };
+  }, 'Thêm luồng');
+}
+// Xóa luồng (added flows only): its accounts, sheet and statistics alike, go to Mail trial lưu trữ first.
+function removeFlow(ctx, key, after) {
+  const flow = trialFlows()[key]; if (!flow?.custom) return;
+  const count = readRows(key).length, main = trialFlows().mine.name;
+  ctx.modal('Xóa luồng?', `<p><strong>${escape(flow.name)}</strong></p><p>${count ? `${count} tài khoản của luồng (trong bảng và thống kê) chuyển vào <strong>Khách lưu trữ → Mail trial lưu trữ</strong>; khôi phục sẽ về luồng «${escape(main)}».` : 'Luồng đang trống.'}</p>`, async () => {
+    const rows = active?.flow === key ? active.rows : readRows(key);
+    if (rows.length && !archiveList(key, rows)) throw Error('Không lưu được vào Lưu trữ (bộ nhớ trình duyệt đầy). Chưa xóa gì; mở luồng, bấm Tải .txt để giữ lại rồi thử lại.');
+    if (active?.flow === key) unmountTrial();
+    const saved = savedNames(); delete saved[key]; saveNames(saved);
+    try { localStorage.removeItem(storeKey(key)); } catch { /* the flow is gone from the list either way */ }
+    ctx.toast(`Đã xóa luồng «${flow.name}».`, 5000);
+    return after();
+  }, 'Xóa luồng');
 }
 export const TRIAL_MAX_ROWS = 3000;
 const MAX_FILE = 2 * 1024 * 1024, PERIOD = 30, MAX_EXTRAS = 6, NOTE_MAX = 500;
@@ -170,17 +219,21 @@ function writeRows(view) {
 }
 // ---------- Mail trial lưu trữ (Khách lưu trữ page) ----------
 // Every Xóa in Nháp trial keeps the accounts here (with their flow, ✓/✗ and note), restorable later.
+// An account whose flow was deleted (Xóa luồng) is restored to the first flow, Bên tôi.
 const ARCHIVE_KEY = `${TRIAL_STORE}:archive`, ARCHIVE_MAX = 5000, ARCHIVE_PAGE = 50;
 let archiveShown = ARCHIVE_PAGE;
 function readArchive() {
-  try { const data = JSON.parse(localStorage.getItem(ARCHIVE_KEY) || 'null'); return Array.isArray(data?.rows) ? data.rows.filter(r => r && typeof r.email === 'string' && Number.isSafeInteger(r.aid) && TRIAL_FLOWS[r.flow]) : []; }
+  try { const data = JSON.parse(localStorage.getItem(ARCHIVE_KEY) || 'null'); return Array.isArray(data?.rows) ? data.rows.filter(r => r && typeof r.email === 'string' && Number.isSafeInteger(r.aid) && typeof r.flow === 'string') : []; }
   catch { return []; }
 }
 const writeArchive = rows => { try { localStorage.setItem(ARCHIVE_KEY, JSON.stringify({ version: 1, rows: rows.slice(-ARCHIVE_MAX) })); return true; } catch { return false; } };
+function archiveList(flow, rows) {
+  const list = readArchive(), at = new Date().toISOString(), flowName = trialFlowName(flow); let aid = Math.max(0, ...list.map(r => r.aid)) + 1;
+  for (const r of rows) list.push({ aid: aid++, flow, flow_name: flowName, archived_at: at, email: r.email, password: r.password, recovery: r.recovery, secret: r.secret, extras: r.extras, status: r.status, status_at: r.status_at, note: r.note });
+  return writeArchive(list);
+}
 function archiveRows(view, rows) {
-  const list = readArchive(), at = new Date().toISOString(); let aid = Math.max(0, ...list.map(r => r.aid)) + 1;
-  for (const r of rows) list.push({ aid: aid++, flow: view.flow, archived_at: at, email: r.email, password: r.password, recovery: r.recovery, secret: r.secret, extras: r.extras, status: r.status, status_at: r.status_at, note: r.note });
-  if (writeArchive(list)) return true;
+  if (archiveList(view.flow, rows)) return true;
   view.ctx.toast('Không lưu được vào Lưu trữ (bộ nhớ trình duyệt đầy). Chưa xóa gì; bấm Tải .txt để giữ lại rồi thử lại.', 10000); return false;
 }
 // Mail trial lưu trữ, newest first: restore puts an account back at the bottom of its flow.
@@ -192,11 +245,11 @@ export function trialArchiveSection(h) {
   const table = rows.length
     ? `<div class="table-wrap"><table class="trial-archive-table"><thead><tr><th>GMAIL</th><th>MẬT KHẨU</th><th>KHÓA 2FA</th><th>LUỒNG · TRẠNG THÁI</th><th>NGÀY XÓA</th><th></th></tr></thead><tbody>${shown.map(r => `<tr>`
       + `<td><div class="info-line"><strong class="info-text">${escape(r.email)}</strong>${h.copyButton(r.email, 'Gmail')}</div>${r.recovery ? `<span class="subtext">Khôi phục: ${escape(r.recovery)}</span>` : ''}${r.note ? `<span class="subtext">${escape(r.note)}</span>` : ''}</td>`
-      + `<td>${copy(r.password, 'mật khẩu', true)}</td><td class="trial-archive-key">${copy(r.secret ? keyShown(r.secret) : '', 'khóa 2FA', true)}</td><td><span class="trial-archive-flow">${escape(flows[r.flow].name)}</span>${state(r)}</td><td>${escape(when(r.archived_at))}</td>`
+      + `<td>${copy(r.password, 'mật khẩu', true)}</td><td class="trial-archive-key">${copy(r.secret ? keyShown(r.secret) : '', 'khóa 2FA', true)}</td><td><span class="trial-archive-flow">${flows[r.flow] ? escape(flows[r.flow].name) : `${escape(r.flow_name || 'Luồng cũ')} <span class="subtext">(đã xóa luồng)</span>`}</span>${state(r)}</td><td>${escape(when(r.archived_at))}</td>`
       + `<td><div class="row-actions">${h.btn('trial-archive-restore', 'Khôi phục', 'secondary tiny', `data-id="${r.aid}"`)}${h.btn('trial-archive-delete', 'Xóa hẳn', 'danger tiny', `data-id="${r.aid}" title="Xóa khỏi lưu trữ"`)}</div></td></tr>`).join('')}</tbody></table></div>`
       + (rows.length > shown.length ? `<div class="row-actions">${h.btn('trial-archive-more', `Xem thêm ${Math.min(ARCHIVE_PAGE, rows.length - shown.length)} mail`, 'secondary tiny')}</div>` : '')
     : h.empty('Chưa có mail trial lưu trữ', 'Tài khoản xóa ở Tiện ích → Nháp trial sẽ nằm ở đây và khôi phục được.');
-  return `<section class="card trial-archive"><div class="section-heading"><div><h2>Mail trial lưu trữ${rows.length ? ` <span class="muted trial-archive-count">${rows.length} mail</span>` : ''}</h2><p class="subtext">Tài khoản đã xóa ở Nháp trial. Khôi phục là tài khoản quay lại cuối danh sách của luồng cũ, giữ ✓/✗ và ghi chú. Lưu trên trình duyệt này, như Nháp trial.</p></div>${rows.length ? h.btn('trial-archive-clear', 'Xóa hết', 'danger tiny') : ''}</div>${table}</section>`;
+  return `<section class="card trial-archive"><div class="section-heading"><div><h2>Mail trial lưu trữ${rows.length ? ` <span class="muted trial-archive-count">${rows.length} mail</span>` : ''}</h2><p class="subtext">Tài khoản đã xóa ở Nháp trial. Khôi phục là tài khoản quay lại cuối danh sách của luồng cũ (luồng đã xóa thì về «${escape(flows.mine.name)}»), giữ ✓/✗ và ghi chú. Lưu trên trình duyệt này, như Nháp trial.</p></div>${rows.length ? h.btn('trial-archive-clear', 'Xóa hết', 'danger tiny') : ''}</div>${table}</section>`;
 }
 export function trialArchiveAction(action, button, h) {
   const list = readArchive(), id = Number(button.dataset.id), row = list.find(r => r.aid === id);
@@ -207,19 +260,19 @@ export function trialArchiveAction(action, button, h) {
     return;
   }
   if (!row) { h.toast('Mail này không còn trong lưu trữ. Tải lại trang.'); h.redraw(); return; }
-  const name = trialFlows()[row.flow].name;
+  const flows = trialFlows(), flow = flows[row.flow] ? row.flow : 'mine', name = flows[flow].name, gone = flow !== row.flow;
   if (action === 'trial-archive-delete') {
-    h.modal('Xóa khỏi lưu trữ?', `<p><strong>${escape(row.email)}</strong> · ${escape(name)}</p><p>Xóa hẳn tài khoản này khỏi lưu trữ. Không hoàn tác được.</p>`, async () => { if (!writeArchive(list.filter(r => r.aid !== id))) throw Error('Trình duyệt không cho lưu.'); h.toast('Đã xóa khỏi lưu trữ.'); }, 'Xóa khỏi lưu trữ');
+    h.modal('Xóa khỏi lưu trữ?', `<p><strong>${escape(row.email)}</strong> · ${escape(gone ? row.flow_name || 'Luồng cũ' : name)}</p><p>Xóa hẳn tài khoản này khỏi lưu trữ. Không hoàn tác được.</p>`, async () => { if (!writeArchive(list.filter(r => r.aid !== id))) throw Error('Trình duyệt không cho lưu.'); h.toast('Đã xóa khỏi lưu trữ.'); }, 'Xóa khỏi lưu trữ');
     return;
   }
   if (action === 'trial-archive-restore') {
-    const rows = readRows(row.flow);
+    const rows = readRows(flow);
     if (rows.some(r => r.email.toLowerCase() === row.email.toLowerCase())) { h.toast(`${row.email} đang có trong «${name}», không khôi phục thêm.`, 7000); return; }
     const restored = { id: Math.max(0, ...rows.map(r => r.id)) + 1, email: row.email, password: String(row.password ?? ''), recovery: String(row.recovery ?? ''), secret: String(row.secret ?? ''), extras: Array.isArray(row.extras) ? row.extras.map(String).slice(0, MAX_EXTRAS) : [],
       status: ['done', 'error'].includes(row.status) ? row.status : '', status_at: ['done', 'error'].includes(row.status) ? String(row.status_at || '') : '', note: String(row.note ?? ''), hidden: false };
     // The flow is written first, so a failed save never loses the account.
-    if (!writeStore(row.flow, [...rows, restored]) || !writeArchive(list.filter(r => r.aid !== id))) { h.toast('Trình duyệt không cho lưu (bộ nhớ đầy hoặc đang ở chế độ ẩn danh).', 9000); return; }
-    h.toast(`Đã khôi phục ${row.email} về cuối danh sách «${name}».`, 6000); h.redraw();
+    if (!writeStore(flow, [...rows, restored]) || !writeArchive(list.filter(r => r.aid !== id))) { h.toast('Trình duyệt không cho lưu (bộ nhớ đầy hoặc đang ở chế độ ẩn danh).', 9000); return; }
+    h.toast(gone ? `Luồng «${row.flow_name || 'cũ'}» đã xóa nên ${row.email} được khôi phục về cuối danh sách «${name}».` : `Đã khôi phục ${row.email} về cuối danh sách «${name}».`, 7000); h.redraw();
   }
 }
 
@@ -277,7 +330,7 @@ const copyCell = (value, label, extra = '', shown = value) => value
   : '<span class="trial-empty">—</span>';
 function rowHtml(view, row, n, cols, now) {
   const code = row.secret ? totpCode(keyBytes(view, row.secret), now) : '';
-  const picked = view.selected.has(row.id), classes = [row.status && 'is-' + row.status, picked && 'is-picked'].filter(Boolean).join(' ');
+  const picked = view.selected.has(row.id), classes = [row.status && 'is-' + row.status, picked && 'is-picked', view.lastCopied === row.id && 'is-copied'].filter(Boolean).join(' ');
   return `<tr data-row="${row.id}"${classes ? ` class="${classes}"` : ''}><td class="trial-num"><label class="trial-pick-label"><input type="checkbox" class="trial-pick" data-id="${row.id}"${picked ? ' checked' : ''} aria-label="Chọn ${escape(row.email)}"><span>${n}</span></label></td>`
     + `<td class="trial-mail">${copyCell(row.email, 'Gmail')}</td><td class="trial-pass">${copyCell(row.password, 'mật khẩu', ' mono')}</td>`
     + (cols.recovery ? `<td class="trial-recovery">${copyCell(row.recovery, 'mail khôi phục')}</td>` : '')
@@ -354,7 +407,9 @@ function bulkHtml(view) {
   const n = view.selected.size; if (!n) return '';
   const others = Object.entries(trialFlows()).filter(([key]) => key !== view.flow);
   return `<strong class="trial-bulk-count">Đã chọn ${n}</strong><div class="trial-bulk-actions">`
-    + others.map(([key, f]) => `<button type="button" class="primary tiny" data-trial-bulk="move" data-to="${key}">Chuyển sang «${escape(f.name)}»</button>`).join('')
+    + (others.length > 1
+      ? `<select class="trial-move" data-trial-move aria-label="Chuyển các dòng đã chọn sang luồng khác"><option value="">Chuyển sang luồng…</option>${others.map(([key, f]) => `<option value="${key}">${escape(f.name)}</option>`).join('')}</select>`
+      : others.map(([key, f]) => `<button type="button" class="primary tiny" data-trial-bulk="move" data-to="${key}">Chuyển sang «${escape(f.name)}»</button>`).join(''))
     + `<button type="button" class="secondary tiny" data-trial-bulk="done">✓ Xong</button><button type="button" class="secondary tiny" data-trial-bulk="error">✗ Lỗi</button><button type="button" class="secondary tiny" data-trial-bulk="clear">Bỏ đánh dấu</button>`
     + `<button type="button" class="secondary tiny" data-trial-bulk="copy">Copy cả dòng</button><button type="button" class="secondary tiny" data-trial-bulk="copy-mail">Copy Gmail</button>`
     + `<button type="button" class="danger tiny" data-trial-bulk="delete">Xóa</button><button type="button" class="secondary tiny" data-trial-bulk="none">Bỏ chọn</button></div>`;
@@ -420,8 +475,8 @@ function renderArea(view) {
 }
 function render(view) {
   const flows = trialFlows(), flow = flows[view.flow];
-  view.container.innerHTML = `<div class="trial-page"><section class="card hero"><div class="hero-copy"><span class="eyebrow">NHÁP TRIAL</span><h1 class="trial-title">${escape(flow.name)}${renameButton(view.flow, flow.name)}</h1><p>${flow.hint ? escape(flow.hint) + (/[.!?…]$/.test(flow.hint) ? ' ' : '. ') : ''}Dán hoặc nhập file .txt: web tự xếp Gmail, mật khẩu, mail khôi phục, khóa 2FA vào đúng cột và hiện mã 2FA theo thời gian thực. Bấm vào ô để sao chép.</p>`
-    + `<div class="trial-switch" role="navigation" aria-label="Luồng làm việc">${Object.entries(flows).map(([key, f]) => `<a href="#trial/${key}"${key === view.flow ? ' class="active" aria-current="page"' : ''}>${flowIcon(key)}${escape(f.name)}</a>`).join('')}<a href="#trial" class="trial-switch-back">Chọn luồng</a></div></div>`
+  view.container.innerHTML = `<div class="trial-page"><section class="card hero"><div class="hero-copy"><span class="eyebrow">NHÁP TRIAL</span><h1 class="trial-title">${escape(flow.name)}${renameButton(view.flow, flow.name)}${flow.custom ? removeButton(view.flow, flow.name) : ''}</h1><p>${flow.hint ? escape(flow.hint) + (/[.!?…]$/.test(flow.hint) ? ' ' : '. ') : ''}Dán hoặc nhập file .txt: web tự xếp Gmail, mật khẩu, mail khôi phục, khóa 2FA vào đúng cột và hiện mã 2FA theo thời gian thực. Bấm vào ô để sao chép.</p>`
+    + `<div class="trial-switch" role="navigation" aria-label="Luồng làm việc">${Object.entries(flows).map(([key, f]) => `<a href="#trial/${key}"${key === view.flow ? ' class="active" aria-current="page"' : ''}>${flowIcon(key)}${escape(f.name)}</a>`).join('')}<button type="button" class="trial-switch-add" data-trial-add-flow title="Thêm luồng mới">+ Thêm luồng</button><a href="#trial" class="trial-switch-back">Chọn luồng</a></div></div>`
     + `<div class="hero-actions"><button type="button" class="primary" data-trial-act="file">Nhập file .txt</button><button type="button" class="secondary" data-trial-act="export">Tải .txt</button><button type="button" class="secondary" data-trial-act="clear">Xóa nháp</button><input id="trial-file" type="file" accept=".txt,.csv,.tsv,text/plain" hidden></div></section>`
     // Dán danh sách folds away (open by itself only while the sheet is empty); Ctrl+V works either way.
     + `<details class="card trial-input"${view.pasteOpen ? ' open' : ''}><summary><span class="trial-input-title">Dán danh sách</span><span class="subtext">Bấm để ${view.pasteOpen ? 'thu gọn' : 'mở'} · hoặc bấm Ctrl+V ở bất kỳ đâu trên trang</span></summary>`
@@ -482,7 +537,7 @@ function exportRows(view) {
   const head = ['Gmail', 'Mật khẩu', 'Mail khôi phục', 'Khóa 2FA', ...Array.from({ length: cols.extras }, (_, i) => `Khác ${i + 1}`), 'Trạng thái', 'Ngày làm', 'Ghi chú'];
   const lines = view.rows.map(r => [r.email, r.password, r.recovery, r.secret, ...Array.from({ length: cols.extras }, (_, i) => r.extras[i] || ''), statusText[r.status], r.status ? trialDay(r.status_at).split('-').reverse().join('/') : '', r.note].map(clean).join('\t'));
   const url = URL.createObjectURL(new Blob(['﻿' + [head.join('\t'), ...lines].join('\r\n') + '\r\n'], { type: 'text/plain;charset=utf-8' }));
-  const link = document.createElement('a'); link.href = url; link.download = `nhap-trial-${view.flow === 'mine' ? 'ben-toi' : 'lam-cho-nguoi-khac'}-${trialDay(Date.now())}.txt`;
+  const link = document.createElement('a'); link.href = url; link.download = `nhap-trial-${trialSlug(trialFlowName(view.flow)) || view.flow}-${trialDay(Date.now())}.txt`;
   document.body.append(link); link.click(); link.remove(); setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 function setStatus(view, id, status) {
@@ -541,40 +596,53 @@ export function unmountTrial() {
   clearInterval(view.timer); clearTimeout(view.searchTimer); clearTimeout(view.noteTimer);
   for (const [target, type, handler, capture] of view.listeners) target.removeEventListener(type, handler, capture);
 }
-const flowIcon = key => `<svg viewBox="0 0 24 24" aria-hidden="true">${key === 'mine' ? '<circle cx="12" cy="8" r="3.6"/><path d="M5 20c.8-3.8 3.6-5.8 7-5.8s6.2 2 7 5.8"/>' : '<circle cx="9" cy="8.5" r="3.2"/><path d="M3 19.5c.7-3.3 3-5 6-5s5.3 1.7 6 5"/><circle cx="17" cy="9" r="2.6"/><path d="M16.2 14.6c2.4.2 4.1 1.7 4.8 4.4"/>'}</svg>`;
+const FLOW_ICONS = { mine: '<circle cx="12" cy="8" r="3.6"/><path d="M5 20c.8-3.8 3.6-5.8 7-5.8s6.2 2 7 5.8"/>', others: '<circle cx="9" cy="8.5" r="3.2"/><path d="M3 19.5c.7-3.3 3-5 6-5s5.3 1.7 6 5"/><circle cx="17" cy="9" r="2.6"/><path d="M16.2 14.6c2.4.2 4.1 1.7 4.8 4.4"/>' };
+// Added flows: a folder.
+const flowIcon = key => `<svg viewBox="0 0 24 24" aria-hidden="true">${FLOW_ICONS[key] || '<path d="M3.5 7.5a2 2 0 0 1 2-2h4l2 2.2h7a2 2 0 0 1 2 2V17a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z"/><path d="M3.5 10.5h17"/>'}</svg>`;
 // Chọn luồng: each flow with what is in its sheet and what was done today.
 function chooserHtml() {
   const today = trialDay(Date.now()), flows = trialFlows();
   const card = key => {
     const rows = readRows(key), sheet = rows.filter(r => !r.hidden), todo = sheet.filter(r => !r.status).length, done = rows.filter(r => r.status && trialDay(r.status_at) === today);
     const ok = done.filter(r => r.status === 'done').length, bad = done.length - ok;
-    return `<div class="card trial-flow"><span class="trial-flow-icon">${flowIcon(key)}</span><span class="trial-flow-text"><span class="trial-flow-title"><a class="trial-flow-link" href="#trial/${key}"><strong>${escape(flows[key].name)}</strong></a>${renameButton(key, flows[key].name)}</span>${flows[key].hint ? `<span class="subtext">${escape(flows[key].hint)}</span>` : ''}</span>`
+    return `<div class="card trial-flow${flows[key].custom ? ' is-custom' : ''}"><span class="trial-flow-icon">${flowIcon(key)}</span><span class="trial-flow-text"><span class="trial-flow-title"><a class="trial-flow-link" href="#trial/${key}"><strong>${escape(flows[key].name)}</strong></a>${renameButton(key, flows[key].name)}${flows[key].custom ? removeButton(key, flows[key].name) : ''}</span>${flows[key].hint ? `<span class="subtext">${escape(flows[key].hint)}</span>` : ''}</span>`
       + `<span class="trial-flow-stats"><span>${sheet.length ? `Bảng: <b>${sheet.length}</b> tài khoản${todo ? ` · ${todo} chưa làm` : ''}` : 'Bảng trống'}</span><span>Hôm nay: <b class="trial-n-done">✓ ${ok}</b> <b class="trial-n-error">✗ ${bad}</b></span></span><span class="trial-flow-go" aria-hidden="true">Vào làm →</span></div>`;
   };
-  return `<div class="trial-page trial-choose"><section class="card hero"><div class="hero-copy"><span class="eyebrow">TIỆN ÍCH</span><h1>Nháp trial</h1><p>Chọn luồng làm việc. Mỗi luồng có bảng và thống kê theo ngày riêng, lưu trên trình duyệt này.</p></div></section><div class="trial-flows">${Object.keys(TRIAL_FLOWS).map(card).join('')}</div></div>`;
+  return `<div class="trial-page trial-choose"><section class="card hero"><div class="hero-copy"><span class="eyebrow">TIỆN ÍCH</span><h1>Nháp trial</h1><p>Chọn luồng làm việc. Mỗi luồng có bảng và thống kê theo ngày riêng, lưu trên trình duyệt này. Cần thêm luồng thì bấm + Thêm luồng.</p></div></section><div class="trial-flows">${Object.keys(flows).map(card).join('')}`
+    + `<button type="button" class="card trial-flow trial-flow-add" data-trial-add-flow><span class="trial-flow-icon" aria-hidden="true">+</span><span class="trial-flow-text"><strong>Thêm luồng</strong><span class="subtext">Tạo luồng riêng, ví dụ cho CTV hoặc một nhóm khách. Đổi tên, xóa được.</span></span></button></div></div>`;
 }
 export function mountTrial(container, ctx, flow = '') {
-  if (!TRIAL_FLOWS[flow]) {
+  if (!trialFlows()[flow]) {
     // The chooser has no timer; it is drawn fresh (counts may have changed in another tab).
     if (active?.container === container && active.flow === '' && container.querySelector('.trial-choose')) return;
     unmountTrial(); const chooser = { container, flow: '', listeners: [] }; active = chooser; container.innerHTML = chooserHtml();
-    const click = event => { const button = event.target.closest('[data-trial-rename]'); if (button) renameFlow(ctx, button.dataset.trialRename, () => { container.innerHTML = chooserHtml(); }); };
+    const again = () => { container.innerHTML = chooserHtml(); };
+    const click = event => {
+      if (event.target.closest('[data-trial-add-flow]')) return addFlow(ctx);
+      const rename = event.target.closest('[data-trial-rename]'); if (rename) return renameFlow(ctx, rename.dataset.trialRename, again);
+      const remove = event.target.closest('[data-trial-remove-flow]'); if (remove) return removeFlow(ctx, remove.dataset.trialRemoveFlow, again);
+    };
     container.addEventListener('click', click); chooser.listeners.push([container, 'click', click, false]);
     return;
   }
   if (active?.container === container && active.flow === flow && container.querySelector('.trial-page:not(.trial-choose)')) return;
   unmountTrial();
-  const view = { container, ctx, flow, rows: readRows(flow), filter: 'all', search: '', keys: new Map(), step: -1, armed: null, openDays: null, selected: new Set(), lastPick: null, listeners: [] };
+  const view = { container, ctx, flow, rows: readRows(flow), filter: 'all', search: '', keys: new Map(), step: -1, armed: null, openDays: null, selected: new Set(), lastPick: null, lastCopied: null, listeners: [] };
   view.pasteOpen = !sheetRows(view).length;
   active = view;
   const on = (target, type, handler, capture = false) => { target.addEventListener(type, handler, capture); view.listeners.push([target, type, handler, capture]); };
   render(view);
   on(container, 'click', event => {
+    // Copying a cell (the app copies it) marks its row, so the account being worked on is easy to spot.
+    const copied = event.target.closest('.trial-grid [data-action="copy-info"]')?.closest('tr[data-row]');
+    if (copied) { view.lastCopied = Number(copied.dataset.row); container.querySelectorAll('tr.is-copied').forEach(tr => tr.classList.remove('is-copied')); copied.classList.add('is-copied'); return; }
     if (event.target.classList.contains('trial-pick')) return pick(view, event.target, event.shiftKey);
     if (event.target.classList.contains('trial-pick-all')) { const on = event.target.checked; for (const box of container.querySelectorAll('.trial-pick')) on ? view.selected.add(Number(box.dataset.id)) : view.selected.delete(Number(box.dataset.id)); syncPicks(view); return; }
     const action = event.target.closest('[data-trial-bulk]'); if (action) return bulk(view, action.dataset.trialBulk, action);
     const status = event.target.closest('[data-trial-status]'); if (status) return setStatus(view, Number(status.dataset.id), status.dataset.trialStatus);
     if (event.target.closest('[data-trial-rename]')) return renameFlow(ctx, flow, () => render(view));
+    if (event.target.closest('[data-trial-add-flow]')) return addFlow(ctx);
+    if (event.target.closest('[data-trial-remove-flow]')) return removeFlow(ctx, flow, () => ({ route: 'trial' }));
     const copy = event.target.closest('[data-trial-copy]');
     if (copy) {
       const [kind, part] = copy.dataset.trialCopy.split('-'), day = trialDays(view.rows).find(d => d.key === copy.dataset.day);
@@ -609,6 +677,7 @@ export function mountTrial(container, ctx, flow = '') {
     }
   });
   on(container, 'change', event => {
+    if (event.target.matches('[data-trial-move]')) { const to = event.target.value; event.target.value = ''; if (to) bulk(view, 'move', { dataset: { to } }); return; }
     if (event.target.id === 'trial-file') { const file = event.target.files?.[0]; event.target.value = ''; addFile(view, file); }
     else if (event.target.classList.contains('trial-note')) { clearTimeout(view.noteTimer); writeRows(view); renderSummary(view); }
   });
