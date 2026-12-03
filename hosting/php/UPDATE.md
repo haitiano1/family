@@ -1,3 +1,7 @@
+# 0.36.0 — Kho tài khoản: tự chỉnh cột, giao diện điện thoại
+
+Dùng **Cập nhật một chạm**. Không đổi dữ liệu trên máy chủ; thêm `public_html/vault-columns.js`. Cách hiện cột của Kho lưu trên trình duyệt của từng máy.
+
 # 0.35.0 — Kho tài khoản dạng bảng, Nháp trial thêm luồng
 
 Dùng **Cập nhật một chạm**. Không đổi dữ liệu trên máy chủ, không thêm file mới. Luồng tự thêm của Nháp trial lưu trên trình duyệt như phần còn lại của Nháp trial.
