@@ -168,6 +168,61 @@ function writeRows(view) {
   if (writeStore(view.flow, view.rows)) return true;
   view.ctx.toast('Trình duyệt không cho lưu nháp (bộ nhớ đầy hoặc đang ở chế độ ẩn danh). Bấm Tải .txt để giữ lại.', 10000); return false;
 }
+// ---------- Mail trial lưu trữ (Khách lưu trữ page) ----------
+// Every Xóa in Nháp trial keeps the accounts here (with their flow, ✓/✗ and note), restorable later.
+const ARCHIVE_KEY = `${TRIAL_STORE}:archive`, ARCHIVE_MAX = 5000, ARCHIVE_PAGE = 50;
+let archiveShown = ARCHIVE_PAGE;
+function readArchive() {
+  try { const data = JSON.parse(localStorage.getItem(ARCHIVE_KEY) || 'null'); return Array.isArray(data?.rows) ? data.rows.filter(r => r && typeof r.email === 'string' && Number.isSafeInteger(r.aid) && TRIAL_FLOWS[r.flow]) : []; }
+  catch { return []; }
+}
+const writeArchive = rows => { try { localStorage.setItem(ARCHIVE_KEY, JSON.stringify({ version: 1, rows: rows.slice(-ARCHIVE_MAX) })); return true; } catch { return false; } };
+function archiveRows(view, rows) {
+  const list = readArchive(), at = new Date().toISOString(); let aid = Math.max(0, ...list.map(r => r.aid)) + 1;
+  for (const r of rows) list.push({ aid: aid++, flow: view.flow, archived_at: at, email: r.email, password: r.password, recovery: r.recovery, secret: r.secret, extras: r.extras, status: r.status, status_at: r.status_at, note: r.note });
+  if (writeArchive(list)) return true;
+  view.ctx.toast('Không lưu được vào Lưu trữ (bộ nhớ trình duyệt đầy). Chưa xóa gì; bấm Tải .txt để giữ lại rồi thử lại.', 10000); return false;
+}
+// Mail trial lưu trữ, newest first: restore puts an account back at the bottom of its flow.
+export function trialArchiveSection(h) {
+  const rows = readArchive().sort((a, b) => String(b.archived_at).localeCompare(String(a.archived_at)) || b.aid - a.aid), flows = trialFlows(), shown = rows.slice(0, archiveShown);
+  const copy = (value, label, mono = false) => value ? `<div class="info-line"><span class="info-text${mono ? ' trial-archive-mono' : ''}">${escape(value)}</span>${h.copyButton(value, label)}</div>` : '<span class="subtext">—</span>';
+  const state = r => r.status === 'done' ? '<span class="badge green">✓ Xong</span>' : r.status === 'error' ? '<span class="badge red">✗ Lỗi</span>' : '<span class="badge">Chưa làm</span>';
+  const when = at => { const d = new Date(at); return Number.isNaN(d.getTime()) ? '—' : new Intl.DateTimeFormat('vi-VN', { timeZone: ZONE, hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit', year: 'numeric' }).format(d); };
+  const table = rows.length
+    ? `<div class="table-wrap"><table class="trial-archive-table"><thead><tr><th>GMAIL</th><th>MẬT KHẨU</th><th>KHÓA 2FA</th><th>LUỒNG · TRẠNG THÁI</th><th>NGÀY XÓA</th><th></th></tr></thead><tbody>${shown.map(r => `<tr>`
+      + `<td><div class="info-line"><strong class="info-text">${escape(r.email)}</strong>${h.copyButton(r.email, 'Gmail')}</div>${r.recovery ? `<span class="subtext">Khôi phục: ${escape(r.recovery)}</span>` : ''}${r.note ? `<span class="subtext">${escape(r.note)}</span>` : ''}</td>`
+      + `<td>${copy(r.password, 'mật khẩu', true)}</td><td class="trial-archive-key">${copy(r.secret ? keyShown(r.secret) : '', 'khóa 2FA', true)}</td><td><span class="trial-archive-flow">${escape(flows[r.flow].name)}</span>${state(r)}</td><td>${escape(when(r.archived_at))}</td>`
+      + `<td><div class="row-actions">${h.btn('trial-archive-restore', 'Khôi phục', 'secondary tiny', `data-id="${r.aid}"`)}${h.btn('trial-archive-delete', 'Xóa hẳn', 'danger tiny', `data-id="${r.aid}" title="Xóa khỏi lưu trữ"`)}</div></td></tr>`).join('')}</tbody></table></div>`
+      + (rows.length > shown.length ? `<div class="row-actions">${h.btn('trial-archive-more', `Xem thêm ${Math.min(ARCHIVE_PAGE, rows.length - shown.length)} mail`, 'secondary tiny')}</div>` : '')
+    : h.empty('Chưa có mail trial lưu trữ', 'Tài khoản xóa ở Tiện ích → Nháp trial sẽ nằm ở đây và khôi phục được.');
+  return `<section class="card trial-archive"><div class="section-heading"><div><h2>Mail trial lưu trữ${rows.length ? ` <span class="muted trial-archive-count">${rows.length} mail</span>` : ''}</h2><p class="subtext">Tài khoản đã xóa ở Nháp trial. Khôi phục là tài khoản quay lại cuối danh sách của luồng cũ, giữ ✓/✗ và ghi chú. Lưu trên trình duyệt này, như Nháp trial.</p></div>${rows.length ? h.btn('trial-archive-clear', 'Xóa hết', 'danger tiny') : ''}</div>${table}</section>`;
+}
+export function trialArchiveAction(action, button, h) {
+  const list = readArchive(), id = Number(button.dataset.id), row = list.find(r => r.aid === id);
+  if (action === 'trial-archive-more') { archiveShown += ARCHIVE_PAGE; h.redraw(); return; }
+  if (action === 'trial-archive-clear') {
+    if (!list.length) return;
+    h.modal('Xóa hết mail trial lưu trữ?', `<p>Xóa hẳn ${list.length} tài khoản khỏi lưu trữ trên trình duyệt này. Không hoàn tác được.</p>`, async () => { if (!writeArchive([])) throw Error('Trình duyệt không cho lưu.'); h.toast('Đã xóa hết mail trial lưu trữ.'); }, 'Xóa hết');
+    return;
+  }
+  if (!row) { h.toast('Mail này không còn trong lưu trữ. Tải lại trang.'); h.redraw(); return; }
+  const name = trialFlows()[row.flow].name;
+  if (action === 'trial-archive-delete') {
+    h.modal('Xóa khỏi lưu trữ?', `<p><strong>${escape(row.email)}</strong> · ${escape(name)}</p><p>Xóa hẳn tài khoản này khỏi lưu trữ. Không hoàn tác được.</p>`, async () => { if (!writeArchive(list.filter(r => r.aid !== id))) throw Error('Trình duyệt không cho lưu.'); h.toast('Đã xóa khỏi lưu trữ.'); }, 'Xóa khỏi lưu trữ');
+    return;
+  }
+  if (action === 'trial-archive-restore') {
+    const rows = readRows(row.flow);
+    if (rows.some(r => r.email.toLowerCase() === row.email.toLowerCase())) { h.toast(`${row.email} đang có trong «${name}», không khôi phục thêm.`, 7000); return; }
+    const restored = { id: Math.max(0, ...rows.map(r => r.id)) + 1, email: row.email, password: String(row.password ?? ''), recovery: String(row.recovery ?? ''), secret: String(row.secret ?? ''), extras: Array.isArray(row.extras) ? row.extras.map(String).slice(0, MAX_EXTRAS) : [],
+      status: ['done', 'error'].includes(row.status) ? row.status : '', status_at: ['done', 'error'].includes(row.status) ? String(row.status_at || '') : '', note: String(row.note ?? ''), hidden: false };
+    // The flow is written first, so a failed save never loses the account.
+    if (!writeStore(row.flow, [...rows, restored]) || !writeArchive(list.filter(r => r.aid !== id))) { h.toast('Trình duyệt không cho lưu (bộ nhớ đầy hoặc đang ở chế độ ẩn danh).', 9000); return; }
+    h.toast(`Đã khôi phục ${row.email} về cuối danh sách «${name}».`, 6000); h.redraw();
+  }
+}
+
 // Chuyển luồng: the picked rows leave the source and join the bottom of the target's list, with their
 // ✓/✗, day and note (so their statistics move too). A Gmail the target already has stays where it is.
 export function trialMoveRows(source, target, ids) {
@@ -238,7 +293,7 @@ function filtersHtml(view) {
 }
 function areaHtml(view, now) {
   const rows = sheetRows(view);
-  if (!rows.length) return `<div class="trial-blank"><strong>Bảng đang trống.</strong><span>Dán danh sách vào ô ở trên (hoặc bấm Ctrl+V ở bất kỳ đâu trên trang), hoặc bấm Nhập file .txt.</span>${view.rows.length ? '<span>Các tài khoản đã làm vẫn nằm trong Thống kê theo ngày ở dưới.</span>' : ''}</div>`;
+  if (!rows.length) return `<div class="trial-blank"><strong>Bảng đang trống.</strong><span>Dán danh sách vào ô Dán danh sách ở trên (hoặc bấm Ctrl+V ở bất kỳ đâu trên trang), hoặc bấm Nhập file .txt.</span>${view.rows.length ? '<span>Các tài khoản đã làm vẫn nằm trong Thống kê theo ngày ở dưới.</span>' : ''}</div>`;
   const cols = columnsOf(rows), list = visible(view);
   const head = `<tr><th class="trial-num"><label class="trial-pick-label"><input type="checkbox" class="trial-pick-all" aria-label="Chọn tất cả dòng đang hiện"><span>#</span></label></th><th class="trial-mail">GMAIL</th><th>MẬT KHẨU</th>${cols.recovery ? '<th>MAIL KHÔI PHỤC</th>' : ''}${cols.secret ? '<th>KHÓA 2FA</th><th class="trial-code-head">MÃ 2FA <span class="trial-ttl" aria-live="off"></span></th>' : ''}${Array.from({ length: cols.extras }, (_, i) => `<th>KHÁC ${i + 1}</th>`).join('')}<th>XONG/LỖI</th><th>GHI CHÚ</th><th></th></tr>`;
   const body = list.length ? list.map(({ row, n }) => rowHtml(view, row, n, cols, now)).join('') : `<tr><td class="trial-none" colspan="${6 + (cols.recovery ? 1 : 0) + (cols.secret ? 2 : 0) + cols.extras}">Không có dòng nào khớp.</td></tr>`;
@@ -288,8 +343,9 @@ async function copyText(view, text, message) {
 }
 function dropErrors(view, key) {
   const list = view.rows.filter(r => r.status === 'error' && trialDay(r.status_at) === key); if (!list.length) return;
-  view.ctx.modal(`Xóa ${list.length} tài khoản lỗi?`, `<p>Các tài khoản bị đánh dấu ✗ ngày ${escape(key.split('-').reverse().join('/'))} biến mất khỏi thống kê và khỏi bảng. Không hoàn tác được: bấm <strong>Copy cả dòng</strong> trước nếu cần giữ lại.</p>`, async () => {
-    const drop = new Set(list.map(r => r.id)); view.rows = view.rows.filter(r => !drop.has(r.id)); writeRows(view); renderArea(view); view.ctx.toast(`Đã xóa ${list.length} tài khoản lỗi.`);
+  view.ctx.modal(`Xóa ${list.length} tài khoản lỗi?`, `<p>Các tài khoản bị đánh dấu ✗ ngày ${escape(key.split('-').reverse().join('/'))} rời thống kê và bảng, chuyển vào <strong>Khách lưu trữ → Mail trial lưu trữ</strong> (khôi phục được).</p>`, async () => {
+    if (!archiveRows(view, list)) return;
+    const drop = new Set(list.map(r => r.id)); view.rows = view.rows.filter(r => !drop.has(r.id)); writeRows(view); renderArea(view); view.ctx.toast(`Đã xóa ${list.length} tài khoản lỗi, nằm trong Mail trial lưu trữ.`, 5000);
   }, 'Xóa dòng lỗi');
 }
 
@@ -343,8 +399,9 @@ function bulk(view, action, button) {
     view.ctx.toast(`Đã chuyển ${result.moved.length} tài khoản sang «${name}» (nằm cuối danh sách).${result.skipped.length ? ` ${result.skipped.length} Gmail đã có ở đó nên giữ lại ở đây.` : ''}`, 8000); return;
   }
   if (action === 'delete') {
-    view.ctx.modal(`Xóa ${rows.length} tài khoản đã chọn?`, `<p>Các tài khoản này biến mất khỏi bảng${rows.some(r => r.status) ? ' và khỏi thống kê' : ''}. Không hoàn tác được: bấm <strong>Copy cả dòng</strong> trước nếu cần giữ lại.</p>`, async () => {
-      const drop = new Set(rows.map(r => r.id)); view.rows = view.rows.filter(r => !drop.has(r.id)); view.selected.clear(); writeRows(view); renderArea(view); view.ctx.toast(`Đã xóa ${rows.length} tài khoản.`);
+    view.ctx.modal(`Xóa ${rows.length} tài khoản đã chọn?`, `<p>Các tài khoản này rời bảng${rows.some(r => r.status) ? ' và thống kê' : ''}, chuyển vào <strong>Khách lưu trữ → Mail trial lưu trữ</strong> (khôi phục được).</p>`, async () => {
+      if (!archiveRows(view, rows)) return;
+      const drop = new Set(rows.map(r => r.id)); view.rows = view.rows.filter(r => !drop.has(r.id)); view.selected.clear(); writeRows(view); renderArea(view); view.ctx.toast(`Đã xóa ${rows.length} tài khoản, nằm trong Mail trial lưu trữ.`, 5000);
     }, 'Xóa');
   }
 }
@@ -366,9 +423,10 @@ function render(view) {
   view.container.innerHTML = `<div class="trial-page"><section class="card hero"><div class="hero-copy"><span class="eyebrow">NHÁP TRIAL</span><h1 class="trial-title">${escape(flow.name)}${renameButton(view.flow, flow.name)}</h1><p>${flow.hint ? escape(flow.hint) + (/[.!?…]$/.test(flow.hint) ? ' ' : '. ') : ''}Dán hoặc nhập file .txt: web tự xếp Gmail, mật khẩu, mail khôi phục, khóa 2FA vào đúng cột và hiện mã 2FA theo thời gian thực. Bấm vào ô để sao chép.</p>`
     + `<div class="trial-switch" role="navigation" aria-label="Luồng làm việc">${Object.entries(flows).map(([key, f]) => `<a href="#trial/${key}"${key === view.flow ? ' class="active" aria-current="page"' : ''}>${flowIcon(key)}${escape(f.name)}</a>`).join('')}<a href="#trial" class="trial-switch-back">Chọn luồng</a></div></div>`
     + `<div class="hero-actions"><button type="button" class="primary" data-trial-act="file">Nhập file .txt</button><button type="button" class="secondary" data-trial-act="export">Tải .txt</button><button type="button" class="secondary" data-trial-act="clear">Xóa nháp</button><input id="trial-file" type="file" accept=".txt,.csv,.tsv,text/plain" hidden></div></section>`
-    + `<section class="card trial-input"><label for="trial-paste"><strong>Dán danh sách</strong> <span class="subtext">mỗi dòng một tài khoản; cột cách nhau bằng khoảng trắng, tab, | hoặc ;</span></label>`
-    + `<textarea id="trial-paste" rows="3" spellcheck="false" autocomplete="off" placeholder="Dán vào đây là tự thêm vào bảng, ví dụ:&#10;abc@gmail.com matkhau123 ggrk d3av cynm 5y7c jo4r fojw ppnn ieun&#10;abc@gmail.com|matkhau123|khoiphuc@gmail.com|GGRKD3AVCYNM5Y7CJO4RFOJWPPNNIEUN"></textarea>`
-    + `<div class="trial-input-foot"><button type="button" class="secondary tiny" data-trial-act="add">Thêm chữ đã gõ vào bảng</button><span class="subtext">Có thể kéo thả file .txt vào ô này. Gmail đã có trong bảng hoặc thống kê sẽ được bỏ qua. Dữ liệu chỉ lưu trên trình duyệt này (không gửi lên máy chủ, không có trong Sao lưu); bấm Tải .txt để giữ lại.</span></div></section>`
+    // Dán danh sách folds away (open by itself only while the sheet is empty); Ctrl+V works either way.
+    + `<details class="card trial-input"${view.pasteOpen ? ' open' : ''}><summary><span class="trial-input-title">Dán danh sách</span><span class="subtext">Bấm để ${view.pasteOpen ? 'thu gọn' : 'mở'} · hoặc bấm Ctrl+V ở bất kỳ đâu trên trang</span></summary>`
+    + `<div class="trial-input-body"><p class="subtext">Mỗi dòng một tài khoản; cột cách nhau bằng khoảng trắng, tab, | hoặc ;</p><textarea id="trial-paste" rows="3" spellcheck="false" autocomplete="off" aria-label="Dán danh sách tài khoản" placeholder="Dán vào đây là tự thêm vào bảng, ví dụ:&#10;abc@gmail.com matkhau123 ggrk d3av cynm 5y7c jo4r fojw ppnn ieun&#10;abc@gmail.com|matkhau123|khoiphuc@gmail.com|GGRKD3AVCYNM5Y7CJO4RFOJWPPNNIEUN"></textarea>`
+    + `<div class="trial-input-foot"><button type="button" class="secondary tiny" data-trial-act="add">Thêm chữ đã gõ vào bảng</button><span class="subtext">Có thể kéo thả file .txt vào đây. Gmail đã có trong bảng hoặc thống kê sẽ được bỏ qua. Dữ liệu chỉ lưu trên trình duyệt này (không gửi lên máy chủ, không có trong Sao lưu); bấm Tải .txt để giữ lại.</span></div></div></details>`
     + `<section class="card trial-board"><div class="trial-bar"><div class="trial-filters" role="group" aria-label="Lọc theo trạng thái"></div><span class="trial-count subtext"></span><input id="trial-search" type="search" placeholder="Tìm Gmail, ghi chú…" autocomplete="off" value="${escape(view.search)}" aria-label="Tìm trong bảng"></div><div class="trial-bulk" role="region" aria-label="Thao tác với dòng đã chọn" hidden></div><div class="trial-area"></div></section>`
     + `<section class="card trial-summary" aria-label="Thống kê theo ngày" hidden></section></div>`;
   renderArea(view);
@@ -463,13 +521,16 @@ function deleteRow(view, id, button) {
     setTimeout(() => { if (button.isConnected && view.armed?.id === id) { button.classList.remove('armed'); button.textContent = '×'; } }, 3000);
     return;
   }
-  view.armed = null; view.rows = view.rows.filter(r => r.id !== id); writeRows(view); renderArea(view);
+  view.armed = null;
+  const row = view.rows.find(r => r.id === id); if (!row || !archiveRows(view, [row])) return;
+  view.rows = view.rows.filter(r => r.id !== id); writeRows(view); renderArea(view); view.ctx.toast('Đã xóa, tài khoản nằm trong Khách lưu trữ → Mail trial lưu trữ.', 5000);
 }
 // Xóa nháp: rows not done yet go away; ticked rows leave the sheet but stay in Thống kê theo ngày.
 function clearSheet(view) {
   const rows = sheetRows(view), todo = rows.filter(r => !r.status).length, kept = rows.length - todo;
   if (!rows.length) return view.ctx.toast('Bảng đang trống.');
-  view.ctx.modal('Xóa nháp?', `<p>Bảng sẽ trống.${todo ? ` <strong>${todo}</strong> tài khoản chưa làm bị xóa.` : ''}${kept ? ` <strong>${kept}</strong> tài khoản đã đánh dấu ✓/✗ vẫn nằm trong Thống kê theo ngày.` : ''}</p>${todo ? '<p>Không hoàn tác được: bấm <strong>Tải .txt</strong> trước nếu cần giữ lại.</p>' : ''}`, async () => {
+  view.ctx.modal('Xóa nháp?', `<p>Bảng sẽ trống.${todo ? ` <strong>${todo}</strong> tài khoản chưa làm chuyển vào <strong>Khách lưu trữ → Mail trial lưu trữ</strong> (khôi phục được).` : ''}${kept ? ` <strong>${kept}</strong> tài khoản đã đánh dấu ✓/✗ vẫn nằm trong Thống kê theo ngày.` : ''}</p>`, async () => {
+    if (todo && !archiveRows(view, rows.filter(r => !r.status))) return;
     view.rows = view.rows.filter(r => r.status).map(r => ({ ...r, hidden: true })); view.keys.clear(); writeRows(view); renderArea(view); view.ctx.toast('Đã xóa nháp.');
   }, 'Xóa nháp');
 }
@@ -504,6 +565,7 @@ export function mountTrial(container, ctx, flow = '') {
   if (active?.container === container && active.flow === flow && container.querySelector('.trial-page:not(.trial-choose)')) return;
   unmountTrial();
   const view = { container, ctx, flow, rows: readRows(flow), filter: 'all', search: '', keys: new Map(), step: -1, armed: null, openDays: null, selected: new Set(), lastPick: null, listeners: [] };
+  view.pasteOpen = !sheetRows(view).length;
   active = view;
   const on = (target, type, handler, capture = false) => { target.addEventListener(type, handler, capture); view.listeners.push([target, type, handler, capture]); };
   render(view);
@@ -531,7 +593,14 @@ export function mountTrial(container, ctx, flow = '') {
     else if (act === 'clear') clearSheet(view);
   });
   // <details> toggle does not bubble: listen in the capture phase to remember which days are open.
-  on(container, 'toggle', event => { const day = event.target.closest?.('.trial-day'); if (!day || !view.openDays) return; if (day.open) view.openDays.add(day.dataset.day); else view.openDays.delete(day.dataset.day); }, true);
+  on(container, 'toggle', event => {
+    if (event.target.classList?.contains('trial-input')) {
+      view.pasteOpen = event.target.open; const hint = event.target.querySelector('summary .subtext'); if (hint) hint.textContent = `Bấm để ${view.pasteOpen ? 'thu gọn' : 'mở'} · hoặc bấm Ctrl+V ở bất kỳ đâu trên trang`;
+      if (view.pasteOpen) event.target.querySelector('#trial-paste')?.focus({ preventScroll: true });
+      return;
+    }
+    const day = event.target.closest?.('.trial-day'); if (!day || !view.openDays) return; if (day.open) view.openDays.add(day.dataset.day); else view.openDays.delete(day.dataset.day);
+  }, true);
   on(container, 'input', event => {
     if (event.target.id === 'trial-search') { clearTimeout(view.searchTimer); view.searchTimer = setTimeout(() => { view.search = event.target.value; view.selected.clear(); renderArea(view); }, 150); return; }
     if (event.target.classList.contains('trial-note')) {

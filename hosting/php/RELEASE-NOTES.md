@@ -8,4 +8,8 @@
 
 **Thống kê theo ngày**: mỗi ngày làm được bao nhiêu ✓ / ✗, xem lại danh sách, **Copy cả dòng** (dán vào Google Sheets ra đúng cột) hoặc **Copy Gmail**, **Xóa dòng lỗi**. Xóa nháp chỉ làm trống bảng, thống kê vẫn còn.
 
+**Mail trial lưu trữ**: mọi tài khoản xóa ở Nháp trial (xóa dòng, xóa nhiều dòng, Xóa dòng lỗi, dòng chưa làm khi Xóa nháp) nằm trong **Khách lưu trữ → Mail trial lưu trữ**, giữ luồng, ✓/✗ và ghi chú; **Khôi phục** đưa về cuối danh sách của luồng cũ, **Xóa hẳn** hoặc **Xóa hết** để dọn.
+
+**Gọn hơn**: ô Dán danh sách thu gọn, bấm mới mở (tự mở khi bảng trống); Ctrl+V ở bất kỳ đâu trên trang vẫn dán được.
+
 Dữ liệu Nháp trial chỉ lưu trên trình duyệt của máy đang dùng (không gửi lên máy chủ, không có trong Sao lưu); bấm Tải .txt để giữ lại. Dùng Cập nhật một chạm.
