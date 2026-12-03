@@ -163,9 +163,22 @@ function readRows(flow) {
     });
   } catch { return []; }
 }
+function writeStore(flow, rows) { try { localStorage.setItem(storeKey(flow), JSON.stringify({ version: 1, rows })); return true; } catch { return false; } }
 function writeRows(view) {
-  try { localStorage.setItem(storeKey(view.flow), JSON.stringify({ version: 1, rows: view.rows })); return true; }
-  catch { view.ctx.toast('Trình duyệt không cho lưu nháp (bộ nhớ đầy hoặc đang ở chế độ ẩn danh). Bấm Tải .txt để giữ lại.', 10000); return false; }
+  if (writeStore(view.flow, view.rows)) return true;
+  view.ctx.toast('Trình duyệt không cho lưu nháp (bộ nhớ đầy hoặc đang ở chế độ ẩn danh). Bấm Tải .txt để giữ lại.', 10000); return false;
+}
+// Chuyển luồng: the picked rows leave the source and join the bottom of the target's list, with their
+// ✓/✗, day and note (so their statistics move too). A Gmail the target already has stays where it is.
+export function trialMoveRows(source, target, ids) {
+  const pick = new Set(ids), have = new Set(target.map(r => r.email.toLowerCase())), kept = [], moved = [], skipped = [];
+  let next = Math.max(0, ...target.map(r => r.id)) + 1;
+  for (const row of source) {
+    if (!pick.has(row.id)) { kept.push(row); continue; }
+    if (have.has(row.email.toLowerCase())) { kept.push(row); skipped.push(row); continue; }
+    moved.push({ ...row, id: next++, hidden: false }); have.add(row.email.toLowerCase());
+  }
+  return { source: kept, target: [...target, ...moved], moved, skipped };
 }
 
 // ---------- Days ----------
@@ -209,7 +222,8 @@ const copyCell = (value, label, extra = '', shown = value) => value
   : '<span class="trial-empty">—</span>';
 function rowHtml(view, row, n, cols, now) {
   const code = row.secret ? totpCode(keyBytes(view, row.secret), now) : '';
-  return `<tr data-row="${row.id}"${row.status ? ` class="is-${row.status}"` : ''}><td class="trial-num">${n}</td>`
+  const picked = view.selected.has(row.id), classes = [row.status && 'is-' + row.status, picked && 'is-picked'].filter(Boolean).join(' ');
+  return `<tr data-row="${row.id}"${classes ? ` class="${classes}"` : ''}><td class="trial-num"><label class="trial-pick-label"><input type="checkbox" class="trial-pick" data-id="${row.id}"${picked ? ' checked' : ''} aria-label="Chọn ${escape(row.email)}"><span>${n}</span></label></td>`
     + `<td class="trial-mail">${copyCell(row.email, 'Gmail')}</td><td class="trial-pass">${copyCell(row.password, 'mật khẩu', ' mono')}</td>`
     + (cols.recovery ? `<td class="trial-recovery">${copyCell(row.recovery, 'mail khôi phục')}</td>` : '')
     + (cols.secret ? `<td class="trial-key">${copyCell(row.secret, 'khóa 2FA', ' mono', keyShown(row.secret))}</td><td class="trial-code-cell">${code ? `<button type="button" class="trial-code" data-action="copy-info" data-copy="${escape(JSON.stringify(code))}" data-copy-label="mã 2FA" data-code-row="${row.id}" title="Bấm để sao chép mã 2FA">${codeText(code)}</button>` : '<span class="trial-empty">—</span>'}</td>` : '')
@@ -226,7 +240,7 @@ function areaHtml(view, now) {
   const rows = sheetRows(view);
   if (!rows.length) return `<div class="trial-blank"><strong>Bảng đang trống.</strong><span>Dán danh sách vào ô ở trên (hoặc bấm Ctrl+V ở bất kỳ đâu trên trang), hoặc bấm Nhập file .txt.</span>${view.rows.length ? '<span>Các tài khoản đã làm vẫn nằm trong Thống kê theo ngày ở dưới.</span>' : ''}</div>`;
   const cols = columnsOf(rows), list = visible(view);
-  const head = `<tr><th class="trial-num">#</th><th class="trial-mail">GMAIL</th><th>MẬT KHẨU</th>${cols.recovery ? '<th>MAIL KHÔI PHỤC</th>' : ''}${cols.secret ? '<th>KHÓA 2FA</th><th class="trial-code-head">MÃ 2FA <span class="trial-ttl" aria-live="off"></span></th>' : ''}${Array.from({ length: cols.extras }, (_, i) => `<th>KHÁC ${i + 1}</th>`).join('')}<th>XONG/LỖI</th><th>GHI CHÚ</th><th></th></tr>`;
+  const head = `<tr><th class="trial-num"><label class="trial-pick-label"><input type="checkbox" class="trial-pick-all" aria-label="Chọn tất cả dòng đang hiện"><span>#</span></label></th><th class="trial-mail">GMAIL</th><th>MẬT KHẨU</th>${cols.recovery ? '<th>MAIL KHÔI PHỤC</th>' : ''}${cols.secret ? '<th>KHÓA 2FA</th><th class="trial-code-head">MÃ 2FA <span class="trial-ttl" aria-live="off"></span></th>' : ''}${Array.from({ length: cols.extras }, (_, i) => `<th>KHÁC ${i + 1}</th>`).join('')}<th>XONG/LỖI</th><th>GHI CHÚ</th><th></th></tr>`;
   const body = list.length ? list.map(({ row, n }) => rowHtml(view, row, n, cols, now)).join('') : `<tr><td class="trial-none" colspan="${6 + (cols.recovery ? 1 : 0) + (cols.secret ? 2 : 0) + cols.extras}">Không có dòng nào khớp.</td></tr>`;
   return `<div class="trial-sheet" tabindex="-1"><table class="trial-grid"><thead>${head}</thead><tbody>${body}</tbody></table></div>`;
 }
@@ -279,13 +293,71 @@ function dropErrors(view, key) {
   }, 'Xóa dòng lỗi');
 }
 
+// ---------- Chọn dòng: one or many rows, then act on all of them ----------
+function bulkHtml(view) {
+  const n = view.selected.size; if (!n) return '';
+  const others = Object.entries(trialFlows()).filter(([key]) => key !== view.flow);
+  return `<strong class="trial-bulk-count">Đã chọn ${n}</strong><div class="trial-bulk-actions">`
+    + others.map(([key, f]) => `<button type="button" class="primary tiny" data-trial-bulk="move" data-to="${key}">Chuyển sang «${escape(f.name)}»</button>`).join('')
+    + `<button type="button" class="secondary tiny" data-trial-bulk="done">✓ Xong</button><button type="button" class="secondary tiny" data-trial-bulk="error">✗ Lỗi</button><button type="button" class="secondary tiny" data-trial-bulk="clear">Bỏ đánh dấu</button>`
+    + `<button type="button" class="secondary tiny" data-trial-bulk="copy">Copy cả dòng</button><button type="button" class="secondary tiny" data-trial-bulk="copy-mail">Copy Gmail</button>`
+    + `<button type="button" class="danger tiny" data-trial-bulk="delete">Xóa</button><button type="button" class="secondary tiny" data-trial-bulk="none">Bỏ chọn</button></div>`;
+}
+function syncPicks(view) {
+  const bar = view.container.querySelector('.trial-bulk');
+  if (bar) { bar.innerHTML = bulkHtml(view); bar.hidden = !view.selected.size; }
+  const boxes = [...view.container.querySelectorAll('.trial-pick')], all = view.container.querySelector('.trial-pick-all');
+  for (const box of boxes) { const on = view.selected.has(Number(box.dataset.id)); box.checked = on; box.closest('tr')?.classList.toggle('is-picked', on); }
+  if (all) { const on = boxes.filter(b => b.checked).length; all.checked = !!boxes.length && on === boxes.length; all.indeterminate = on > 0 && on < boxes.length; }
+}
+function pick(view, box, shift) {
+  const id = Number(box.dataset.id), on = box.checked, ids = [...view.container.querySelectorAll('.trial-pick')].map(b => Number(b.dataset.id));
+  const from = shift && view.lastPick != null ? ids.indexOf(view.lastPick) : -1, to = ids.indexOf(id);
+  for (const one of from >= 0 && to >= 0 ? ids.slice(Math.min(from, to), Math.max(from, to) + 1) : [id]) on ? view.selected.add(one) : view.selected.delete(one);
+  view.lastPick = id; syncPicks(view);
+}
+const pickedRows = view => sheetRows(view).filter(r => view.selected.has(r.id));
+function bulk(view, action, button) {
+  const rows = pickedRows(view); if (!rows.length) return;
+  if (action === 'none') { view.selected.clear(); syncPicks(view); return; }
+  if (action === 'copy' || action === 'copy-mail') {
+    const cols = columnsOf(rows), withNote = rows.some(r => r.note.trim());
+    copyText(view, action === 'copy' ? rows.map(r => lineOf(r, cols, withNote)).join('\n') : rows.map(r => r.email).join('\n'), `Đã copy ${rows.length} ${action === 'copy' ? 'dòng' : 'Gmail'}.`);
+    return;
+  }
+  if (['done', 'error', 'clear'].includes(action)) {
+    const now = new Date().toISOString();
+    for (const row of rows) {
+      if (action === 'clear') { row.status = ''; row.status_at = ''; continue; }
+      if (row.status !== action) { row.status_at = row.status && row.status_at ? row.status_at : now; row.status = action; view.openDays?.add(trialDay(row.status_at)); }
+    }
+    writeRows(view); renderArea(view); view.ctx.toast(action === 'clear' ? `Đã bỏ đánh dấu ${rows.length} tài khoản.` : `Đã đánh dấu ${rows.length} tài khoản ${action === 'done' ? '✓ xong' : '✗ lỗi'}.`); return;
+  }
+  if (action === 'move') {
+    const to = button.dataset.to, name = trialFlows()[to]?.name; if (!name) return;
+    const result = trialMoveRows(view.rows, readRows(to), rows.map(r => r.id));
+    if (!result.moved.length) { view.ctx.toast(`Không chuyển được: ${result.skipped.length} Gmail này đã có ở «${name}».`, 8000); return; }
+    // The target is written first, so a failed save never loses rows.
+    if (!writeStore(to, result.target)) { view.ctx.toast('Trình duyệt không cho lưu (bộ nhớ đầy hoặc đang ở chế độ ẩn danh).', 10000); return; }
+    view.rows = result.source; writeRows(view); view.selected.clear(); renderArea(view);
+    view.ctx.toast(`Đã chuyển ${result.moved.length} tài khoản sang «${name}» (nằm cuối danh sách).${result.skipped.length ? ` ${result.skipped.length} Gmail đã có ở đó nên giữ lại ở đây.` : ''}`, 8000); return;
+  }
+  if (action === 'delete') {
+    view.ctx.modal(`Xóa ${rows.length} tài khoản đã chọn?`, `<p>Các tài khoản này biến mất khỏi bảng${rows.some(r => r.status) ? ' và khỏi thống kê' : ''}. Không hoàn tác được: bấm <strong>Copy cả dòng</strong> trước nếu cần giữ lại.</p>`, async () => {
+      const drop = new Set(rows.map(r => r.id)); view.rows = view.rows.filter(r => !drop.has(r.id)); view.selected.clear(); writeRows(view); renderArea(view); view.ctx.toast(`Đã xóa ${rows.length} tài khoản.`);
+    }, 'Xóa');
+  }
+}
+
 function renderArea(view) {
   const old = view.container.querySelector('.trial-sheet'), left = old?.scrollLeft || 0, top = old?.scrollTop || 0, now = Date.now();
   view.container.querySelector('.trial-filters').innerHTML = filtersHtml(view);
+  const shown = new Set(visible(view).map(({ row }) => row.id)); view.selected = new Set([...view.selected].filter(id => shown.has(id)));
   view.container.querySelector('.trial-area').innerHTML = areaHtml(view, now);
   view.step = Math.floor(now / 1000 / PERIOD);
+  syncPicks(view);
   const sheet = view.container.querySelector('.trial-sheet'); if (sheet) { sheet.scrollLeft = left; sheet.scrollTop = top; }
-  const shown = sheetRows(view).length; view.container.querySelector('.trial-count').textContent = shown ? `${shown} tài khoản` : '';
+  const total = sheetRows(view).length; view.container.querySelector('.trial-count').textContent = total ? `${total} tài khoản` : '';
   renderSummary(view);
   tick(view);
 }
@@ -297,7 +369,7 @@ function render(view) {
     + `<section class="card trial-input"><label for="trial-paste"><strong>Dán danh sách</strong> <span class="subtext">mỗi dòng một tài khoản; cột cách nhau bằng khoảng trắng, tab, | hoặc ;</span></label>`
     + `<textarea id="trial-paste" rows="3" spellcheck="false" autocomplete="off" placeholder="Dán vào đây là tự thêm vào bảng, ví dụ:&#10;abc@gmail.com matkhau123 ggrk d3av cynm 5y7c jo4r fojw ppnn ieun&#10;abc@gmail.com|matkhau123|khoiphuc@gmail.com|GGRKD3AVCYNM5Y7CJO4RFOJWPPNNIEUN"></textarea>`
     + `<div class="trial-input-foot"><button type="button" class="secondary tiny" data-trial-act="add">Thêm chữ đã gõ vào bảng</button><span class="subtext">Có thể kéo thả file .txt vào ô này. Gmail đã có trong bảng hoặc thống kê sẽ được bỏ qua. Dữ liệu chỉ lưu trên trình duyệt này (không gửi lên máy chủ, không có trong Sao lưu); bấm Tải .txt để giữ lại.</span></div></section>`
-    + `<section class="card trial-board"><div class="trial-bar"><div class="trial-filters" role="group" aria-label="Lọc theo trạng thái"></div><span class="trial-count subtext"></span><input id="trial-search" type="search" placeholder="Tìm Gmail, ghi chú…" autocomplete="off" value="${escape(view.search)}" aria-label="Tìm trong bảng"></div><div class="trial-area"></div></section>`
+    + `<section class="card trial-board"><div class="trial-bar"><div class="trial-filters" role="group" aria-label="Lọc theo trạng thái"></div><span class="trial-count subtext"></span><input id="trial-search" type="search" placeholder="Tìm Gmail, ghi chú…" autocomplete="off" value="${escape(view.search)}" aria-label="Tìm trong bảng"></div><div class="trial-bulk" role="region" aria-label="Thao tác với dòng đã chọn" hidden></div><div class="trial-area"></div></section>`
     + `<section class="card trial-summary" aria-label="Thống kê theo ngày" hidden></section></div>`;
   renderArea(view);
 }
@@ -431,11 +503,14 @@ export function mountTrial(container, ctx, flow = '') {
   }
   if (active?.container === container && active.flow === flow && container.querySelector('.trial-page:not(.trial-choose)')) return;
   unmountTrial();
-  const view = { container, ctx, flow, rows: readRows(flow), filter: 'all', search: '', keys: new Map(), step: -1, armed: null, openDays: null, listeners: [] };
+  const view = { container, ctx, flow, rows: readRows(flow), filter: 'all', search: '', keys: new Map(), step: -1, armed: null, openDays: null, selected: new Set(), lastPick: null, listeners: [] };
   active = view;
   const on = (target, type, handler, capture = false) => { target.addEventListener(type, handler, capture); view.listeners.push([target, type, handler, capture]); };
   render(view);
   on(container, 'click', event => {
+    if (event.target.classList.contains('trial-pick')) return pick(view, event.target, event.shiftKey);
+    if (event.target.classList.contains('trial-pick-all')) { const on = event.target.checked; for (const box of container.querySelectorAll('.trial-pick')) on ? view.selected.add(Number(box.dataset.id)) : view.selected.delete(Number(box.dataset.id)); syncPicks(view); return; }
+    const action = event.target.closest('[data-trial-bulk]'); if (action) return bulk(view, action.dataset.trialBulk, action);
     const status = event.target.closest('[data-trial-status]'); if (status) return setStatus(view, Number(status.dataset.id), status.dataset.trialStatus);
     if (event.target.closest('[data-trial-rename]')) return renameFlow(ctx, flow, () => render(view));
     const copy = event.target.closest('[data-trial-copy]');
@@ -448,7 +523,7 @@ export function mountTrial(container, ctx, flow = '') {
     const drop = event.target.closest('[data-trial-drop-errors]'); if (drop) return dropErrors(view, drop.dataset.trialDropErrors);
     const remove = event.target.closest('[data-trial-delete]'); if (remove) return deleteRow(view, Number(remove.dataset.trialDelete), remove);
     const edit = event.target.closest('[data-trial-edit]'); if (edit) return editRow(view, Number(edit.dataset.trialEdit));
-    const filter = event.target.closest('[data-trial-filter]'); if (filter) { view.filter = filter.dataset.trialFilter; renderArea(view); return; }
+    const filter = event.target.closest('[data-trial-filter]'); if (filter) { view.filter = filter.dataset.trialFilter; view.selected.clear(); renderArea(view); return; }
     const act = event.target.closest('[data-trial-act]')?.dataset.trialAct;
     if (act === 'file') container.querySelector('#trial-file').click();
     else if (act === 'export') exportRows(view);
@@ -458,7 +533,7 @@ export function mountTrial(container, ctx, flow = '') {
   // <details> toggle does not bubble: listen in the capture phase to remember which days are open.
   on(container, 'toggle', event => { const day = event.target.closest?.('.trial-day'); if (!day || !view.openDays) return; if (day.open) view.openDays.add(day.dataset.day); else view.openDays.delete(day.dataset.day); }, true);
   on(container, 'input', event => {
-    if (event.target.id === 'trial-search') { clearTimeout(view.searchTimer); view.searchTimer = setTimeout(() => { view.search = event.target.value; renderArea(view); }, 150); return; }
+    if (event.target.id === 'trial-search') { clearTimeout(view.searchTimer); view.searchTimer = setTimeout(() => { view.search = event.target.value; view.selected.clear(); renderArea(view); }, 150); return; }
     if (event.target.classList.contains('trial-note')) {
       const row = view.rows.find(r => r.id === Number(event.target.dataset.id)); if (!row) return;
       row.note = event.target.value.slice(0, NOTE_MAX); clearTimeout(view.noteTimer); view.noteTimer = setTimeout(() => { writeRows(view); if (row.status) renderSummary(view); }, 400);

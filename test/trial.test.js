@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { randomBytes } from 'node:crypto';
-import { parseTrialText, secretKey, totpCode, trialDays, trialGroupText, trialDay } from '../public/trial.js';
+import { parseTrialText, secretKey, totpCode, trialDays, trialGroupText, trialDay, trialMoveRows } from '../public/trial.js';
 import { totp } from '../vault-crypto.js';
 
 // Made-up accounts in the shapes sellers send: spaces and tabs mixed, keys in groups of 4 or compact.
@@ -66,4 +66,16 @@ test('Nháp trial statistics group ticked accounts by Vietnam day and copy them 
   assert.deepEqual(trialGroupText(days[1].rows, 'done'), { count: 1, lines: 'a@gmail.com\tpa\tujzd egxd ncf3 2epf', mails: 'a@gmail.com' });
   const back = parseTrialText(trialGroupText(days[0].rows, 'done').lines).rows[0];
   assert.deepEqual([back.email, back.password, back.recovery], ['b@gmail.com', 'pb', 'b.kp@gmail.com'], 'copied lines paste back into the sheet');
+});
+
+test('Nháp trial moves picked accounts to the bottom of the other flow, keeping their ticks and notes', () => {
+  const row = (id, email, extra = {}) => ({ id, email, password: 'p' + id, recovery: '', secret: '', extras: [], status: '', status_at: '', note: '', hidden: false, ...extra });
+  const source = [row(1, 'a@gmail.com'), row(2, 'b@gmail.com', { status: 'done', status_at: '2026-12-03T02:00:00.000Z', note: 'ok' }), row(3, 'c@gmail.com'), row(4, 'D@gmail.com')];
+  const target = [row(7, 'x@gmail.com'), row(9, 'd@gmail.com', { status: 'error', status_at: '2026-12-01T02:00:00.000Z', hidden: true })];
+  const result = trialMoveRows(source, target, [2, 3, 4]);
+  assert.deepEqual(result.source.map(r => r.email), ['a@gmail.com', 'D@gmail.com'], 'a Gmail the other flow already has stays');
+  assert.deepEqual(result.skipped.map(r => r.id), [4]);
+  assert.deepEqual(result.target.map(r => [r.id, r.email]), [[7, 'x@gmail.com'], [9, 'd@gmail.com'], [10, 'b@gmail.com'], [11, 'c@gmail.com']], 'appended at the bottom with new numbers');
+  assert.deepEqual([result.target[2].status, result.target[2].status_at, result.target[2].note, result.target[2].hidden], ['done', '2026-12-03T02:00:00.000Z', 'ok', false]);
+  assert.equal(trialMoveRows(source, target, []).moved.length, 0);
 });

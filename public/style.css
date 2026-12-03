@@ -1064,7 +1064,7 @@ td[data-column="family"] .plan-text { font-weight: 650; color: var(--ink-strong)
 .trial-grid { width: max-content; min-width: 100%; border-collapse: separate; border-spacing: 0; white-space: nowrap; }
 .trial-grid th, .trial-grid td { padding: 0 7px; height: 42px; border-right: 1px solid #edf1f6; border-bottom: 1px solid #e3e9f1; font-size: 13px; line-height: 1.35; vertical-align: middle; background: #fff; }
 .trial-grid th { position: sticky; top: 0; z-index: 2; height: 34px; background: #f3f6fa; color: #51647d; font-size: 10.5px; letter-spacing: .5px; font-weight: 750; border-radius: 0; }
-.trial-grid .trial-num { position: sticky; left: 0; z-index: 1; width: 44px; min-width: 44px; padding: 0 4px; text-align: center; color: #8a99ad; font-size: 11.5px; background: #f8fafc; }
+.trial-grid .trial-num { position: sticky; left: 0; z-index: 1; width: 62px; min-width: 62px; padding: 0 6px; text-align: left; color: #8a99ad; font-size: 11.5px; background: #f8fafc; }
 .trial-grid th.trial-num { z-index: 3; background: #eef2f7; }
 .trial-grid tbody tr:hover td { background: #f5f9ff; }
 .trial-grid tr.is-done td { background: #eefaf2; }
@@ -1103,7 +1103,7 @@ td[data-column="family"] .plan-text { font-weight: 650; color: var(--ink-strong)
 .trial-delete.armed { padding: 0 8px; }
 .trial-delete.armed { background: #dc2626; border-color: #dc2626; color: #fff; }
 .trial-grid td.trial-none { height: 64px; text-align: center; color: #5a6f89; }
-.trial-grid .trial-mail { position: sticky; left: 44px; z-index: 1; box-shadow: 1px 0 0 #dfe5ee; }
+.trial-grid .trial-mail { position: sticky; left: 62px; z-index: 1; box-shadow: 1px 0 0 #dfe5ee; }
 .trial-grid th.trial-mail { z-index: 3; }
 @media (max-width: 760px) { .trial-sheet { max-height: calc(100vh - 160px); } #trial-search { flex: 1 1 100%; } .trial-count { margin-left: 0; } .trial-grid td.trial-mail, .trial-grid th.trial-mail { max-width: 152px; } .trial-grid .trial-mail .trial-cell { max-width: 140px; } }
 .trial-summary { display: grid; gap: 12px; }
@@ -1168,3 +1168,15 @@ td[data-column="family"] .plan-text { font-weight: 650; color: var(--ink-strong)
 .trial-switch a svg { width: 16px; height: 16px; }
 .trial-switch a.active { background: #1d4ed8; border-color: #1d4ed8; color: #fff; }
 .trial-switch a.trial-switch-back { border-style: dashed; color: #5a6f89; }
+.trial-pick-label { display: flex; align-items: center; gap: 7px; margin: 0; cursor: pointer; font: inherit; color: inherit; font-weight: 600; }
+.trial-grid input.trial-pick, .trial-grid input.trial-pick-all { width: 16px; height: 16px; min-height: 0; margin: 0; padding: 0; flex: 0 0 auto; accent-color: #2563eb; cursor: pointer; box-shadow: none; }
+.trial-grid tr.is-picked td { background: #e6efff; }
+.trial-grid tr.is-picked td.trial-num { background: #d7e5ff; }
+.trial-bulk { position: sticky; top: 8px; z-index: 6; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 0 0 10px; padding: 9px 12px; border: 1px solid #bcd0fb; border-radius: 10px; background: #eef4ff; box-shadow: 0 4px 14px rgb(30 64 175 / 10%); }
+.trial-bulk-count { color: #1e40af; white-space: nowrap; }
+.trial-bulk-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+@media (max-width: 760px) {
+  .trial-bulk { flex-wrap: nowrap; gap: 10px; padding: 8px 10px; overflow-x: auto; scrollbar-width: thin; }
+  .trial-bulk-actions { flex-wrap: nowrap; }
+  .trial-bulk-actions button { white-space: nowrap; }
+}

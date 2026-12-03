@@ -4,7 +4,7 @@
   "version": "0.34.0",
   "schema": 8,
   "min_php": "8.2.0",
-  "size": 7756780,
-  "sha256": "c471c08b06ce9c56e98e1b93321ccf998c39281e5f37e0cbfea1b0bce41d44d9",
+  "size": 7758654,
+  "sha256": "19cb888ad6da174ccfc69538d12612d20e944f1a13915fed240228e85bfac4e0",
   "url": "https://github.com/haitiano1/family/releases/download/v0.34.0/family-php-release.zip"
 }
