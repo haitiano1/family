@@ -1,3 +1,7 @@
+# 0.34.0 — Tiện ích → Nháp trial
+
+Dùng **Cập nhật một chạm**. Không đổi dữ liệu trên máy chủ; thêm `public_html/trial.js`. Dữ liệu Nháp trial lưu trên trình duyệt (localStorage) của từng máy, không có trong Sao lưu: bấm Tải .txt trong Nháp trial để giữ lại.
+
 # 0.33.0 — Tiện ích → Gen mail mời
 
 Dùng **Cập nhật một chạm**. Dữ liệu cũ giữ nguyên; lần mở đầu tiên web tự tạo bảng `gen_mails` (mail mời của Tiện ích). Không cần dán lại Code.gs: Lấy link mời dùng Apps Script đang chạy. Bản sao lưu cũ vẫn khôi phục được.
