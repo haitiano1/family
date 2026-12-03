@@ -1,7 +1,15 @@
-**Tiện ích → Gen mail mời**: mục mới ở thanh bên (máy tính) và trong menu **Tiện ích** trên đầu trang (mọi màn hình). Gõ ghi chú nếu muốn (ví dụ “Google One · chị Lan”), bấm 1–5 mail là tạo ngay mail `haihoangrr+đuôi ngẫu nhiên@gmail.com`, không bao giờ trùng mail đã tạo, kể cả mail Gen của Family.
+**Tiện ích → Nháp trial**: mục mới ở thanh bên (máy tính) và trong menu **Tiện ích** trên đầu trang. Chọn luồng trước: **Bên tôi** hoặc **Làm cho người khác** (đổi tên và mô tả bằng nút ✎); mỗi luồng có bảng và thống kê riêng.
 
-**Lấy link mời cho sản phẩm khác**: mời mail đó từ tài khoản chủ nhóm Google (Google One, Google AI…), bấm **Lấy link mời**; web cũng tự kiểm tra Gmail mỗi phút khi còn mail chờ link. Mỗi mail hiện link, Gmail người mời, hạn lời mời và nút Copy link. Link ở đây không vào kho link của Family nào và không tự giao cho khách, kể cả khi mời từ chủ một Family đã có trên web.
+**Dán là ra đúng cột**: dán vào ô (hoặc Ctrl+V ở bất kỳ đâu trên trang), kéo thả hoặc **Nhập file .txt**. Mỗi dòng tự xếp Gmail, mật khẩu, mail khôi phục, khóa 2FA (dạng nhóm 4 ký tự, liền hoặc otpauth://) và cột Khác; cột cách nhau bằng khoảng trắng, tab, |, ;, , hoặc :. Gmail đã có thì bỏ qua.
 
-**Ghi chú và Xóa**: sửa ghi chú từng mail; Xóa thì mail ẩn khỏi danh sách, không bao giờ được tạo lại và thư mời gửi tới nó bị bỏ qua. Sao lưu, công cụ xuất bản Windows và Nhật ký có các mail này.
+**Bảng kiểu Google Sheets**: cố định tiêu đề, cột # và Gmail; bấm ô để sao chép; cột **Mã 2FA** chạy theo thời gian thực (đếm ngược, chuyển cam khi còn 5 giây); nút ✓ xong / ✗ lỗi, ghi chú, lọc, tìm, sửa, xóa dòng.
 
-Không cần dán lại Code.gs. Dùng Cập nhật một chạm.
+**Chọn nhiều dòng**: tick ô đầu dòng (giữ Shift để chọn một đoạn, ô trên cùng để chọn hết) rồi **Chuyển sang luồng kia** (tài khoản nằm cuối danh sách bên đó, giữ ✓/✗ và ghi chú), ✓ Xong, ✗ Lỗi, Bỏ đánh dấu, Copy cả dòng, Copy Gmail hoặc Xóa.
+
+**Thống kê theo ngày**: mỗi ngày làm được bao nhiêu ✓ / ✗, xem lại danh sách, **Copy cả dòng** (dán vào Google Sheets ra đúng cột) hoặc **Copy Gmail**, **Xóa dòng lỗi**. Xóa nháp chỉ làm trống bảng, thống kê vẫn còn.
+
+**Mail trial lưu trữ**: mọi tài khoản xóa ở Nháp trial (xóa dòng, xóa nhiều dòng, Xóa dòng lỗi, dòng chưa làm khi Xóa nháp) nằm trong **Khách lưu trữ → Mail trial lưu trữ**, giữ luồng, ✓/✗ và ghi chú; **Khôi phục** đưa về cuối danh sách của luồng cũ, **Xóa hẳn** hoặc **Xóa hết** để dọn.
+
+**Gọn hơn**: ô Dán danh sách thu gọn, bấm mới mở (tự mở khi bảng trống); Ctrl+V ở bất kỳ đâu trên trang vẫn dán được.
+
+Dữ liệu Nháp trial chỉ lưu trên trình duyệt của máy đang dùng (không gửi lên máy chủ, không có trong Sao lưu); bấm Tải .txt để giữ lại. Dùng Cập nhật một chạm.
