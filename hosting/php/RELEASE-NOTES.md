@@ -1,7 +1,7 @@
-**Kho tài khoản dạng bảng như Nháp trial**: cột # và **Mail Family** cố định khi kéo ngang, tiêu đề cố định khi kéo dọc. Bấm vào ô (mail, ngày trial, mật khẩu, khóa 2FA, mã 2FA, mail khôi phục, Note) là sao chép; nút mắt để hiện / ẩn mật khẩu và khóa 2FA; mã 2FA có giây đếm ngược, chuyển cam khi còn 5 giây; ↗ cạnh mail để mở Family. ✎ sửa, × xóa thông tin kho, **+ Nhập** cho Family chưa có thông tin.
+**Kho tài khoản · tự chỉnh cột** (máy tính): kéo **mép phải tiêu đề cột** để đổi độ rộng (bấm đúp mép để về độ rộng gốc); kéo **tiêu đề cột** sang trái / phải để đổi chỗ. Nút **Tùy chỉnh cột** cạnh số Family: bật / tắt từng cột (Mail Family luôn hiện), đổi thứ tự bằng ↑ ↓, **Về mặc định**. Cột đầu tiên luôn đứng yên cạnh # khi kéo ngang. Cách hiện cột lưu trên trình duyệt của từng máy.
 
-**Dòng vừa sao chép được tô màu** (cả dòng màu nhạt, mail tài khoản nổi bật có vạch cam) ở **Kho tài khoản** và **Nháp trial**, để biết đang làm tài khoản nào.
+**Kho tài khoản trên điện thoại**: mỗi Family là một thẻ — mail ở trên cùng (chạm để sao chép), ngày trial, nút mở Family, ✎ / ×; mật khẩu, **mã 2FA chữ lớn** kèm giây đếm ngược, khóa 2FA, mail khôi phục, Note là các ô lớn, chạm để sao chép; nút mắt nằm riêng cạnh ô nên không bấm nhầm. Thẻ vừa sao chép được tô màu. Phần đầu trang gọn: tiêu đề và Khóa kho một dòng, ba nút một hàng, ô tìm cạnh ô lọc. Ô ẩn / thứ tự theo Tùy chỉnh cột.
 
-**Nháp trial · + Thêm luồng**: thẻ **Thêm luồng** ở trang Chọn luồng và nút **+ Thêm luồng** cạnh các luồng. Luồng mới có bảng và thống kê riêng, đổi tên bằng ✎, xóa bằng 🗑 (chỉ luồng tự thêm): tài khoản của luồng bị xóa chuyển vào **Khách lưu trữ → Mail trial lưu trữ**, khôi phục sẽ về luồng đầu tiên. Khi có từ 3 luồng, thanh chọn nhiều dòng có ô **Chuyển sang luồng…** để chuyển sang luồng bất kỳ. File Tải .txt đặt tên theo luồng.
+**Menu Tiện ích** trên đầu trang về lại 3 mục: Cập nhật một chạm, Sao lưu / Chuyển dữ liệu, Khóa ứng dụng. Gen mail mời và Nháp trial vẫn ở thanh bên trên máy tính, trên điện thoại nằm trong mục **Thêm**.
 
 Dùng Cập nhật một chạm. Không đổi dữ liệu trên máy chủ.

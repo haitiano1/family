@@ -714,7 +714,7 @@ test('PHP updater installs official-shaped releases, keeps real MySQL data, reje
 test('PHP lookup page: Family status, invite pool, bulk move, Gmail + code sign-in and customer progress',async()=>{
  const f=await fixture();await f.login();const a=f.req;
  const page=await fetch(f.base+'/tra-cuu.html');assert.equal(page.status,200);assert.match(await page.text(),/tra-cuu\.js/);
- for(const asset of ['/tra-cuu.js','/tra-cuu.css','/moves.js','/todos.js','/trial.js','/huong-dan-roi-nhom.png','/huong-dan-khong-co-nhom.png'])assert.equal((await fetch(f.base+asset)).status,200,asset);
+ for(const asset of ['/tra-cuu.js','/tra-cuu.css','/moves.js','/todos.js','/trial.js','/vault-columns.js','/huong-dan-roi-nhom.png','/huong-dan-khong-co-nhom.png'])assert.equal((await fetch(f.base+asset)).status,200,asset);
  if(process.env.FAMILY_PHP_SOURCE_ONLY!=='1'){const video=await fetch(f.base+'/api/lookup/guide-video');assert.equal(video.status,200);assert.equal(video.headers.get('content-type'),'video/mp4');assert.equal((await video.arrayBuffer()).byteLength,readFileSync(root+'/public/huong-dan-roi-nhom.mp4').length);
   const join=await fetch(f.base+'/api/lookup/guide-video/join');assert.equal(join.status,200);assert.equal((await join.arrayBuffer()).byteLength,readFileSync(root+'/public/huong-dan-vao-nhom.mp4').length);
   const sellerJoin=await fetch(f.base+'/api/lookup/guide-video/join-seller');assert.equal(sellerJoin.status,200);assert.equal((await sellerJoin.arrayBuffer()).byteLength,readFileSync(root+'/public/huong-dan-vao-nhom-nguoi-ban.mp4').length);
