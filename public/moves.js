@@ -223,7 +223,9 @@ export function gmailSummary(result) {
   const parts = [];
   if (result.added) parts.push(`thêm ${result.added} link`);
   if (result.updated) parts.push(`cập nhật ${result.updated} link`);
-  let text = parts.length ? `Đã ${parts.join(', ')} từ Gmail${result.families?.length ? ' cho ' + result.families.join(', ') : ''}.` : result.found ? 'Link mời trong Gmail đã có đủ trên web.' : 'Không thấy thư mời Family nào trong 14 ngày qua.';
+  const gen = (result.gen_added || 0) + (result.gen_updated || 0);
+  let text = parts.length ? `Đã ${parts.join(', ')} từ Gmail${result.families?.length ? ' cho ' + result.families.join(', ') : ''}.` : gen ? '' : result.found ? 'Link mời trong Gmail đã có đủ trên web.' : 'Không thấy thư mời Family nào trong 14 ngày qua.';
+  if (gen) text += `${text ? ' ' : ''}Tiện ích → Gen mail mời có ${gen} link mới.`;
   if (result.assigned) text += ` Đã gán ${result.assigned} link cho khách trong Family.`;
   if (result.skipped_deleted) text += ` Bỏ qua ${result.skipped_deleted} link bạn đã xóa.`;
   if (result.unmatched_count) text += ` ${result.unmatched_count} thư chưa khớp mail chủ Family nào (${result.unmatched.slice(0, 3).join(', ')}${result.unmatched_count > 3 ? '…' : ''}).`;
@@ -289,6 +291,54 @@ function pendingNotice(ctx, family) {
   const planText = m => !plan.has(m.id) ? '' : plan.get(m.id) ? `<span class="pending-plan">→ gán cho <strong class="invite-recipient">${escape(plan.get(m.id).email)}</strong></span>` : `<span class="pending-plan muted">→ chờ khách Mua mới (Thêm khách với trạng thái Mua mới để nhận link này)${notYetIn}</span>`;
   return `<div class="notice lookup-callout lookup-pending-mails"><div><strong>${mails.length} mail chờ lấy link</strong><span class="subtext">Mời các mail này từ tài khoản chủ ${escape(family.manager_email)}, rồi bấm ${ctx.state.gmail_import ? 'Lấy link mời' : '+ Thêm link mời để dán link'}.</span><div class="lookup-mail-list">${mails.map(m => `<div class="info-line"><span class="info-text">${escape(m.email)}</span>${ctx.copyButton(m.email, 'mail mời')}<button type="button" class="copy-info lookup-mail-delete" data-action="invite-mails-delete" data-id="${family.id}" data-mails="${m.id}" title="Xóa ${escape(m.email)}" aria-label="Xóa ${escape(m.email)}">×</button>${planText(m)}</div>`).join('')}</div></div><div class="row-actions lookup-pending-actions">${ctx.copyButton(mails.map(m => m.email).join(', '), 'tất cả mail chờ mời', 'Copy tất cả mail')}${ctx.btn('invite-mails-delete', mails.length > 1 ? 'Xóa tất cả' : 'Xóa mail', 'danger tiny', `data-id="${family.id}" data-mails="${mails.map(m => m.id).join(',')}"`)}</div></div>`;
 }
+// ---- Tiện ích → Gen mail mời: addresses for invitations of other products, tied to no Family ----
+// Links of these addresses stay on this page: never in a Family's pool, never handed out by the web.
+const GEN_MAIL_PAGE = 50;
+let genMailShown = GEN_MAIL_PAGE, genMailNote = '';
+// The page redraws every 10 seconds; the note being typed survives it (like the Việc cần làm draft).
+document.addEventListener('input', event => { if (event.target.id === 'gen-mail-note') genMailNote = event.target.value; });
+const genMailWaiting = state => (state.gen_mails || []).filter(m => !m.url);
+function genMailState(ctx, m) {
+  if (!m.url) return '<span class="badge amber">Chưa thấy thư mời</span>';
+  const expires = inviteExpiry(m.sent_on), over = !!expires && expires < ctx.state.today;
+  return `<span class="badge${over ? '' : ' green'}">${over ? 'Lời mời đã hết hạn' : 'Có link'}</span>${expires ? `<span class="subtext">${over ? 'Hết hạn' : 'Dùng được tới'} ${ctx.day(expires)}</span>` : ''}`;
+}
+function genMailRows(ctx, mails) {
+  const { escape } = ctx;
+  return mails.map(m => `<tr><td data-column="mail"><div class="info-line"><strong class="info-text gen-mail-address">${escape(m.email)}</strong>${ctx.copyButton(m.email, 'mail mời')}</div>${m.note ? `<span class="subtext gen-mail-note">${escape(m.note)}</span>` : ''}<span class="subtext">Tạo lúc ${escape(ctx.date(m.created_at))}</span></td>`
+    + `<td data-column="invite"><div class="gen-mail-state">${genMailState(ctx, m)}</div>${m.url ? `<span class="subtext lookup-url">${escape(m.url)}</span>${m.invited_by ? `<span class="subtext">Mời từ ${escape(m.invited_by)}</span>` : ''}` : ''}</td>`
+    + `<td data-column="actions"><div class="row-actions">${m.url ? ctx.copyButton(m.url, 'link mời', 'Copy link') : ''}${ctx.btn('gen-mail-note', m.note ? 'Sửa ghi chú' : 'Ghi chú', 'secondary tiny', `data-id="${m.id}"`)}${ctx.btn('gen-mail-delete', 'Xóa', 'danger tiny', `data-id="${m.id}"`)}</div></td></tr>`).join('');
+}
+export function genMailPage(ctx) {
+  const { state, escape } = ctx, base = state.invite_base_email || 'haihoangrr@gmail.com', mails = state.gen_mails || [];
+  const waiting = genMailWaiting(state).length, shown = mails.slice(0, genMailShown);
+  const fetchButton = state.gmail_import ? ctx.btn('gen-mail-fetch', 'Lấy link mời', 'primary', 'title="Đọc thư mời trong Gmail 14 ngày qua và hiện link của từng mail"') : '';
+  const create = `<section class="card gen-mail-create"><h2>Tạo mail mời</h2><p>Mail có dạng <strong class="gen-mail-shape">${escape(base).replace('@', '+<em>đuôi ngẫu nhiên</em>@')}</strong>, không bao giờ trùng mail đã tạo, kể cả mail của Family. Link lấy về chỉ nằm ở trang này: không vào kho link của Family nào và không tự giao cho khách.</p>`
+    + `<div class="form-field gen-mail-note-field"><label for="gen-mail-note">Ghi chú (không bắt buộc)</label><input id="gen-mail-note" type="text" maxlength="100" placeholder="Ví dụ: Google One · chị Lan" autocomplete="off" value="${escape(genMailNote)}"></div>`
+    + `<div class="gen-mail-counts" role="group" aria-label="Số mail mời cần tạo"><span class="subtext">Bấm số mail là tạo ngay:</span>${[1, 2, 3, 4, 5].map(n => ctx.btn('gen-mail-create', n + ' mail', n === 1 ? 'primary tiny' : 'secondary tiny', `data-count="${n}"`)).join('')}</div></section>`;
+  const how = state.gmail_import
+    ? 'Mời mail từ tài khoản chủ nhóm, rồi bấm <strong>Lấy link mời</strong>. Khi web đang mở, web tự kiểm tra Gmail mỗi phút cho mail còn chờ link.'
+    : 'Bản này không đọc Gmail: mở thư mời trong Gmail, chuột phải nút Accept invitation → sao chép link.';
+  const table = mails.length
+    ? `<div class="table-wrap"><table class="lookup-table gen-mail-table"><thead><tr><th scope="col">MAIL MỜI</th><th scope="col">LINK MỜI</th><th scope="col"></th></tr></thead><tbody>${genMailRows(ctx, shown)}</tbody></table></div>${mails.length > shown.length ? `<div class="row-actions">${ctx.btn('gen-mail-more', `Xem thêm ${Math.min(GEN_MAIL_PAGE, mails.length - shown.length)} mail`, 'secondary tiny')}</div>` : ''}`
+    : '<p class="muted">Chưa có mail nào. Bấm số mail ở trên để tạo.</p>';
+  return ctx.hero('TIỆN ÍCH', 'Gen mail mời', 'Tạo Gmail nhận lời mời và lấy link mời cho sản phẩm khác (Google One, Google AI…) mà không cần mở Family.', fetchButton)
+    + create
+    + `<section class="card"><h2>Mail đã tạo${mails.length ? ` <span class="muted gen-mail-count">${mails.length} mail${waiting ? ` · ${waiting} chờ link` : ''}</span>` : ''}</h2><p class="subtext">${how}</p>${table}</section>`;
+}
+function showGenMails(ctx, result) {
+  const { escape, state } = ctx;
+  ctx.modal('Mail mời mới', `<p>Đã tạo ${result.mails.length} mail mời${result.note ? ` · <strong>${escape(result.note)}</strong>` : ''}.</p><div class="lookup-mail-list">${result.mails.map(address => `<div class="info-line"><strong class="info-text">${escape(address)}</strong>${ctx.copyButton(address, 'mail mời')}</div>`).join('')}</div>${result.mails.length > 1 ? `<div class="row-actions">${ctx.copyButton(result.mails.join(', '), 'tất cả mail mời', 'Copy tất cả mail')}</div>` : ''}`
+    + `<ol class="lookup-steps"><li>Đăng nhập tài khoản chủ nhóm của sản phẩm (Google One, Google AI…), mở trang quản lý nhóm gia đình và mời ${result.mails.length > 1 ? 'các mail' : 'mail'} trên.</li><li>${state.gmail_import ? 'Quay lại <strong>Tiện ích → Gen mail mời</strong>, bấm <strong>Lấy link mời</strong> (web cũng tự kiểm tra mỗi phút khi đang mở). Link hiện ở cột Link mời, bấm <strong>Copy link</strong> để gửi khách.' : 'Mở thư mời trong Gmail, chuột phải nút Accept invitation → sao chép link.'}</li></ol>`, async () => {}, 'Đóng');
+}
+function genFetchSummary(ctx, result) {
+  const got = (result.gen_added || 0) + (result.gen_updated || 0), waiting = genMailWaiting(ctx.state).length;
+  let text = got ? `Đã lấy ${got} link mời mới.` : 'Chưa có link mới cho mail ở trang này.';
+  if (waiting) text += ` Còn ${waiting} mail chờ link: mời mail đó từ tài khoản chủ nhóm rồi bấm lại sau ít phút.`;
+  if (result.added || result.updated) text += ' ' + gmailSummary({ ...result, gen_added: 0, gen_updated: 0 });
+  return text;
+}
+
 export function familyStatusBadge(ctx, familyId) {
   const status = familyStatus(ctx.state, familyId).status;
   return problem(status) ? `<span class="badge ${statusColors[status]} lookup-family-badge">${ctx.escape(familyStatusLabels[status])}</span>` : '';
@@ -784,6 +834,41 @@ export async function handleLookupAction(ctx, action, button) {
     if (!mails.length) return ctx.toast('Mail mời đã thay đổi. Tải lại trang.'), true;
     ctx.modal(mails.length > 1 ? `Xóa ${mails.length} mail mời?` : 'Xóa mail mời?', `<div class="lookup-mail-list">${mails.map(m => `<div class="info-line"><span class="info-text">${ctx.escape(m.email)}</span></div>`).join('')}</div><p>Chỉ xóa khỏi danh sách chờ lấy link trên web. Nếu đã mời mail này từ tài khoản chủ, lời mời trên Google vẫn còn.</p>`, async () => {
       const result = await ctx.api(`families/${id}/invite-mails`, { method: 'DELETE', body: JSON.stringify({ ids }) }); ctx.toast(`Đã xóa ${result.deleted} mail mời.`);
+    }, 'Xóa');
+    return true;
+  }
+  if (action === 'gen-mail-create') {
+    const note = document.querySelector('#gen-mail-note')?.value || '';
+    button.disabled = true;
+    try { const result = await ctx.post('gen-mails', { count: Number(button.dataset.count), note }); genMailShown = GEN_MAIL_PAGE; genMailNote = ''; await ctx.refresh(); showGenMails(ctx, result); }
+    catch (error) { ctx.toast(error.message, 8000); }
+    finally { if (button.isConnected) button.disabled = false; }
+    return true;
+  }
+  if (action === 'gen-mail-fetch') {
+    const base = state.invite_base_email || 'haihoangrr@gmail.com';
+    button.disabled = true;
+    try {
+      const result = await ctx.post('sheets/gmail-invites', {}); await ctx.refresh();
+      const wrong = result.mailbox && result.mailbox !== base ? ` Lưu ý: Apps Script đang đọc Gmail ${result.mailbox}, còn mail mời thuộc ${base}, nên thư mời gửi tới ${base} không được thấy.` : '';
+      ctx.toast(genFetchSummary(ctx, result) + wrong, wrong ? 15000 : 9000);
+    }
+    catch (error) { ctx.toast(error.message, 12000); }
+    finally { if (button.isConnected) button.disabled = false; }
+    return true;
+  }
+  if (action === 'gen-mail-more') { genMailShown += GEN_MAIL_PAGE; await ctx.refresh(); return true; }
+  if (action === 'gen-mail-note') {
+    const mail = (state.gen_mails || []).find(m => m.id === id); if (!mail) return ctx.toast('Mail mời đã thay đổi. Tải lại trang.'), true;
+    ctx.modal('Ghi chú · ' + mail.email, ctx.input('note', 'Ghi chú (sản phẩm, khách…)', 'text', mail.note, false, 'maxlength="100" autocomplete="off" placeholder="Ví dụ: Google One · chị Lan"'), async data => {
+      await ctx.patch('gen-mails/' + id, { note: data.note || '' }); ctx.toast('Đã lưu ghi chú.');
+    }, 'Lưu ghi chú');
+    return true;
+  }
+  if (action === 'gen-mail-delete') {
+    const mail = (state.gen_mails || []).find(m => m.id === id); if (!mail) return ctx.toast('Mail mời đã thay đổi. Tải lại trang.'), true;
+    ctx.modal('Xóa mail mời?', `<div class="lookup-mail-list"><div class="info-line"><span class="info-text">${ctx.escape(mail.email)}</span></div></div>${mail.url ? `<p class="subtext lookup-url">${ctx.escape(mail.url)}</p>` : ''}<p>Mail và link biến mất khỏi danh sách. Web không tạo lại mail này và bỏ qua thư mời gửi tới nó. Lời mời trên Google vẫn còn cho tới khi hết hạn.</p>`, async () => {
+      await ctx.api('gen-mails/' + id, { method: 'DELETE' }); ctx.toast('Đã xóa mail mời.');
     }, 'Xóa');
     return true;
   }

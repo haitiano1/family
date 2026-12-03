@@ -85,12 +85,12 @@ export function startSheetSync(context){
   updateHeader();
 }
 // While the website is open, file new invite links from Gmail (Apps Script v5.8+): every 10 minutes,
-// or every minute while Gen mail mời addresses still wait for their link.
-const pendingMails=()=>{const app=ctx.getState?.();return !!app&&(app.invite_mails||[]).some(m=>!(app.invites||[]).some(i=>String(i.label).toLowerCase()===m.email));};
+// or every minute while Gen mail mời addresses (of a Family, or of Tiện ích made in the last 14 days) still wait for their link.
+const pendingMails=()=>{const app=ctx.getState?.();return !!app&&((app.invite_mails||[]).some(m=>!(app.invites||[]).some(i=>String(i.label).toLowerCase()===m.email))||(app.gen_mails||[]).some(m=>!m.url&&Date.now()-Date.parse(m.created_at)<14*86400000));};
 async function gmailCheck(){
   if(!state?.configured||!state.gmail_invites||busy||document.querySelector('dialog[open]')||Date.now()-lastGmail<(pendingMails()?60000:600000))return;
   lastGmail=Date.now();
-  try{const result=await ctx.api('sheets/gmail-invites',{method:'POST',body:'{}'});if(result.added||result.updated){ctx.toast(gmailSummary(result),9000);await ctx.refresh(false);document.dispatchEvent(new Event('family-sheet-updated'));}}catch{}
+  try{const result=await ctx.api('sheets/gmail-invites',{method:'POST',body:'{}'});if(result.added||result.updated||result.gen_added||result.gen_updated){ctx.toast(gmailSummary(result),9000);await ctx.refresh(false);document.dispatchEvent(new Event('family-sheet-updated'));}}catch{}
 }
 async function status(){
   try{state=await ctx.api('sheets/status');statusError='';for(const scope of ['core','vault']){const health=statusFor(scope),failure=clientFailures[scope],attempt=health.attempt_id||health.id||null;if(!state.configured||failure&&attempt!==failure.attempt&&['success','error','conflict'].includes(health.state))clientFailures[scope]=null;}updateHeader();updateScopeCards();}

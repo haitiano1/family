@@ -11,15 +11,17 @@ export const openMoveStates = ['assigned', 'opened', 'failed'];
 export const reportReasons = ['twelve_months', 'invite_used', 'other_family', 'other'];
 // What a customer can tell the shop from the lookup page while their group still looks fine.
 export const problemReasons = { lost_premium: 'Mất Premium hoặc hiện quảng cáo', left_family: 'Bị đưa ra khỏi nhóm gia đình', other: 'Lỗi khác' };
-export const lookupBackupTables = ['family_statuses', 'family_invites', 'member_moves', 'lookup_codes', 'lookup_settings', 'invite_mails', 'customer_reports', 'todos'];
+export const lookupBackupTables = ['family_statuses', 'family_invites', 'member_moves', 'lookup_codes', 'lookup_settings', 'invite_mails', 'customer_reports', 'todos', 'gen_mails'];
 // invite_mails (0.23.0) and customer_reports (0.28.0) joined backup version 10 later; earlier version-10 files simply have none.
-// todos (0.30.0, Việc cần làm on Tổng quan) joined version 10 the same way.
-export const optionalBackupTables = ['invite_mails', 'customer_reports', 'todos'];
+// todos (0.30.0, Việc cần làm on Tổng quan) and gen_mails (0.33.0, Tiện ích → Gen mail mời) joined version 10 the same way.
+export const optionalBackupTables = ['invite_mails', 'customer_reports', 'todos', 'gen_mails'];
 // Gen mail mời: random tag after "+" on the shop's Gmail, e.g. haihoangrr+k7p2qx@gmail.com.
 export const inviteMailAlphabet = 'abcdefghjkmnpqrstuvwxyz23456789';
 export const inviteMailMax = 5;
 // The shop Gmail that receives every invitation (the Apps Script mailbox).
 export const inviteMailInbox = 'haihoangrr@gmail.com';
+// Tiện ích → Gen mail mời: a short note (product, customer) per address.
+export const genMailNoteMax = 100;
 export function inviteMailBase(address) {
   const at = address.lastIndexOf('@'), local = address.slice(0, at).split('+')[0];
   return local && at > 0 ? local + address.slice(at) : '';
@@ -227,22 +229,25 @@ export function initLookup(db, { fail, email, text, calendarDate, log, mediaDir 
     });
   }
 
-  // Every generated address is remembered, so a tag is never handed out twice, and no
-  // address collides with a label already in an invite pool.
+  // Every generated address is remembered (Gen mail mời of a Family and of Tiện ích), so a tag is
+  // never handed out twice, and no address collides with a label already in an invite pool.
+  function freshInviteMails(base, count) {
+    const taken = new Set([...all('SELECT email FROM invite_mails').map(r => r.email), ...all('SELECT label FROM family_invites').map(r => String(r.label).toLowerCase()), ...all('SELECT email FROM gen_mails').map(r => r.email)]);
+    const at = base.lastIndexOf('@'), mails = [];
+    while (mails.length < count) {
+      let tag = ''; for (let i = 0; i < 6; i++) tag += inviteMailAlphabet[randomInt(inviteMailAlphabet.length)];
+      const address = base.slice(0, at) + '+' + tag + base.slice(at);
+      if (!taken.has(address)) { taken.add(address); mails.push(address); }
+    }
+    return mails;
+  }
   function generateInviteMails(familyId, data) {
     const family = activeFamily(familyId); if (!family) fail('Không tìm thấy Family đang hoạt động.', 404);
     const count = data.count; if (!Number.isInteger(count) || count < 1 || count > inviteMailMax) fail('Chọn từ 1 đến 5 mail mời.');
     const base = data.base_email ? inviteMailBase(email(data.base_email)) : inviteMailInbox; if (!base) fail('Gmail nhận lời mời không hợp lệ.');
     if (base === inviteMailBase(family.manager_email)) fail('Gmail nhận lời mời phải khác mail chủ của Family này.');
     return atomic('invite_mails_generate', () => {
-      const taken = new Set([...all('SELECT email FROM invite_mails').map(r => r.email), ...all('SELECT label FROM family_invites').map(r => String(r.label).toLowerCase())]);
-      const at = base.lastIndexOf('@'), mails = [];
-      while (mails.length < count) {
-        let tag = ''; for (let i = 0; i < 6; i++) tag += inviteMailAlphabet[randomInt(inviteMailAlphabet.length)];
-        const address = base.slice(0, at) + '+' + tag + base.slice(at);
-        if (!taken.has(address)) { taken.add(address); mails.push(address); }
-      }
-      const time = now();
+      const mails = freshInviteMails(base, count), time = now();
       // Links of Gen mail go by themselves only to customers known to need one: waiting for a link
       // (after Đổi Gmail chủ / Cho khách vào) or Mua mới. Customers already in the group are never touched.
       const needing = linkTargets(family.id).filter(t => t.rank <= 1), mode = 2;
@@ -253,6 +258,34 @@ export function initLookup(db, { fail, email, text, calendarDate, log, mediaDir 
       const targets = needing.slice(pooled, pooled + count).map(t => ({ email: t.member.email, name: t.member.customer_name }));
       return { ok: true, family_id: family.id, family_name: family.name, base_email: base, mails, auto_assign: mode > 0, auto_mode: mode, targets };
     });
+  }
+
+  // Tiện ích → Gen mail mời: + addresses on the shop Gmail that belong to no Family, for invitations of
+  // other products (Google One, Google AI…). Their links (Lấy link mời, Hostinger build) stay on that
+  // page; they never enter a Family's link pool and are never handed to a customer by the website.
+  const genMails = () => all("SELECT id,email,note,url,sent_on,invited_by,found_at,created_at FROM gen_mails WHERE deleted_at='' ORDER BY id DESC LIMIT 300");
+  function generateGenMails(data) {
+    const count = data.count; if (!Number.isInteger(count) || count < 1 || count > inviteMailMax) fail('Chọn từ 1 đến 5 mail mời.');
+    const note = text(data.note, genMailNoteMax);
+    return atomic('gen_mails_generate', () => {
+      const mails = freshInviteMails(inviteMailInbox, count), time = now();
+      for (const address of mails) run('INSERT INTO gen_mails(email,note,created_at) VALUES (?,?,?)', address, note, time);
+      log(`Cá nhân: tạo ${count} mail mời ở Tiện ích${note ? ` (${note})` : ''}: ${mails.join(', ')}`);
+      return { ok: true, base_email: inviteMailInbox, mails, note };
+    });
+  }
+  const liveGenMail = id => { const row = Number.isSafeInteger(id) && id > 0 ? one("SELECT * FROM gen_mails WHERE id=? AND deleted_at=''", id) : undefined; if (!row) fail('Mail mời đã thay đổi. Tải lại trang rồi thử lại.', 404); return row; };
+  function saveGenMailNote(id, data) {
+    const row = liveGenMail(id), note = text(data.note, genMailNoteMax);
+    if (note !== row.note) { run('UPDATE gen_mails SET note=? WHERE id=?', note, id); log(`Cá nhân: sửa ghi chú mail mời ${row.email}: ${note || '(trống)'}`); }
+    return { ok: true, note };
+  }
+  // The row stays (hidden), so the address is never made again and Lấy link mời does not file its
+  // invitation into a Family.
+  function deleteGenMail(id) {
+    const row = liveGenMail(id); run('UPDATE gen_mails SET deleted_at=? WHERE id=?', now(), id);
+    log(`Cá nhân: xóa mail mời ${row.email} ở Tiện ích`);
+    return { ok: true };
   }
 
   // Remove addresses made by mistake. Only addresses still waiting for their link can go;
@@ -754,7 +787,7 @@ export function initLookup(db, { fail, email, text, calendarDate, log, mediaDir 
       invite_mails: all('SELECT id,family_id,email,created_at,auto_assign FROM invite_mails ORDER BY id'), invite_base_email: inviteMailInbox,
       // Open reports, and the ones handled in the last week for context.
       customer_reports: all("SELECT * FROM customer_reports WHERE handled_at='' OR handled_at>? ORDER BY id DESC LIMIT 300", new Date(Date.now() - 7 * 86400000).toISOString()),
-      problem_reasons: problemReasons, telegram: telegramState(), todos: todoList()
+      problem_reasons: problemReasons, telegram: telegramState(), todos: todoList(), gen_mails: genMails()
     };
   }
 
@@ -900,5 +933,5 @@ export function initLookup(db, { fail, email, text, calendarDate, log, mediaDir 
     return { ok: true };
   }
 
-  return { mediaStart, mediaChunk, mediaFinish, mediaFile, deleteInvites, saveNotice, saveMessageTemplates, saveAmountPresets, setHolder, autoAssign, assignFamilyLinks, saveRecipients, todoList, saveTodo, deleteTodo, adminState, settings, saveSettings, rotateCode, generateInviteMails, deleteInviteMails, markInviteSent, handOver, issueStatus, ownerReplaced, saveStatus, customerProblem, handleReport, connectTelegram, testTelegram, disconnectTelegram, saveInvite, deleteInvite, bulkMove, updateMove, result, verify, sessionEmail, logout, customerOpen, customerJoined, customerReport };
+  return { mediaStart, mediaChunk, mediaFinish, mediaFile, deleteInvites, saveNotice, saveMessageTemplates, saveAmountPresets, setHolder, autoAssign, assignFamilyLinks, saveRecipients, todoList, saveTodo, deleteTodo, adminState, settings, saveSettings, rotateCode, generateInviteMails, deleteInviteMails, generateGenMails, saveGenMailNote, deleteGenMail, markInviteSent, handOver, issueStatus, ownerReplaced, saveStatus, customerProblem, handleReport, connectTelegram, testTelegram, disconnectTelegram, saveInvite, deleteInvite, bulkMove, updateMove, result, verify, sessionEmail, logout, customerOpen, customerJoined, customerReport };
 }

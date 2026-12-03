@@ -133,6 +133,8 @@ async function handle(req, res) {
     if(req.method==='POST'&&/^\/api\/families\/\d+\/hand-over$/.test(url.pathname))return send(res,200,lookup.handOver(Number(url.pathname.split('/')[3]),await body(req)));
     if(req.method==='DELETE'&&/^\/api\/families\/\d+\/invite-mails$/.test(url.pathname))return send(res,200,lookup.deleteInviteMails(Number(url.pathname.split('/')[3]),await body(req)));
     if(req.method==='POST'&&/^\/api\/families\/\d+\/invite-mails$/.test(url.pathname))return send(res,201,lookup.generateInviteMails(Number(url.pathname.split('/')[3]),await body(req)));
+    if(req.method==='POST'&&url.pathname==='/api/gen-mails')return send(res,201,lookup.generateGenMails(await body(req)));
+    if(['PATCH','DELETE'].includes(req.method)&&/^\/api\/gen-mails\/\d+$/.test(url.pathname)){const id=Number(url.pathname.split('/')[3]);return send(res,200,req.method==='PATCH'?lookup.saveGenMailNote(id,await body(req)):lookup.deleteGenMail(id));}
     if(req.method==='POST'&&/^\/api\/families\/\d+\/invites$/.test(url.pathname))return send(res,201,lookup.saveInvite(Number(url.pathname.split('/')[3]),null,await body(req)));
     if(['PATCH','DELETE'].includes(req.method)&&/^\/api\/invites\/\d+$/.test(url.pathname)){const id=Number(url.pathname.split('/')[3]);return send(res,200,req.method==='PATCH'?lookup.saveInvite(null,id,await body(req)):lookup.deleteInvite(id,await body(req)));}
     if(req.method==='POST'&&url.pathname==='/api/moves')return send(res,200,lookup.bulkMove(await body(req)));

@@ -10,12 +10,14 @@ const LOOKUP_REPORT_REASONS=['twelve_months','invite_used','other_family','other
 // What a customer can tell the shop from the lookup page while their group still looks fine.
 const LOOKUP_PROBLEM_REASONS=['lost_premium'=>'Mất Premium hoặc hiện quảng cáo','left_family'=>'Bị đưa ra khỏi nhóm gia đình','other'=>'Lỗi khác'];
 const LOOKUP_REPORT_VISIBLE_MS=259200000;
-const LOOKUP_BACKUP_TABLES=['family_statuses','family_invites','member_moves','lookup_codes','lookup_settings','invite_mails','customer_reports','todos'];
+const LOOKUP_BACKUP_TABLES=['family_statuses','family_invites','member_moves','lookup_codes','lookup_settings','invite_mails','customer_reports','todos','gen_mails'];
 // Gen mail mời: random tag after "+" on the shop's Gmail, e.g. haihoangrr+k7p2qx@gmail.com.
 const LOOKUP_INVITE_MAIL_ALPHABET='abcdefghjkmnpqrstuvwxyz23456789';
 const LOOKUP_INVITE_MAIL_MAX=5;
 // The shop Gmail that receives every invitation (the Apps Script mailbox).
 const LOOKUP_INVITE_MAIL_INBOX='haihoangrr@gmail.com';
+// Tiện ích → Gen mail mời: a short note (product, customer) per address.
+const LOOKUP_GEN_MAIL_NOTE_MAX=100;
 const LOOKUP_CODE_ALPHABET='ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 const LOOKUP_SETTING_NAMES=['shop_name','contact_url','contact_label','help_text','short_domain','zalo_url','facebook_url'];
 const LOOKUP_WINDOW_MS=900000,LOOKUP_EMAIL_LIMIT=8,LOOKUP_IP_LIMIT=40,LOOKUP_SESSION_MS=3600000,LOOKUP_MOVE_LIMIT=50;
@@ -265,20 +267,25 @@ function lookupOwnerReplaced(PDO $db,int $familyId,string $since,?int $donorId,i
 function lookupInviteMailBase(string $address): string {
     $at=strrpos($address,'@');if($at===false||$at===0)return '';$local=explode('+',substr($address,0,$at))[0];return $local===''?'':$local.substr($address,$at);
 }
-// Every generated address is remembered, so a tag is never handed out twice, and no
-// address collides with a label already in an invite pool.
+// Every generated address is remembered (Gen mail mời of a Family and of Tiện ích), so a tag is
+// never handed out twice, and no address collides with a label already in an invite pool.
+function lookupFreshInviteMails(PDO $db,string $base,int $count): array {
+    $taken=array_fill_keys(array_column(all($db,'SELECT email FROM invite_mails'),'email'),true);foreach(all($db,'SELECT label FROM family_invites') as $r)$taken[strtolower($r['label'])]=true;
+    foreach(all($db,'SELECT email FROM gen_mails') as $r)$taken[$r['email']]=true;
+    $at=strrpos($base,'@');$mails=[];
+    while(count($mails)<$count){
+        $tag='';for($i=0;$i<6;$i++)$tag.=LOOKUP_INVITE_MAIL_ALPHABET[random_int(0,strlen(LOOKUP_INVITE_MAIL_ALPHABET)-1)];
+        $address=substr($base,0,$at).'+'.$tag.substr($base,$at);if(isset($taken[$address]))continue;$taken[$address]=true;$mails[]=$address;
+    }
+    return $mails;
+}
 function lookupGenerateInviteMails(PDO $db,int $familyId,array $d): array {
     $f=lookupActiveFamily($db,$familyId);if(!$f)fail('Không tìm thấy Family đang hoạt động.',404);
     $count=$d['count']??null;if(!is_int($count)||$count<1||$count>LOOKUP_INVITE_MAIL_MAX)fail('Chọn từ 1 đến 5 mail mời.');
     $base=($d['base_email']??'')!==''?lookupInviteMailBase(email($d['base_email'])):LOOKUP_INVITE_MAIL_INBOX;if($base==='')fail('Gmail nhận lời mời không hợp lệ.');
     if($base===lookupInviteMailBase($f['manager_email']))fail('Gmail nhận lời mời phải khác mail chủ của Family này.');
     return transaction($db,function()use($db,$f,$count,$base){
-        $taken=array_fill_keys(array_column(all($db,'SELECT email FROM invite_mails'),'email'),true);foreach(all($db,'SELECT label FROM family_invites') as $r)$taken[strtolower($r['label'])]=true;
-        $at=strrpos($base,'@');$mails=[];
-        while(count($mails)<$count){
-            $tag='';for($i=0;$i<6;$i++)$tag.=LOOKUP_INVITE_MAIL_ALPHABET[random_int(0,strlen(LOOKUP_INVITE_MAIL_ALPHABET)-1)];
-            $address=substr($base,0,$at).'+'.$tag.substr($base,$at);if(isset($taken[$address]))continue;$taken[$address]=true;$mails[]=$address;
-        }
+        $mails=lookupFreshInviteMails($db,$base,$count);
         // Links of Gen mail go by themselves only to customers known to need one: waiting for a link
         // (after Đổi Gmail chủ / Cho khách vào) or Mua mới. Customers already in the group are never touched.
         $needing=array_values(array_filter(lookupLinkTargets($db,(int)$f['id']),fn($t)=>$t['rank']<=1));$mode=2;
@@ -289,6 +296,38 @@ function lookupGenerateInviteMails(PDO $db,int $familyId,array $d): array {
         $targets=array_map(fn($t)=>['email'=>$t['member']['email'],'name'=>$t['member']['customer_name']],array_slice($needing,$pooled,$count));
         return ['ok'=>true,'family_id'=>(int)$f['id'],'family_name'=>$f['name'],'base_email'=>$base,'mails'=>$mails,'auto_assign'=>$mode>0,'auto_mode'=>$mode,'targets'=>$targets];
     });
+}
+
+// Tiện ích → Gen mail mời: + addresses on the shop Gmail that belong to no Family, for invitations of
+// other products (Google One, Google AI…). Lấy link mời keeps their links on that page; they never
+// enter a Family's link pool and are never handed to a customer by the website.
+function lookupGenMails(PDO $db): array {
+    return array_map(fn($r)=>[...$r,'id'=>(int)$r['id']],all($db,"SELECT id,email,note,url,sent_on,invited_by,found_at,created_at FROM gen_mails WHERE deleted_at='' ORDER BY id DESC LIMIT 300"));
+}
+function lookupGenerateGenMails(PDO $db,array $d): array {
+    $count=$d['count']??null;if(!is_int($count)||$count<1||$count>LOOKUP_INVITE_MAIL_MAX)fail('Chọn từ 1 đến 5 mail mời.');
+    $note=text($d['note']??'',LOOKUP_GEN_MAIL_NOTE_MAX);
+    return transaction($db,function()use($db,$count,$note){
+        $mails=lookupFreshInviteMails($db,LOOKUP_INVITE_MAIL_INBOX,$count);$time=lookupNow();
+        foreach($mails as $address)q($db,'INSERT INTO gen_mails(email,note,created_at) VALUES (?,?,?)',[$address,$note,$time]);
+        logEntry($db,"Cá nhân: tạo $count mail mời ở Tiện ích".($note!==''?" ($note)":'').': '.implode(', ',$mails));
+        return ['ok'=>true,'base_email'=>LOOKUP_INVITE_MAIL_INBOX,'mails'=>$mails,'note'=>$note];
+    });
+}
+function lookupLiveGenMail(PDO $db,int $id): array {
+    $r=one($db,"SELECT * FROM gen_mails WHERE id=? AND deleted_at=''",[$id]);if(!$r)fail('Mail mời đã thay đổi. Tải lại trang rồi thử lại.',404);return $r;
+}
+function lookupSaveGenMailNote(PDO $db,int $id,array $d): array {
+    $r=lookupLiveGenMail($db,$id);$note=text($d['note']??'',LOOKUP_GEN_MAIL_NOTE_MAX);
+    if($note!==$r['note']){q($db,'UPDATE gen_mails SET note=? WHERE id=?',[$note,$id]);logEntry($db,"Cá nhân: sửa ghi chú mail mời {$r['email']}: ".($note!==''?$note:'(trống)'));}
+    return ['ok'=>true,'note'=>$note];
+}
+// The row stays (hidden), so the address is never made again and Lấy link mời does not file its
+// invitation into a Family.
+function lookupDeleteGenMail(PDO $db,int $id): array {
+    $r=lookupLiveGenMail($db,$id);q($db,'UPDATE gen_mails SET deleted_at=? WHERE id=?',[lookupNow(),$id]);
+    logEntry($db,"Cá nhân: xóa mail mời {$r['email']} ở Tiện ích");
+    return ['ok'=>true];
 }
 
 // Thông báo cho khách: free text for one Family, shown on top of its customers' lookup page until
@@ -558,18 +597,35 @@ function lookupImportInvites(PDO $db,array $items,array $want=[]): array {
     }
     $owners=[];foreach(all($db,"SELECT f.id,f.name,a.email FROM families f JOIN accounts a ON a.id=f.manager_id WHERE f.archived_at=''") as $f)$owners[$f['email']]=$f;
     $aliases=[];foreach(all($db,"SELECT i.email AS alias,f.id,f.name,a.email FROM invite_mails i JOIN families f ON f.id=i.family_id JOIN accounts a ON a.id=f.manager_id WHERE f.archived_at=''") as $r)$aliases[$r['alias']]=['id'=>$r['id'],'name'=>$r['name'],'email'=>$r['email']];
-    $mails=[];
+    // Tiện ích → Gen mail mời: these addresses belong to no Family, whoever invited them (removed ones too).
+    $genRows=[];foreach(all($db,'SELECT id,email,url,sent_on,deleted_at FROM gen_mails') as $r)$genRows[lookupPlainMail($r['email'])]=$r;
+    $mails=[];$genMails=[];
     foreach($items as $item){
         if(!is_array($item))continue;
         $url=is_string($item['url']??null)?trim($item['url']):'';$to=is_string($item['to']??null)?strtolower(trim($item['to'])):'';$date=is_string($item['date']??null)?$item['date']:'';
         if($url===''||strlen($url)>2000||!lookupGoogleUrl($url)||strlen($to)>200||!preg_match('/^[^\s@]+@[^\s@]+\.[^\s@]+$/uD',$to)||!preg_match('/^(\d{4})-(\d{2})-(\d{2})$/D',$date,$p)||!checkdate((int)$p[2],(int)$p[3],(int)$p[1]))continue;
-        $owner=null;foreach(is_array($item['emails']??null)?array_slice($item['emails'],0,20):[] as $address)if(is_string($address)&&isset($owners[strtolower(trim($address))])){$owner=$owners[strtolower(trim($address))];break;}
-        $alias=$aliases[$to]??null;$wanted=$wantFamily&&lookupPlainMail($to)===$wantTo;
+        $wanted=$wantFamily&&lookupPlainMail($to)===$wantTo;
         $at=is_string($item['sent_at']??null)&&strlen($item['sent_at'])<=40?$item['sent_at']:$date;
+        if(!$wanted&&($gen=$genRows[lookupPlainMail($to)]??null)){
+            // The first Gmail in the mail is the inviter (Reply-To or the invitation text).
+            $by='';foreach(is_array($item['emails']??null)?array_slice($item['emails'],0,20):[] as $address)if(is_string($address)&&strlen(trim($address))<=254&&preg_match('/^[^\s@]+@[^\s@]+\.[^\s@]+$/uD',trim($address))){$by=strtolower(trim($address));break;}
+            $genMails[]=['row'=>$gen,'url'=>$url,'date'=>$date,'at'=>$at,'by'=>$by];continue;
+        }
+        $owner=null;foreach(is_array($item['emails']??null)?array_slice($item['emails'],0,20):[] as $address)if(is_string($address)&&isset($owners[strtolower(trim($address))])){$owner=$owners[strtolower(trim($address))];break;}
+        $alias=$aliases[$to]??null;
         $mails[]=['url'=>$url,'to'=>$to,'date'=>$date,'at'=>$at,'family'=>$wanted?$wantFamily:($owner??$alias),'wanted'=>$wanted,'moved'=>!$wanted&&$owner&&$alias&&(int)$owner['id']!==(int)$alias['id']?$alias['name']:''];
     }
-    usort($mails,fn($a,$b)=>strcmp($b['at'],$a['at']));
-    $out=['found'=>count($mails),'added'=>0,'updated'=>0,'unchanged'=>0,'assigned'=>0,'restored'=>false,'moved_from'=>'','skipped_deleted'=>0];$unmatched=[];$families=[];$seen=[];$mismatched=[];$wantedId=null;$wantedAdded=false;
+    usort($mails,fn($a,$b)=>strcmp($b['at'],$a['at']));usort($genMails,fn($a,$b)=>strcmp($b['at'],$a['at']));
+    $out=['found'=>count($mails)+count($genMails),'added'=>0,'updated'=>0,'unchanged'=>0,'assigned'=>0,'restored'=>false,'moved_from'=>'','skipped_deleted'=>0,'gen_added'=>0,'gen_updated'=>0];
+    // Newest mail per Tiện ích address wins; an older mail never replaces a newer link.
+    $genSeen=[];
+    foreach($genMails as $m){
+        $row=$m['row'];$gid=(int)$row['id'];if(isset($genSeen[$gid]))continue;$genSeen[$gid]=true;
+        if($row['deleted_at']!==''||$row['url']===$m['url']||($row['url']!==''&&$row['sent_on']>$m['date']))continue;
+        q($db,'UPDATE gen_mails SET url=?,sent_on=?,invited_by=?,found_at=? WHERE id=?',[$m['url'],$m['date'],$m['by'],lookupNow(),$gid]);
+        logEntry($db,($row['url']===''?'Cá nhân: lấy link mời ':'Cá nhân: đổi link mời ')."{$row['email']} ở Tiện ích từ Gmail");
+        $out[$row['url']===''?'gen_added':'gen_updated']++;
+    }$unmatched=[];$families=[];$seen=[];$mismatched=[];$wantedId=null;$wantedAdded=false;
     $hit=function(array $m,int $id)use(&$wantedId){if($m['wanted']&&$wantedId===null)$wantedId=$id;};
     foreach($mails as $m){
         $f=$m['family'];if(!$f){$unmatched[$m['to']]=true;continue;}
@@ -825,7 +881,7 @@ function lookupAdminState(PDO $db): array {
     return ['lookup_supported'=>true,'gmail_import'=>$gmail,'gmail_mailbox'=>$mailbox,'invite_base_email'=>LOOKUP_INVITE_MAIL_INBOX,'invite_mails'=>array_map(fn($r)=>[...$r,'id'=>(int)$r['id'],'family_id'=>(int)$r['family_id'],'auto_assign'=>(int)$r['auto_assign']],all($db,'SELECT id,family_id,email,created_at,auto_assign FROM invite_mails ORDER BY id')),'lookup_settings'=>lookupSettings($db),'family_statuses'=>all($db,'SELECT family_id,status,note,updated_at,revision,notice,notice_at,notice_video,notice_link,notice_link_note FROM family_statuses'),'media'=>array_map(fn($m)=>[...$m,'size'=>(int)$m['size']],all($db,'SELECT id,name,size FROM media WHERE ready=1')),'message_templates'=>lookupMessageTemplates($db),'invites'=>$invites,'moves'=>$moves,'lookup_codes'=>(object)$codes,
         // Open reports, and the ones handled in the last week for context.
         'customer_reports'=>array_map(fn($r)=>[...$r,'id'=>(int)$r['id'],'member_id'=>$r['member_id']===null?null:(int)$r['member_id'],'family_id'=>$r['family_id']===null?null:(int)$r['family_id'],'revision'=>(int)$r['revision']],all($db,"SELECT * FROM customer_reports WHERE handled_at='' OR handled_at>? ORDER BY id DESC LIMIT 300",[gmdate('Y-m-d\TH:i:s.000\Z',time()-604800)])),
-        'problem_reasons'=>LOOKUP_PROBLEM_REASONS,'telegram'=>lookupTelegramState($db),'todos'=>lookupTodoList($db),'amount_presets'=>lookupAmountPresets($db)];
+        'problem_reasons'=>LOOKUP_PROBLEM_REASONS,'telegram'=>lookupTelegramState($db),'todos'=>lookupTodoList($db),'amount_presets'=>lookupAmountPresets($db),'gen_mails'=>lookupGenMails($db)];
 }
 
 // ---- Public lookup (customer) ----
@@ -1023,6 +1079,9 @@ function lookupAdminRequest(PDO $db,string $route,string $method): void {
     if(preg_match('~^/api/families/(\d+)/hand-over$~D',$route,$p)&&$method==='POST')reply(lookupHandOver($db,(int)$p[1],body()));
     if(preg_match('~^/api/families/(\d+)/invite-mails$~D',$route,$p)&&$method==='DELETE')reply(lookupDeleteInviteMails($db,(int)$p[1],body()));
     if(preg_match('~^/api/families/(\d+)/invite-mails$~D',$route,$p)&&$method==='POST')reply(lookupGenerateInviteMails($db,(int)$p[1],body()),201);
+    if($route==='/api/gen-mails'&&$method==='POST')reply(lookupGenerateGenMails($db,body()),201);
+    if(preg_match('~^/api/gen-mails/(\d+)$~D',$route,$p)&&$method==='PATCH')reply(lookupSaveGenMailNote($db,(int)$p[1],body()));
+    if(preg_match('~^/api/gen-mails/(\d+)$~D',$route,$p)&&$method==='DELETE')reply(lookupDeleteGenMail($db,(int)$p[1]));
     if(preg_match('~^/api/families/(\d+)/invites$~D',$route,$p)&&$method==='POST')reply(lookupSaveInvite($db,(int)$p[1],null,body()),201);
     if(preg_match('~^/api/invites/(\d+)$~D',$route,$p)&&$method==='PATCH')reply(lookupSaveInvite($db,null,(int)$p[1],body()));
     if(preg_match('~^/api/invites/(\d+)$~D',$route,$p)&&$method==='DELETE')reply(lookupDeleteInvite($db,(int)$p[1],body()));
@@ -1044,6 +1103,8 @@ function lookupAuditAction(string $method,string $route): string {
     if(preg_match('~^/api/families/\d+/status$~D',$route))return 'Sửa trạng thái Family';
     if(preg_match('~^/api/families/\d+/invites$~D',$route))return 'Thêm link mời';
     if(preg_match('~^/api/families/\d+/invite-mails$~D',$route))return $method==='DELETE'?'Xóa mail mời':'Tạo mail mời';
+    if($route==='/api/gen-mails')return 'Tạo mail mời';
+    if(preg_match('~^/api/gen-mails/\d+$~D',$route))return $method==='DELETE'?'Xóa mail mời':'Sửa ghi chú mail mời';
     if(preg_match('~^/api/invites/\d+/recipients$~D',$route))return 'Gán mail cho link mời';
     if(preg_match('~^/api/families/\d+/assign-links$~D',$route))return 'Gán link cho khách';
     if(preg_match('~^/api/invites/\d+/holder$~D',$route))return 'Đổi khách nhận link';

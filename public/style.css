@@ -526,7 +526,7 @@ code { background: #f0f4fa; color: #3c5679; padding: 3px 6px; border-radius: 5px
 /* Shared icon and composed-page refinements. */
 .skip-link { position: fixed; left: 18px; top: -70px; z-index: 200; background: white; color: var(--blue-dark); padding: 11px 16px; border-radius: 9px; box-shadow: var(--shadow); }
 .skip-link:focus { top: 12px; }
-.primary-nav svg { fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.primary-nav svg, .tools-nav svg { fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
 .header-title { display: grid; gap: 1px; }
 .header-title #breadcrumb { font-weight: 700; color: var(--ink-strong); font-size: 14px; }
 .header-date { display: block; }
@@ -1023,3 +1023,21 @@ td[data-column="family"] .plan-text { font-weight: 650; color: var(--ink-strong)
 .renew-mode legend { float: left; width: 100%; padding: 0; font-weight: 700; color: var(--ink-strong); }
 .renew-mode legend + * { clear: both; }
 .renew-mode .check-label { display: flex; align-items: center; gap: 9px; margin: 8px 0 0; font-weight: 600; }
+
+/* Tiện ích: a sidebar section on wider screens; phones reach it from the Tiện ích menu in the header. */
+.tools-label { margin-top: 14px; }
+.header-more-list a { width: 100%; justify-content: flex-start; text-align: left; }
+.header-more-list a > svg { width: 15px; height: 15px; flex: 0 0 auto; }
+@media (max-width: 760px) { .tools-nav, .tools-label { display: none; } }
+.gen-mail-counts { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 4px; }
+.gen-mail-counts .subtext { flex: 0 0 100%; margin: 0; }
+.gen-mail-note-field { max-width: 420px; }
+.gen-mail-shape { overflow-wrap: anywhere; }
+.gen-mail-count { font-size: 13px; font-weight: 600; margin-left: 6px; }
+.gen-mail-table .info-text { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12px; overflow-wrap: anywhere; }
+.gen-mail-table td[data-column="mail"] .subtext, .gen-mail-table td[data-column="invite"] .subtext { display: block; }
+.gen-mail-note { color: var(--ink-strong); font-weight: 600; }
+.gen-mail-state { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin-bottom: 4px; }
+.gen-mail-state .subtext { display: inline; }
+.gen-mail-table td[data-column="actions"] .row-actions { flex-wrap: wrap; justify-content: flex-end; }
+@media (max-width: 1180px) and (min-width: 761px) { .gen-mail-table td[data-column="actions"] .row-actions { flex-direction: column; align-items: stretch; } }

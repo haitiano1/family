@@ -139,7 +139,9 @@ function initializeSchema(PDO $db): void {
 // 8 (0.32.16): family_statuses.notice/notice_at, Thông báo cho khách of one Family.
 // 9 (0.32.18): deleted_invites, links the shop deleted so Lấy link mời does not bring them back.
 // 10 (0.32.19): media + family_statuses.notice_video/notice_link/notice_link_note, Lỗi ngoại lệ with a guide video.
-const FAMILY_LOOKUP_SCHEMA_VERSION=11;
+// 11 (0.32.26): renewal_history/new_purchase_history.deleted_at, Thống kê sửa/xóa.
+// 12 (0.33.0): gen_mails, Tiện ích → Gen mail mời (addresses and links that belong to no Family).
+const FAMILY_LOOKUP_SCHEMA_VERSION=12;
 function ensureLookupSchema(PDO $db): void {
     $row=one($db,"SELECT value FROM app_meta WHERE name='lookup_schema'");
     if(($row['value']??'')===(string)FAMILY_LOOKUP_SCHEMA_VERSION)return;
