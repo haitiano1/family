@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { randomBytes } from 'node:crypto';
-import { parseTrialText, secretKey, totpCode, trialDays, trialGroupText, trialDay, trialMoveRows } from '../public/trial.js';
+import { parseTrialText, secretKey, totpCode, trialDays, trialGroupText, trialDay, trialMoveRows, trialFlowsFrom, trialSlug, TRIAL_CUSTOM_MAX } from '../public/trial.js';
 import { totp } from '../vault-crypto.js';
 
 // Made-up accounts in the shapes sellers send: spaces and tabs mixed, keys in groups of 4 or compact.
@@ -78,4 +78,32 @@ test('Nháp trial moves picked accounts to the bottom of the other flow, keeping
   assert.deepEqual(result.target.map(r => [r.id, r.email]), [[7, 'x@gmail.com'], [9, 'd@gmail.com'], [10, 'b@gmail.com'], [11, 'c@gmail.com']], 'appended at the bottom with new numbers');
   assert.deepEqual([result.target[2].status, result.target[2].status_at, result.target[2].note, result.target[2].hidden], ['done', '2026-12-03T02:00:00.000Z', 'ok', false]);
   assert.equal(trialMoveRows(source, target, []).moved.length, 0);
+});
+
+// Luồng: the two built-in flows (renamed in 0.34.0 or not) come first, then flows added with + Thêm luồng.
+test('Nháp trial lists built-in flows, then added flows in the order made', () => {
+  const plain = trialFlowsFrom({});
+  assert.deepEqual(Object.keys(plain), ['mine', 'others']);
+  assert.equal(plain.mine.name, 'Bên tôi');
+  assert.equal(plain.constructor, undefined, 'a key from the address bar is never a flow by accident');
+  // 0.34.0 kept only renamed built-in flows here, in the same shape.
+  const renamed = trialFlowsFrom({ mine: { name: '  Shop Hải ', hint: '' }, others: { name: '', hint: 'Nhờ làm' } });
+  assert.deepEqual([renamed.mine.name, renamed.mine.hint, renamed.others.name, renamed.others.hint], ['Shop Hải', '', 'Làm cho người khác', 'Nhờ làm']);
+  const flows = trialFlowsFrom({
+    cmb2x9k1ab: { name: 'Làm cho CTV', hint: '', custom: true, at: 20 },
+    cmb2x9k0zz: { name: 'Khách lẻ', hint: 'Nhóm Zalo', custom: true, at: 10 },
+    flows: { name: 'not a flow', custom: true, at: 1 }, archive: { name: 'not a flow', custom: true, at: 2 },
+    cmb2x9k2cd: { name: '   ', custom: true, at: 30 }, cmb2x9k3ef: { name: 'no marker', at: 40 }
+  });
+  assert.deepEqual(Object.entries(flows).map(([key, f]) => [key, f.name, f.custom]), [
+    ['mine', 'Bên tôi', false], ['others', 'Làm cho người khác', false], ['cmb2x9k0zz', 'Khách lẻ', true], ['cmb2x9k1ab', 'Làm cho CTV', true]]);
+  const many = Object.fromEntries(Array.from({ length: TRIAL_CUSTOM_MAX + 3 }, (_, i) => ['cflow' + String(i).padStart(3, '0'), { name: 'Luồng ' + i, custom: true, at: i }]));
+  assert.equal(Object.keys(trialFlowsFrom(many)).length, 2 + TRIAL_CUSTOM_MAX);
+});
+
+test('Nháp trial names export files after the flow', () => {
+  assert.equal(trialSlug('Bên tôi'), 'ben-toi');
+  assert.equal(trialSlug('Làm cho người khác'), 'lam-cho-nguoi-khac');
+  assert.equal(trialSlug('Đơn CTV #2 — tháng 12'), 'don-ctv-2-thang-12');
+  assert.equal(trialSlug('***'), '');
 });

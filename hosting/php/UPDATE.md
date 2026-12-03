@@ -1,3 +1,7 @@
+# 0.35.0 — Kho tài khoản dạng bảng, Nháp trial thêm luồng
+
+Dùng **Cập nhật một chạm**. Không đổi dữ liệu trên máy chủ, không thêm file mới. Luồng tự thêm của Nháp trial lưu trên trình duyệt như phần còn lại của Nháp trial.
+
 # 0.34.0 — Tiện ích → Nháp trial
 
 Dùng **Cập nhật một chạm**. Không đổi dữ liệu trên máy chủ; thêm `public_html/trial.js`. Dữ liệu Nháp trial lưu trên trình duyệt (localStorage) của từng máy, không có trong Sao lưu: bấm Tải .txt trong Nháp trial để giữ lại.
