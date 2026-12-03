@@ -1140,9 +1140,20 @@ td[data-column="family"] .plan-text { font-weight: 650; color: var(--ink-strong)
 .trial-summary-note { margin: 0; }
 /* Nháp trial: choose a flow first (Bên tôi / Làm cho người khác); a switch on each flow page. */
 .trial-flows { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 14px; }
-.trial-flow { display: grid; grid-template-columns: auto 1fr; gap: 12px 14px; align-items: start; color: inherit; text-decoration: none; border: 1px solid #dfe5ee; transition: border-color .15s, box-shadow .15s, transform .15s; }
+.trial-flow { position: relative; display: grid; grid-template-columns: auto 1fr; gap: 12px 14px; align-items: start; color: inherit; border: 1px solid #dfe5ee; transition: border-color .15s, box-shadow .15s, transform .15s; }
 .trial-flow:hover { border-color: #93b4f5; box-shadow: 0 6px 20px rgb(37 99 235 / 10%); transform: translateY(-1px); }
-.trial-flow:focus-visible { outline: 3px solid #84a9ff; outline-offset: 3px; }
+.trial-flow-title { display: flex; align-items: center; gap: 6px; }
+.trial-flow-link { color: inherit; text-decoration: none; }
+.trial-flow-link::after { content: ''; position: absolute; inset: 0; border-radius: inherit; }
+.trial-flow-link:focus-visible { outline: none; }
+.trial-flow-link:focus-visible::after { outline: 3px solid #84a9ff; outline-offset: 3px; }
+.trial-rename { all: unset; box-sizing: border-box; position: relative; z-index: 1; display: inline-grid; place-items: center; width: 28px; height: 28px; border-radius: 8px; color: #64748b; cursor: pointer; flex: 0 0 auto; }
+.trial-rename:hover { background: #e8eef7; color: #1d4ed8; }
+.trial-rename:focus-visible { outline: 2px solid #2563eb; outline-offset: 1px; }
+.trial-rename svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.trial-title { display: flex; align-items: center; gap: 8px; }
+.trial-title .trial-rename { width: 32px; height: 32px; }
+.trial-title .trial-rename svg { width: 18px; height: 18px; }
 .trial-flow-icon { width: 46px; height: 46px; border-radius: 12px; display: grid; place-items: center; background: #eef4ff; color: #1d4ed8; }
 .trial-flow-icon svg, .trial-switch svg { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .trial-flow-icon svg { width: 26px; height: 26px; }

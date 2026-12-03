@@ -7,7 +7,7 @@ import { contactParts } from './contacts.js';
 import {mountVault,unmountVault} from './vault.js';
 import {mountStatistics,unmountStatistics,statisticsRow} from './statistics.js';
 import {todoCard,initTodos} from './todos.js';
-import {mountTrial,unmountTrial,TRIAL_FLOWS} from './trial.js';
+import {mountTrial,unmountTrial,trialFlowName} from './trial.js';
 import {familyLookupSections,familyStatusParts,noticeLine,familyStatus,initMessageTemplates,initInviteBulk,lookupPage,handleLookupAction,customerLookupAction,familyStatusBadge,inviteMailFields,createInviteMails,showInviteMails,customerReportsSection,customerReportsNotice,customerReportsCount,genMailPage} from './moves.js';
 const $ = selector => document.querySelector(selector);
 const escape = value => String(value ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -133,7 +133,7 @@ function draw() {
   // Customers who reported lost Premium show as a count on Fix lỗi.
   const reports=customerReportsCount(state),issuesLink=document.querySelector('nav a[data-page="issues"]');if(issuesLink){let badge=issuesLink.querySelector('.nav-count');if(reports&&!badge){badge=document.createElement('span');badge.className='nav-count';issuesLink.append(badge);}if(badge){badge.hidden=!reports;badge.textContent=String(reports);badge.title=reports+' khách báo mất Premium';}}
   document.body.dataset.page=page;
-  $('#breadcrumb').textContent=id&&page==='family'?'Family / Chi tiết':page==='trial'&&TRIAL_FLOWS[id]?`${names.trial} / ${TRIAL_FLOWS[id].name}`:names[parent];
+  $('#breadcrumb').textContent=id&&page==='family'?'Family / Chi tiết':page==='trial'&&trialFlowName(id)?`${names.trial} / ${trialFlowName(id)}`:names[parent];
   $('#header-date').textContent=new Intl.DateTimeFormat('vi-VN',{timeZone:'Asia/Ho_Chi_Minh',weekday:'long',day:'2-digit',month:'2-digit',year:'numeric'}).format(new Date());
   $('#header-actions').innerHTML=`<details class="header-more"><summary aria-label="Tiện ích ứng dụng">${uiIcon('grid')}<span>Tiện ích</span><span aria-hidden="true">⌄</span></summary><div class="header-more-list"><a class="secondary tiny link-button" href="#gen-mail">${uiIcon('mail')}Gen mail mời</a><a class="secondary tiny link-button" href="#trial">${uiIcon('sheet')}Nháp trial</a>${state.updates_supported?btn('updates-open','Cập nhật một chạm','secondary tiny'):''}${btn('backup','Sao lưu / Chuyển dữ liệu','secondary tiny')}${state.hosted?btn('close-access','Khóa ứng dụng','secondary tiny'):''}</div></details>`;
   if(state.updates_supported)startUpdater({toast});

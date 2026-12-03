@@ -5,7 +5,29 @@
 // (localStorage): passwords and 2FA keys never reach the server, its database or its backups.
 export const TRIAL_STORE = 'fam-trial-v1';
 export const TRIAL_FLOWS = { mine: { name: 'Bên tôi', hint: 'Tài khoản trial tôi tự làm cho mình.' }, others: { name: 'Làm cho người khác', hint: 'Tài khoản người khác gửi nhờ làm.' } };
-const storeKey = flow => `${TRIAL_STORE}:${flow}`;
+const storeKey = flow => `${TRIAL_STORE}:${flow}`, NAMES_KEY = `${TRIAL_STORE}:flows`, NAME_MAX = 40, HINT_MAX = 120;
+// Flow names can be changed (✎); an empty name goes back to the original one.
+function savedNames() { try { const data = JSON.parse(localStorage.getItem(NAMES_KEY) || '{}'); return data && typeof data === 'object' ? data : {}; } catch { return {}; } }
+export function trialFlows() {
+  const saved = savedNames();
+  return Object.fromEntries(Object.entries(TRIAL_FLOWS).map(([key, base]) => {
+    const own = saved[key] || {}, name = typeof own.name === 'string' ? own.name.trim().slice(0, NAME_MAX) : '';
+    return [key, { name: name || base.name, hint: typeof own.hint === 'string' ? own.hint.trim().slice(0, HINT_MAX) : base.hint }];
+  }));
+}
+export const trialFlowName = key => trialFlows()[key]?.name || '';
+const pencil = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16v4z"/><path d="m13.5 6.5 4 4"/></svg>';
+const renameButton = (key, name) => `<button type="button" class="trial-rename" data-trial-rename="${key}" title="Đổi tên luồng" aria-label="Đổi tên luồng ${escape(name)}">${pencil}</button>`;
+function renameFlow(ctx, key, after) {
+  const flow = trialFlows()[key], base = TRIAL_FLOWS[key];
+  ctx.modal('Đổi tên luồng', ctx.input('name', 'Tên luồng', 'text', flow.name, false, `maxlength="${NAME_MAX}" autocomplete="off" placeholder="${escape(base.name)}"`)
+    + ctx.input('hint', 'Mô tả ngắn (không bắt buộc)', 'text', flow.hint, false, `maxlength="${HINT_MAX}" autocomplete="off" placeholder="${escape(base.hint)}"`)
+    + '<p class="subtext">Để trống tên là quay về tên gốc. Đổi tên không ảnh hưởng tài khoản và thống kê trong luồng.</p>', async data => {
+    const saved = savedNames(); saved[key] = { name: String(data.name ?? '').trim().slice(0, NAME_MAX), hint: String(data.hint ?? '').trim().slice(0, HINT_MAX) };
+    try { localStorage.setItem(NAMES_KEY, JSON.stringify(saved)); } catch { throw Error('Trình duyệt không cho lưu (bộ nhớ đầy hoặc đang ở chế độ ẩn danh).'); }
+    after(); ctx.toast('Đã đổi tên luồng.');
+  }, 'Lưu tên');
+}
 export const TRIAL_MAX_ROWS = 3000;
 const MAX_FILE = 2 * 1024 * 1024, PERIOD = 30, MAX_EXTRAS = 6, NOTE_MAX = 500;
 const escape = value => String(value ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -268,9 +290,9 @@ function renderArea(view) {
   tick(view);
 }
 function render(view) {
-  const flow = TRIAL_FLOWS[view.flow];
-  view.container.innerHTML = `<div class="trial-page"><section class="card hero"><div class="hero-copy"><span class="eyebrow">NHÁP TRIAL</span><h1>${escape(flow.name)}</h1><p>${escape(flow.hint)} Dán hoặc nhập file .txt: web tự xếp Gmail, mật khẩu, mail khôi phục, khóa 2FA vào đúng cột và hiện mã 2FA theo thời gian thực. Bấm vào ô để sao chép.</p>`
-    + `<div class="trial-switch" role="navigation" aria-label="Luồng làm việc">${Object.entries(TRIAL_FLOWS).map(([key, f]) => `<a href="#trial/${key}"${key === view.flow ? ' class="active" aria-current="page"' : ''}>${flowIcon(key)}${escape(f.name)}</a>`).join('')}<a href="#trial" class="trial-switch-back">Chọn luồng</a></div></div>`
+  const flows = trialFlows(), flow = flows[view.flow];
+  view.container.innerHTML = `<div class="trial-page"><section class="card hero"><div class="hero-copy"><span class="eyebrow">NHÁP TRIAL</span><h1 class="trial-title">${escape(flow.name)}${renameButton(view.flow, flow.name)}</h1><p>${flow.hint ? escape(flow.hint) + (/[.!?…]$/.test(flow.hint) ? ' ' : '. ') : ''}Dán hoặc nhập file .txt: web tự xếp Gmail, mật khẩu, mail khôi phục, khóa 2FA vào đúng cột và hiện mã 2FA theo thời gian thực. Bấm vào ô để sao chép.</p>`
+    + `<div class="trial-switch" role="navigation" aria-label="Luồng làm việc">${Object.entries(flows).map(([key, f]) => `<a href="#trial/${key}"${key === view.flow ? ' class="active" aria-current="page"' : ''}>${flowIcon(key)}${escape(f.name)}</a>`).join('')}<a href="#trial" class="trial-switch-back">Chọn luồng</a></div></div>`
     + `<div class="hero-actions"><button type="button" class="primary" data-trial-act="file">Nhập file .txt</button><button type="button" class="secondary" data-trial-act="export">Tải .txt</button><button type="button" class="secondary" data-trial-act="clear">Xóa nháp</button><input id="trial-file" type="file" accept=".txt,.csv,.tsv,text/plain" hidden></div></section>`
     + `<section class="card trial-input"><label for="trial-paste"><strong>Dán danh sách</strong> <span class="subtext">mỗi dòng một tài khoản; cột cách nhau bằng khoảng trắng, tab, | hoặc ;</span></label>`
     + `<textarea id="trial-paste" rows="3" spellcheck="false" autocomplete="off" placeholder="Dán vào đây là tự thêm vào bảng, ví dụ:&#10;abc@gmail.com matkhau123 ggrk d3av cynm 5y7c jo4r fojw ppnn ieun&#10;abc@gmail.com|matkhau123|khoiphuc@gmail.com|GGRKD3AVCYNM5Y7CJO4RFOJWPPNNIEUN"></textarea>`
@@ -389,12 +411,12 @@ export function unmountTrial() {
 const flowIcon = key => `<svg viewBox="0 0 24 24" aria-hidden="true">${key === 'mine' ? '<circle cx="12" cy="8" r="3.6"/><path d="M5 20c.8-3.8 3.6-5.8 7-5.8s6.2 2 7 5.8"/>' : '<circle cx="9" cy="8.5" r="3.2"/><path d="M3 19.5c.7-3.3 3-5 6-5s5.3 1.7 6 5"/><circle cx="17" cy="9" r="2.6"/><path d="M16.2 14.6c2.4.2 4.1 1.7 4.8 4.4"/>'}</svg>`;
 // Chọn luồng: each flow with what is in its sheet and what was done today.
 function chooserHtml() {
-  const today = trialDay(Date.now());
+  const today = trialDay(Date.now()), flows = trialFlows();
   const card = key => {
     const rows = readRows(key), sheet = rows.filter(r => !r.hidden), todo = sheet.filter(r => !r.status).length, done = rows.filter(r => r.status && trialDay(r.status_at) === today);
     const ok = done.filter(r => r.status === 'done').length, bad = done.length - ok;
-    return `<a class="card trial-flow" href="#trial/${key}"><span class="trial-flow-icon">${flowIcon(key)}</span><span class="trial-flow-text"><strong>${escape(TRIAL_FLOWS[key].name)}</strong><span class="subtext">${escape(TRIAL_FLOWS[key].hint)}</span></span>`
-      + `<span class="trial-flow-stats"><span>${sheet.length ? `Bảng: <b>${sheet.length}</b> tài khoản${todo ? ` · ${todo} chưa làm` : ''}` : 'Bảng trống'}</span><span>Hôm nay: <b class="trial-n-done">✓ ${ok}</b> <b class="trial-n-error">✗ ${bad}</b></span></span><span class="trial-flow-go">Vào làm →</span></a>`;
+    return `<div class="card trial-flow"><span class="trial-flow-icon">${flowIcon(key)}</span><span class="trial-flow-text"><span class="trial-flow-title"><a class="trial-flow-link" href="#trial/${key}"><strong>${escape(flows[key].name)}</strong></a>${renameButton(key, flows[key].name)}</span>${flows[key].hint ? `<span class="subtext">${escape(flows[key].hint)}</span>` : ''}</span>`
+      + `<span class="trial-flow-stats"><span>${sheet.length ? `Bảng: <b>${sheet.length}</b> tài khoản${todo ? ` · ${todo} chưa làm` : ''}` : 'Bảng trống'}</span><span>Hôm nay: <b class="trial-n-done">✓ ${ok}</b> <b class="trial-n-error">✗ ${bad}</b></span></span><span class="trial-flow-go" aria-hidden="true">Vào làm →</span></div>`;
   };
   return `<div class="trial-page trial-choose"><section class="card hero"><div class="hero-copy"><span class="eyebrow">TIỆN ÍCH</span><h1>Nháp trial</h1><p>Chọn luồng làm việc. Mỗi luồng có bảng và thống kê theo ngày riêng, lưu trên trình duyệt này.</p></div></section><div class="trial-flows">${Object.keys(TRIAL_FLOWS).map(card).join('')}</div></div>`;
 }
@@ -402,7 +424,10 @@ export function mountTrial(container, ctx, flow = '') {
   if (!TRIAL_FLOWS[flow]) {
     // The chooser has no timer; it is drawn fresh (counts may have changed in another tab).
     if (active?.container === container && active.flow === '' && container.querySelector('.trial-choose')) return;
-    unmountTrial(); active = { container, flow: '', listeners: [] }; container.innerHTML = chooserHtml(); return;
+    unmountTrial(); const chooser = { container, flow: '', listeners: [] }; active = chooser; container.innerHTML = chooserHtml();
+    const click = event => { const button = event.target.closest('[data-trial-rename]'); if (button) renameFlow(ctx, button.dataset.trialRename, () => { container.innerHTML = chooserHtml(); }); };
+    container.addEventListener('click', click); chooser.listeners.push([container, 'click', click, false]);
+    return;
   }
   if (active?.container === container && active.flow === flow && container.querySelector('.trial-page:not(.trial-choose)')) return;
   unmountTrial();
@@ -412,6 +437,7 @@ export function mountTrial(container, ctx, flow = '') {
   render(view);
   on(container, 'click', event => {
     const status = event.target.closest('[data-trial-status]'); if (status) return setStatus(view, Number(status.dataset.id), status.dataset.trialStatus);
+    if (event.target.closest('[data-trial-rename]')) return renameFlow(ctx, flow, () => render(view));
     const copy = event.target.closest('[data-trial-copy]');
     if (copy) {
       const [kind, part] = copy.dataset.trialCopy.split('-'), day = trialDays(view.rows).find(d => d.key === copy.dataset.day);
