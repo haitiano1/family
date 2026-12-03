@@ -1,3 +1,7 @@
+# 0.33.0 — Tiện ích → Gen mail mời
+
+Dùng **Cập nhật một chạm**. Dữ liệu cũ giữ nguyên; lần mở đầu tiên web tự tạo bảng `gen_mails` (mail mời của Tiện ích). Không cần dán lại Code.gs: Lấy link mời dùng Apps Script đang chạy. Bản sao lưu cũ vẫn khôi phục được.
+
 # 0.32.26 — Thu tiền giữ hạn, Thống kê có Sửa/Xóa, số tiền có sẵn
 
 Dùng **Cập nhật một chạm**. Dữ liệu cũ giữ nguyên; lần mở đầu tiên web tự thêm cột `deleted_at` vào Lịch sử gia hạn và Khách mua mới (dùng cho nút Xóa trong Thống kê). Bản sao lưu cũ vẫn khôi phục được.

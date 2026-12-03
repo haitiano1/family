@@ -50,6 +50,16 @@ Nếu bước 2.3 báo lỗi Gmail: ở cột trái của Apps Script bấm **Se
 
 Vẫn mời được các Gmail tự đặt như `hai+1@gmail.com`; nút **Lấy link từ Gmail** ở **Thêm → Tra cứu khách** lấy link cho mọi Family. Từ 0.28.2 không cần bấm nút: khách đang chờ link mở trang tra cứu (trang khách tự làm mới 30 giây một lần) thì máy chủ tự đọc Gmail, tối đa một lần mỗi phút, và link hiện ngay cho khách. Trang quản lý đang mở cũng tự kiểm tra mỗi phút khi còn mail chờ lấy link, bình thường 10 phút.
 
+## Tiện ích → Gen mail mời (0.33.0)
+
+Dùng khi cần link mời cho sản phẩm khác (Google One, Google AI…) mà không muốn mở một Family: mục **TIỆN ÍCH → Gen mail mời** ở thanh bên (trên điện thoại: nút **Tiện ích** ở góc trên bên phải).
+
+1. Gõ ghi chú nếu muốn, bấm **1–5 mail**. Mail vẫn là `haihoangrr+đuôi ngẫu nhiên@gmail.com` và không trùng mail nào đã tạo, kể cả mail Gen của Family.
+2. Mời các mail đó từ tài khoản chủ nhóm, rồi bấm **Lấy link mời** (web cũng tự kiểm tra mỗi phút khi còn mail chờ link).
+3. Bấm **Copy link** ở dòng của mail để gửi khách.
+
+Link của các mail này chỉ nằm ở trang Tiện ích: không vào kho link của Family nào và không tự giao cho khách, kể cả khi mời từ chủ một Family đã có trên web. Xóa mail thì mail ẩn đi, không bao giờ được tạo lại và thư mời gửi tới nó bị bỏ qua. Lấy link mời chỉ đọc thư mời nhóm gia đình Google (`families-noreply@google.com`), nên dùng được cho Google One, Google AI, YouTube; sản phẩm khác thì mở Gmail để lấy link. Không cần dán lại Code.gs.
+
 ## Tag Đã gửi (tự động từ 0.25.0)
 
 - Không còn ô tick. Link nào web đã đưa cho khách (khách tra cứu Gmail, hoặc khi chuyển khách sang nhóm mới) tự có tag **Đã gửi**, kèm tên khách và giờ khách xem.
