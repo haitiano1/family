@@ -758,7 +758,7 @@ test('PHP lookup page: Family status, invite pool, bulk move, Gmail + code sign-
  await a('invites/'+invite.id+'/sent','PATCH',{sent:true,revision:state.invites.find(i=>i.id===invite.id).revision},409);assert.ok((await a('journal')).entries.some(e=>e.action==='Đánh dấu link đã gửi'));
  const fresh=await a('backup');assert.equal(fresh.version,10);assert.equal(fresh.tables.invite_mails.length,3);assert.ok(fresh.tables.family_invites.every(i=>'sent_at' in i));
  sql(`ALTER TABLE ${f.db}.family_invites DROP COLUMN sent_at, DROP COLUMN retired_at`);sql(`DROP TABLE ${f.db}.invite_mails`);sql(`UPDATE ${f.db}.app_meta SET value='1' WHERE name='lookup_schema'`);
- state=await a('state');assert.equal(state.invite_mails.length,0);assert.ok(state.invites.every(i=>i.sent_at===''&&i.retired_at===''));assert.equal(sql(`SELECT value FROM ${f.db}.app_meta WHERE name='lookup_schema'`),'11');
+ state=await a('state');assert.equal(state.invite_mails.length,0);assert.ok(state.invites.every(i=>i.sent_at===''&&i.retired_at===''));assert.equal(sql(`SELECT value FROM ${f.db}.app_meta WHERE name='lookup_schema'`),'12');
  // Fix lỗi on the owner mail marks the Family Bị quét; completing the case puts it back to active.
  const issue=await a('issues','POST',{family_id:next.id,target_type:'manager',title:'Mail chủ bị quét'},201);state=await a('state');const auto=state.family_statuses.find(x=>x.family_id===next.id);assert.equal(auto.status,'scanned');assert.equal(auto.note,'');
  const opened=state.issues.find(x=>x.id===issue.id);await a('issues/'+issue.id,'PATCH',{revision:opened.revision,status:'done',resolution:'keep'});state=await a('state');assert.equal(state.family_statuses.find(x=>x.family_id===next.id).status,'active');
@@ -870,4 +870,25 @@ test('PHP Thống kê sửa/xóa and Thu tiền kỳ hiện tại on MySQL',asyn
  assert.deepEqual((await a('members/'+m.id+'/renewal-history')).history,[]);
  const actions=(await a('journal')).entries.map(e=>e.action);for(const x of ['Sửa thanh toán khách','Sửa lượt gia hạn','Xóa lượt gia hạn','Xóa lượt mua mới'])assert.ok(actions.includes(x),x);
  const backup=await a('backup');assert.ok(backup.tables.renewal_history.every(r=>r.deleted_at!==undefined)&&backup.tables.new_purchase_history.some(r=>r.deleted_at!==''));
+});
+
+test('PHP Tiện ích · Gen mail mời on MySQL: addresses tied to no Family, notes, removal, journal and backup',async()=>{
+ const f=await fixture();await f.login();const a=f.req;
+ const family=await a('families','POST',{name:'Family 78',manager_email:'gen78@example.com'},201);
+ const made=await a('gen-mails','POST',{count:3,note:'  Google One · chị Lan  '},201);
+ assert.equal(made.base_email,'haihoangrr@gmail.com');assert.equal(made.note,'Google One · chị Lan');assert.equal(made.mails.length,3);
+ for(const address of made.mails)assert.match(address,/^haihoangrr\+[a-hj-km-np-z2-9]{6}@gmail\.com$/);
+ for(const bad of [{count:0},{count:6},{count:'2'},{count:1,note:'x'.repeat(101)},{count:1,note:7}])await a('gen-mails','POST',bad,400);
+ let state=await a('state');
+ assert.deepEqual(state.gen_mails.map(m=>m.email),[...made.mails].reverse());assert.ok(state.gen_mails.every(m=>Number.isInteger(m.id)&&m.note==='Google One · chị Lan'&&m.url===''&&m.invited_by===''&&!('deleted_at' in m)));
+ assert.equal(state.invite_mails.length,0);
+ const familyMade=await a(`families/${family.id}/invite-mails`,'POST',{count:5},201);assert.equal(familyMade.mails.some(x=>made.mails.includes(x)),false);
+ const first=state.gen_mails.find(m=>m.email===made.mails[0]);
+ assert.deepEqual(await a(`gen-mails/${first.id}`,'PATCH',{note:' Google AI '}),{ok:true,note:'Google AI'});
+ await a('gen-mails/99999','PATCH',{note:'x'},404);
+ assert.deepEqual(await a(`gen-mails/${first.id}`,'DELETE'),{ok:true});await a(`gen-mails/${first.id}`,'DELETE',undefined,404);
+ state=await a('state');assert.equal(state.gen_mails.length,2);assert.equal(state.gen_mails.some(m=>m.id===first.id),false);
+ assert.equal(sql(`SELECT COUNT(*) FROM ${f.db}.gen_mails WHERE deleted_at<>''`),'1');
+ const actions=(await a('journal')).entries.map(e=>e.action);for(const x of ['Tạo mail mời','Sửa ghi chú mail mời','Xóa mail mời'])assert.ok(actions.includes(x),x);
+ const backup=await a('backup');assert.equal(backup.tables.gen_mails.length,3);assert.equal(backup.tables.gen_mails.filter(m=>m.deleted_at!=='').length,1);
 });

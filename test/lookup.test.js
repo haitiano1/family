@@ -352,6 +352,50 @@ test('Gen mail mời makes unique + addresses, and a link ticked Đã gửi is n
   } finally { await f.close(); await target.close(); }
 });
 
+test('Tiện ích · Gen mail mời makes addresses tied to no Family, with notes, removal, journal and backups', async () => {
+  const f = await server(), target = await server(); try {
+    const a = f.admin, { newFamily } = await incident(a);
+    const made = await a('gen-mails', 'POST', { count: 3, note: '  Google One · chị Lan  ' }, 201);
+    assert.equal(made.base_email, 'haihoangrr@gmail.com', 'always the shop inbox');
+    assert.equal(made.note, 'Google One · chị Lan');
+    assert.equal(made.mails.length, 3);
+    for (const address of made.mails) assert.match(address, /^haihoangrr\+[a-hj-km-np-z2-9]{6}@gmail\.com$/);
+    for (const bad of [{ count: 0 }, { count: 6 }, { count: '2' }, { count: 1, note: 'x'.repeat(101) }, { count: 1, note: 7 }]) await a('gen-mails', 'POST', bad, 400);
+    let state = await a('state');
+    assert.deepEqual(state.gen_mails.map(m => m.email), [...made.mails].reverse(), 'newest first');
+    assert.ok(state.gen_mails.every(m => m.note === 'Google One · chị Lan' && m.url === '' && m.sent_on === '' && m.invited_by === '' && !('deleted_at' in m)));
+    assert.equal(state.invite_mails.length, 0, 'not a Family address');
+    assert.equal(state.invites.length, 0, 'nothing enters a link pool');
+    // One pool of remembered addresses: Family Gen mail and Tiện ích never repeat each other.
+    const seen = new Set(made.mails);
+    for (let i = 0; i < 8; i++) {
+      for (const address of (await a('gen-mails', 'POST', { count: 5 }, 201)).mails) { assert.equal(seen.has(address), false, 'never generated twice'); seen.add(address); }
+      for (const address of (await a(`families/${newFamily.id}/invite-mails`, 'POST', { count: 5 }, 201)).mails) { assert.equal(seen.has(address), false, 'never generated twice'); seen.add(address); }
+    }
+    state = await a('state'); assert.equal(state.gen_mails.length, 43); assert.equal(state.invite_mails.length, 40);
+    const first = state.gen_mails.find(m => m.email === made.mails[0]);
+    assert.deepEqual(await a(`gen-mails/${first.id}`, 'PATCH', { note: ' Google AI · anh Tuấn ' }), { ok: true, note: 'Google AI · anh Tuấn' });
+    await a(`gen-mails/${first.id}`, 'PATCH', { note: 'x'.repeat(101) }, 400);
+    await a('gen-mails/99999', 'PATCH', { note: 'x' }, 404);
+    assert.equal((await a('state')).gen_mails.find(m => m.id === first.id).note, 'Google AI · anh Tuấn');
+    assert.deepEqual(await a(`gen-mails/${first.id}`, 'DELETE'), { ok: true });
+    await a(`gen-mails/${first.id}`, 'DELETE', undefined, 404);
+    await a(`gen-mails/${first.id}`, 'PATCH', { note: 'x' }, 404);
+    state = await a('state'); assert.equal(state.gen_mails.length, 42); assert.equal(state.gen_mails.some(m => m.email === made.mails[0]), false, 'removed from the list');
+    const journal = await a('journal');
+    assert.ok(journal.entries.some(e => e.action === 'Tạo mail mời' && e.message.includes(made.mails[1]) && e.message.includes('Tiện ích')));
+    assert.ok(journal.entries.some(e => e.action === 'Sửa ghi chú mail mời' && e.message.includes('Google AI · anh Tuấn')));
+    assert.ok(journal.entries.some(e => e.action === 'Xóa mail mời' && e.message.includes(made.mails[0])));
+    // Backups keep removed addresses too (so they are never made again); older version-10 files have none.
+    const backup = await a('backup');
+    assert.equal(backup.tables.gen_mails.length, 43); assert.equal(backup.tables.gen_mails.filter(m => m.deleted_at).length, 1);
+    await target.admin('restore', 'POST', backup);
+    const restored = await target.admin('state'); assert.equal(restored.gen_mails.length, 42); assert.deepEqual(restored.gen_mails, state.gen_mails);
+    const older = structuredClone(backup); delete older.tables.gen_mails;
+    const empty = await server(); try { await empty.admin('restore', 'POST', older); assert.equal((await empty.admin('state')).gen_mails.length, 0); } finally { await empty.close(); }
+  } finally { await f.close(); await target.close(); }
+});
+
 test('Fix lỗi sets the Family status: owner mail reported → Bị quét, case done → Đang hoạt động', async () => {
   const f = await server(); try {
     const a = f.admin, { oldFamily, calm, minh } = await incident(a);

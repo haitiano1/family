@@ -320,4 +320,38 @@ $c70=(array)lookupAdminState($db)['lookup_codes'];lookupVerify($db,['email'=>'a7
 $mv70=one($db,"SELECT * FROM member_moves WHERE email='a70@example.com'");
 beginAudit($db,'Trả link');lookupUpdateMove($db,(int)$mv70['id'],['action'=>'unassign','revision'=>(int)$mv70['revision']]);finishAudit();
 check(lookupResult($db,'b70@example.com')['items'][0]['move']['invite_url']==='https://families.google.com/join/promo/s70'&&lookupResult($db,'a70@example.com')['items'][0]['move']['invite_url']==='','unassigned link goes to the next customer');
+// ---- Tiện ích → Gen mail mời: addresses tied to no Family keep their links on that page ----
+$genU=lookupGenerateGenMails($db,['count'=>3,'note'=>' Google One · Lan '])['mails'];
+check(count($genU)===3&&count(array_filter($genU,fn($x)=>preg_match('/^haihoangrr\+[a-hj-km-np-z2-9]{6}@gmail\.com$/D',$x)===1))===3,'Tiện ích addresses on the shop inbox');
+$genRow=fn(string $x)=>one($db,'SELECT * FROM gen_mails WHERE email=?',[$x]);
+check($genRow($genU[0])['note']==='Google One · Lan','note trimmed');
+fails(fn()=>lookupGenerateGenMails($db,['count'=>0]),400,'count at least 1');
+fails(fn()=>lookupGenerateGenMails($db,['count'=>1,'note'=>str_repeat('x',101)]),400,'note at most 100 characters');
+$poolBefore=(int)one($db,'SELECT COUNT(*) AS n FROM family_invites')['n'];
+// Invited from the owner of a Family the web knows: still filed on the Tiện ích page, never in that Family's pool.
+$gmailReply=['ok'=>true,'mailbox'=>'haihoangrr@gmail.com','invites'=>[
+    $mail($genU[0],'https://families.google.com/join/promo/u1',['owner10-new@example.com'],'2026-11-06T01:00:00.000Z'),
+    $mail(strtoupper(str_replace('haihoangrr','hai.hoangrr',$genU[1])),'https://families.google.com/join/promo/u2',['g1-owner@example.com','someone@example.com'],'2026-11-06T01:01:00.000Z'),
+]];
+$r=$gmail();check($r['gen_added']===2&&$r['gen_updated']===0&&$r['added']===0&&$r['updated']===0&&$r['unmatched_count']===0,'Tiện ích links filed: '.json_encode($r));
+check((int)one($db,'SELECT COUNT(*) AS n FROM family_invites')['n']===$poolBefore,'no Family pool touched');
+check($genRow($genU[0])['url']==='https://families.google.com/join/promo/u1'&&$genRow($genU[0])['invited_by']==='owner10-new@example.com'&&$genRow($genU[0])['sent_on']===$day('2026-11-06')&&$genRow($genU[0])['found_at']!=='','link, inviter and mail date kept');
+check($genRow($genU[1])['url']==='https://families.google.com/join/promo/u2'&&$genRow($genU[1])['invited_by']==='g1-owner@example.com','Gmail dots and letter case ignored');
+$r=$gmail();check($r['gen_added']===0&&$r['gen_updated']===0,'the same mails again change nothing');
+// A newer invitation replaces the link; an older one never does.
+$gmailReply['invites'][]=$mail($genU[0],'https://families.google.com/join/promo/u1-new',['owner10-new@example.com'],'2026-11-07T01:00:00.000Z');
+$gmailReply['invites'][]=$mail($genU[1],'https://families.google.com/join/promo/u2-old',['g1-owner@example.com'],'2026-11-04T01:00:00.000Z');
+$r=$gmail();check($r['gen_updated']===1&&$genRow($genU[0])['url']==='https://families.google.com/join/promo/u1-new'&&$genRow($genU[1])['url']==='https://families.google.com/join/promo/u2','newest link wins');
+// A removed address leaves the list, and its invitation is filed nowhere (not even under the inviter's Family).
+lookupDeleteGenMail($db,(int)$genRow($genU[2])['id']);
+$gmailReply['invites'][]=$mail($genU[2],'https://families.google.com/join/promo/u3',['owner10-new@example.com'],'2026-11-07T02:00:00.000Z');
+$r=$gmail();check($r['gen_added']===0&&$genRow($genU[2])['url']===''&&!one($db,'SELECT id FROM family_invites WHERE url=?',['https://families.google.com/join/promo/u3']),'removed address ignored');
+$listed=array_column(lookupAdminState($db)['gen_mails'],'email');check(count($listed)===2&&!in_array($genU[2],$listed,true)&&$listed[0]===$genU[1],'removed address hidden, newest first');
+fails(fn()=>lookupDeleteGenMail($db,(int)$genRow($genU[2])['id']),404,'already removed');
+fails(fn()=>lookupSaveGenMailNote($db,(int)$genRow($genU[2])['id'],['note'=>'x']),404,'removed address keeps no note');
+check(lookupSaveGenMailNote($db,(int)$genRow($genU[1])['id'],['note'=>' Google AI '])===['ok'=>true,'note'=>'Google AI']&&$genRow($genU[1])['note']==='Google AI','note edited');
+// Family Gen mail never reuses a Tiện ích address (removed ones included).
+$taken=array_column(all($db,'SELECT email FROM gen_mails'),'email');$familyMade=lookupGenerateInviteMails($db,$ten,['count'=>5])['mails'];check(!array_intersect($taken,$familyMade),'one pool of remembered addresses');
+// + Thêm link mời asking for that exact mail files it under the chosen Family (an explicit request wins).
+$wanted=sheetsGmailInvites($db,$c,$gmailSend,['to'=>$genU[1],'family_id'=>$ten]);check($wanted['wanted']!==null&&$invite($ten,strtolower($genU[1]))&&$genRow($genU[1])['url']==='https://families.google.com/join/promo/u2','explicit request files under the Family: '.json_encode($wanted));
 echo "Sheet codes and Gmail invite checks passed\n";

@@ -1,11 +1,7 @@
-**Thu tiền không nhảy hạn**: khách có kỳ hiện tại chưa thanh toán có nút **Thu tiền**; hộp mở sẵn “Thu tiền kỳ hiện tại, hạn giữ nguyên”, vẫn chọn được “Gia hạn thêm kỳ mới”. Ghi tiền xong thì lượt Mua mới của kỳ đó trong Thống kê nhận số tiền.
+**Tiện ích → Gen mail mời**: mục mới ở thanh bên (máy tính) và trong menu **Tiện ích** trên đầu trang (mọi màn hình). Gõ ghi chú nếu muốn (ví dụ “Google One · chị Lan”), bấm 1–5 mail là tạo ngay mail `haihoangrr+đuôi ngẫu nhiên@gmail.com`, không bao giờ trùng mail đã tạo, kể cả mail Gen của Family.
 
-**Thống kê có Sửa / Xóa**: mỗi dòng Lịch sử gia hạn và Khách mua mới sửa được số tiền, ngày nhận tiền (hoặc thanh toán) và ghi chú; Xóa thì lượt đó không còn tính doanh thu, hạn và hồ sơ khách giữ nguyên.
+**Lấy link mời cho sản phẩm khác**: mời mail đó từ tài khoản chủ nhóm Google (Google One, Google AI…), bấm **Lấy link mời**; web cũng tự kiểm tra Gmail mỗi phút khi còn mail chờ link. Mỗi mail hiện link, Gmail người mời, hạn lời mời và nút Copy link. Link ở đây không vào kho link của Family nào và không tự giao cho khách, kể cả khi mời từ chủ một Family đã có trên web.
 
-**Số tiền có sẵn**: dưới ô số tiền có các nút bạn tự thêm (+ Lưu số đang nhập) và xóa (× bấm hai lần); bấm là điền.
+**Ghi chú và Xóa**: sửa ghi chú từng mail; Xóa thì mail ẩn khỏi danh sách, không bao giờ được tạo lại và thư mời gửi tới nó bị bỏ qua. Sao lưu, công cụ xuất bản Windows và Nhật ký có các mail này.
 
-**Trang tra cứu**: đầu trang hiện Tên shop; khách hết hạn có nút Gia hạn qua Zalo / Facebook, mọi thao tác khác như bình thường; nhãn cạnh mail ghi “Nhóm: …”. Trang CTV không hiện tên shop hay nút Gia hạn.
-
-**Sửa lỗi và gọn giao diện**: tải lại trang Khách không còn báo lỗi; mail không gãy đôi; chữ không chồng ở bảng link mời trên điện thoại; nút Gia hạn chỉ xanh đậm khi cần; nhãn đỏ “Khách báo mất Premium” trên dòng khách; trang Family có cột GÓI; Fix lỗi ẩn dòng trial trống; bỏ “(Confirmed)”; ₫ không rơi dòng. Mật khẩu kho mới cần từ 10 ký tự (mật khẩu đang dùng vẫn mở kho).
-
-Dùng Cập nhật một chạm.
+Không cần dán lại Code.gs. Dùng Cập nhật một chạm.
