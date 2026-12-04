@@ -1,3 +1,7 @@
+# 0.37.3 — Family cần xử lý hiện ghi chú, mail mở Kho
+
+Dùng **Cập nhật một chạm**. Chỉ đổi giao diện, không đổi dữ liệu.
+
 # 0.37.2 — Family cần xử lý: ngày lâu nhất lên trước
 
 Dùng **Cập nhật một chạm**. Chỉ đổi thứ tự hiển thị, không đổi dữ liệu.
