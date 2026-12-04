@@ -1346,7 +1346,9 @@ td[data-column="family"] .plan-text { font-weight: 650; color: var(--ink-strong)
 .followup-list { list-style: none; margin: 4px 0 0; padding: 0; }
 .followup-item { display: grid; grid-template-columns: minmax(140px, 1fr) minmax(200px, 1.5fr) minmax(150px, 1fr) auto; align-items: center; gap: 4px 14px; padding: 8px 2px; border-bottom: 1px solid #eef2f7; }
 .followup-list:last-child > .followup-item:last-child { border-bottom: 0; }
-.followup-title { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 8px; min-width: 0; }
+.followup-title { display: grid; gap: 2px; min-width: 0; }
+.followup-name-row { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 8px; min-width: 0; }
+.followup-note { margin: 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #6b5a2e; font-size: 12.5px; }
 .followup-name { color: var(--ink-strong); font-size: 14.5px; font-weight: 750; text-decoration: none; }
 .followup-name:hover { color: var(--blue-dark); text-decoration: underline; }
 .followup-title .badge { padding: 2px 8px; font-size: 11px; }
@@ -1374,9 +1376,12 @@ td[data-column="family"] .plan-text { font-weight: 650; color: var(--ink-strong)
   .followup-body { padding: 0 14px 12px 16px; }
   .followup-none { padding: 14px 16px; }
   /* Name and trial on one line, the mail under them, the buttons below. */
-  .followup-item { grid-template-columns: auto minmax(0, 1fr); grid-template-areas: "title meta" "mail mail" "actions actions"; gap: 2px 10px; padding: 10px 2px; }
-  .followup-item > .followup-title { grid-area: title; }
-  .followup-item > .followup-meta { grid-area: meta; justify-self: end; text-align: right; }
+  /* The note gets the whole width on its own line under the name. */
+  .followup-item { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "name meta" "note note" "mail mail" "actions actions"; gap: 2px 10px; padding: 10px 2px; }
+  .followup-item > .followup-title { display: contents; }
+  .followup-name-row { grid-area: name; }
+  .followup-note { grid-area: note; }
+  .followup-item > .followup-meta { grid-area: meta; justify-self: end; text-align: right; white-space: nowrap; }
   .followup-item > .followup-mail { grid-area: mail; }
   .followup-item > .followup-actions { grid-area: actions; display: grid; grid-template-columns: repeat(auto-fit, minmax(0, 1fr)); margin-top: 6px; }
   .followup-head-text { gap: 6px 10px; }

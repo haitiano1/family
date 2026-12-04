@@ -26,7 +26,9 @@ function row(ctx, item, group) {
     + (group !== 'held' && group !== 'soon' && !item.hold ? btn('followup-hold', 'Hold', 'secondary tiny', `${id} title="Ẩn 3 ngày, rồi hiện lại với tag Đã hold"`) : '')
     + btn('followup-switch', 'Đổi Family', 'secondary tiny', `${id} title="Đổi sang mail chủ mới, đặt ngày trial mới"`)
     + btn('followup-renew', 'Gia hạn', 'primary tiny', `${id} title="Gia hạn: ngày trial mới là thời gian bạn chọn"`);
-  return `<li class="followup-item" data-family="${f.id}"><div class="followup-title"><a class="followup-name" href="#family/${f.id}">${escape(f.name)}</a>${tag(item, group, state.today)}</div>`
+  // Ghi chú of the Family (e.g. "FAM GH 22h28") under its name, on one line; the whole note shows on hover.
+  const note = String(f.note || '').trim(), noteLine = note.split(/\r?\n/).map(x => x.trim()).filter(Boolean).join(' · ');
+  return `<li class="followup-item" data-family="${f.id}"><div class="followup-title"><div class="followup-name-row"><a class="followup-name" href="#family/${f.id}">${escape(f.name)}</a>${tag(item, group, state.today)}</div>${noteLine ? `<p class="followup-note" title="${escape(note)}">${escape(noteLine)}</p>` : ''}</div>`
     + `<div class="followup-mail"><span>${escape(f.manager_email)}</span>${copyButton(f.manager_email, 'mail Family')}</div>`
     + `<p class="followup-meta">Trial ${dmy(f.trial_date)}${item.at ? ` lúc ${item.at.slice(11, 16)}` : ''} · ${people.label} khách</p>`
     + `<div class="followup-actions">${actions}</div></li>`;
