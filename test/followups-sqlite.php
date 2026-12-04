@@ -18,7 +18,8 @@ $day=fn(int $n)=>(new DateTimeImmutable(today(),new DateTimeZone('UTC')))->modif
 $family=function(string $name,string $mail,string $trial)use($db){q($db,'INSERT INTO accounts(email,note,created_at) VALUES (?,?,?)',[$mail,'',stamp()]);q($db,'INSERT INTO families(name,manager_id,created_at,trial_date) VALUES (?,?,?,?)',[$name,(int)$db->lastInsertId(),stamp(),$trial]);return (int)$db->lastInsertId();};
 
 check(lookupFamilyDue('2026-11-04')==='2026-12-04'&&lookupFamilyDue('2026-10-31')==='2026-11-30'&&lookupFamilyDue('2028-01-30')==='2028-02-29'&&lookupFamilyDue('')==='','due one month after ngày trial');
-$trial=$day(-40);$f=$family('Family 05','owner05@example.com',$trial);
+$trial=$day(-40);$f=$family('Family 05','owner05@example.com',$trial);q($db,'UPDATE families SET note=? WHERE id=?',["FAM GH 14h57\nKhách VIP",$f]);
+check(lookupRenewalNote('','2026-12-04T10:30')==='Đã gia hạn lúc 10h30 ngày 04/12/2026'&&lookupRenewalNote("Khách VIP\nĐã gia hạn lúc 09h00 ngày 01/11/2026",'2026-12-04T10:30')==="Đã gia hạn lúc 10h30 ngày 04/12/2026\nKhách VIP"&&lookupRenewalNote("GH team\nchủ: Lan",'2026-12-04T10:30')==="Đã gia hạn lúc 10h30 ngày 04/12/2026\nGH team\nchủ: Lan"&&mb_strlen(lookupRenewalNote(str_repeat('x',1000),'2026-12-04T10:30'))===1000,'renewal note rule');
 q($db,"INSERT INTO members(family_id,email,customer_name,expires_at,plan_months,membership_status) VALUES (?,?,?,?,1,'active')",[$f,'khach1@example.com','Khách 1',$day(30)]);
 
 // Hold: 3 days, once per due date; only a Family that is due.
@@ -38,8 +39,9 @@ fails(fn()=>lookupRenewFamily($db,$f,['at'=>$day(1).'T09:00','expected_trial_dat
 fails(fn()=>lookupRenewFamily($db,$f,['at'=>today().' 09:00','expected_trial_date'=>$trial]),400,'format');
 fails(fn()=>lookupRenewFamily($db,$f,['at'=>today().'T24:00','expected_trial_date'=>$trial]),400,'hour');
 $renewed=lookupRenewFamily($db,$f,['at'=>today().'T09:05','expected_trial_date'=>$trial]);
-check($renewed===['ok'=>true,'trial_date'=>today(),'due_on'=>lookupFamilyDue(today())],'renew result');
-check(one($db,'SELECT trial_date FROM families WHERE id=?',[$f])['trial_date']===today(),'renew sets ngày trial');
+$line='Đã gia hạn lúc 09h05 ngày '.lookupDmy(today());
+check($renewed===['ok'=>true,'trial_date'=>today(),'due_on'=>lookupFamilyDue(today()),'note'=>"$line\nKhách VIP"],'renew result');
+check(one($db,'SELECT trial_date,note FROM families WHERE id=?',[$f])===['trial_date'=>today(),'note'=>"$line\nKhách VIP"],'renew sets ngày trial and the note');
 check(one($db,"SELECT acted_at FROM family_followups WHERE action='renew'")['acted_at']===today().'T09:05','renew keeps the time');
 
 // Đổi Family: new owner Gmail, ngày trial = the day picked, Kho details dropped; customers wait for a link.

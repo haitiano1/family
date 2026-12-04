@@ -1066,11 +1066,19 @@ function lookupDeleteTodo(PDO $db,int $id): array {
 }
 // Family cần xử lý (Tổng quan): a Family is due one month after its ngày trial (lookupFamilyDue).
 // Hold: it leaves the list for 3 days and comes back tagged Đã hold, with only Gia hạn and Đổi Family.
-// Gia hạn: ngày trial becomes the day picked (the time picked, default now, is kept here).
+// Gia hạn: ngày trial becomes the day picked (the time picked, default now, is kept here) and the Family's
+// Ghi chú says when, on its first line (lookupRenewalNote).
 // Đổi Family: a new owner Gmail as in Fix lỗi → Đổi sang mail mới, ngày trial = the day picked; the shop types
 // the new owner's Kho details later. Rows stay for the time shown on the Family and in the list.
 function lookupFamilyDue(string $trial): string {if($trial==='')return '';try{return purchaseExpiry($trial,1);}catch(FamilyError){return '';}}
 function lookupDmy(string $day): string {return $day===''?'':implode('/',array_reverse(explode('-',$day)));}
+// "Đã gia hạn lúc 10h30 ngày 04/12/2026" on the first line, replacing the line of the previous renewal (and a
+// hand-written one such as "FAM GH 14h57"); the rest of the note stays. Same rule as familyRenewalNote in domain.js.
+function lookupRenewalNote(string $note,string $at): string {
+    $line='Đã gia hạn lúc '.substr($at,11,2).'h'.substr($at,14,2).' ngày '.lookupDmy(substr($at,0,10));
+    $rest=trim(implode("\n",array_filter(preg_split('/\r?\n/u',$note),fn($text)=>!preg_match('/^\s*(đã gia hạn lúc\b|(fam\s+)?gh\s+\d{1,2}\s*[h:]\s*\d{2}\b)/iu',$text))));
+    return mb_substr($rest!==''?"$line\n$rest":$line,0,1000);
+}
 function lookupFollowupList(PDO $db): array {
     $since=gmdate('Y-m-d\TH:i:s.000\Z',time()-200*86400);
     return array_map(fn($r)=>[...$r,'id'=>(int)$r['id'],'family_id'=>(int)$r['family_id']],all($db,'SELECT id,family_id,due_on,action,until_on,acted_at,note,created_at FROM family_followups WHERE created_at>? ORDER BY id DESC LIMIT 2000',[$since]));
@@ -1101,11 +1109,11 @@ function lookupUnholdFamily(PDO $db,int $id): array {
     return ['ok'=>true];
 }
 function lookupRenewFamily(PDO $db,int $id,array $d): array {
-    $f=lookupFollowupFamily($db,$id,$d);$m=lookupFollowupMoment($d['at']??null);
-    q($db,'UPDATE families SET trial_date=? WHERE id=?',[$m['day'],$f['id']]);
+    $f=lookupFollowupFamily($db,$id,$d);$m=lookupFollowupMoment($d['at']??null);$note=lookupRenewalNote($f['note'],$m['at']);
+    q($db,'UPDATE families SET trial_date=?,note=? WHERE id=?',[$m['day'],$note,$f['id']]);
     q($db,"INSERT INTO family_followups(family_id,due_on,action,until_on,acted_at,note,created_at) VALUES (?,?,'renew','',?,'',?)",[$f['id'],lookupFamilyDue($f['trial_date']),$m['at'],lookupNow()]);
     logEntry($db,"Cá nhân: gia hạn {$f['name']} lúc ".substr($m['at'],11,5).' '.lookupDmy(substr($m['at'],0,10)).', ngày trial '.($f['trial_date']!==''?lookupDmy($f['trial_date']).' → ':'').lookupDmy($m['day']));
-    return ['ok'=>true,'trial_date'=>$m['day'],'due_on'=>lookupFamilyDue($m['day'])];
+    return ['ok'=>true,'trial_date'=>$m['day'],'due_on'=>lookupFamilyDue($m['day']),'note'=>$note];
 }
 function lookupSwitchFamily(PDO $db,int $id,array $d): array {
     $f=lookupFollowupFamily($db,$id,$d);

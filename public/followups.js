@@ -3,7 +3,7 @@
 // Gia hạn: ngày trial becomes the time picked (prefilled with now, editable).
 // Đổi Family: a new owner Gmail the same way as Fix lỗi → Đổi sang mail mới, ngày trial = the time picked;
 // password, 2FA, recovery mail and Note of the new owner are typed in the Kho later.
-import { familyDue, familyFollowups, familyOccupancy, vnNow } from './domain.js';
+import { familyDue, familyFollowups, familyOccupancy, familyRenewalNote, vnNow } from './domain.js';
 import { showInviteMails } from './moves.js';
 
 const openGroups = new Set();
@@ -50,16 +50,16 @@ function momentField(ctx, label) {
 }
 function watchMoment(after) {
   const field = document.querySelector('#modal-fields [name=at]'), note = document.querySelector('#followup-at-note');
-  const say = () => { const day = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(field.value) ? field.value.slice(0, 10) : ''; note.textContent = day ? after(day) : 'Chọn ngày giờ.'; };
+  const say = () => { const ok = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(field.value); note.textContent = ok ? after(field.value.slice(0, 10), field.value) : 'Chọn ngày giờ.'; };
   field.addEventListener('input', say); say();
 }
 function renew(ctx, f) {
   const { escape } = ctx, due = familyDue(f.trial_date);
   ctx.modal(`Gia hạn ${f.name}`, `<p><strong>${escape(f.manager_email)}</strong><br><span class="subtext">Trial ${dmy(f.trial_date)}${due ? ` · đến hạn ${dmy(due)}` : ''}</span></p>` + momentField(ctx, 'Thời gian gia hạn'), async data => {
     const result = await ctx.post(`families/${f.id}/renew`, { at: data.at, expected_trial_date: f.trial_date });
-    ctx.toast(`Đã gia hạn ${f.name} lúc ${clock(data.at)}. Ngày trial mới ${dmy(result.trial_date)}, đến hạn tiếp ${dmy(result.due_on)}.`, 6000);
+    ctx.toast(`Đã gia hạn ${f.name} lúc ${clock(data.at)}. Ngày trial mới ${dmy(result.trial_date)}, đến hạn tiếp ${dmy(result.due_on)}; ghi chú Family đã ghi giờ gia hạn.`, 6000);
   }, 'Gia hạn');
-  watchMoment(day => `Ngày trial của Family sẽ là ${dmy(day)}; lần đến hạn tiếp theo ${dmy(familyDue(day))}. Sửa giờ nếu bạn đã gia hạn lúc khác.`);
+  watchMoment((day, at) => `Ngày trial của Family sẽ là ${dmy(day)}; lần đến hạn tiếp theo ${dmy(familyDue(day))}. Ghi chú Family ghi: “${familyRenewalNote('', at)}”. Sửa giờ nếu bạn đã gia hạn lúc khác.`);
 }
 function change(ctx, f) {
   const { state, escape } = ctx, due = familyDue(f.trial_date);

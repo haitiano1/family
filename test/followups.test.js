@@ -5,7 +5,7 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { once } from 'node:events';
-import { today, familyDue, familyFollowups, vnNow } from '../domain.js';
+import { today, familyDue, familyFollowups, familyRenewalNote, vnNow } from '../domain.js';
 
 // Family cần xử lý on Tổng quan: a Family is due one month after its ngày trial; Hold, Gia hạn, Đổi Family.
 const day = offset => { const d = new Date(today() + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() + offset); return d.toISOString().slice(0, 10); };
@@ -37,6 +37,16 @@ test('a Family is due one calendar month after its ngày trial', () => {
   assert.equal(familyDue('2026-13-01'), '');
   assert.equal(vnNow(new Date('2026-12-04T03:13:30Z')), '2026-12-04T10:13', 'Vietnam time, as a datetime field writes it');
   assert.equal(vnNow(new Date('2026-12-31T17:05:00Z')), '2027-01-01T00:05');
+});
+
+test('Gia hạn writes when it happened on the first line of the Family note', () => {
+  const at = '2026-12-04T10:30', line = 'Đã gia hạn lúc 10h30 ngày 04/12/2026';
+  assert.equal(familyRenewalNote('', at), line);
+  assert.equal(familyRenewalNote('FAM GH 14h57', at), line, 'a hand-written renewal line is replaced');
+  assert.equal(familyRenewalNote('FAM GH 14h57\nKhách VIP', at), line + '\nKhách VIP');
+  assert.equal(familyRenewalNote('Khách VIP\nĐã gia hạn lúc 09h00 ngày 01/11/2026', at), line + '\nKhách VIP', 'the previous renewal is replaced');
+  assert.equal(familyRenewalNote('GH team\nchủ: Lan', at), line + '\nGH team\nchủ: Lan', 'other notes stay');
+  assert.equal(familyRenewalNote('x'.repeat(1000), at).length, 1000);
 });
 
 test('Family cần xử lý groups Families by what is left to do', () => {
@@ -71,7 +81,7 @@ test('Family cần xử lý groups Families by what is left to do', () => {
 test('Hold, Bỏ hold, Gia hạn and Đổi Family on the Node server', async () => {
   const s = await server(), a = s.admin;
   try {
-    const trial = day(-40), fam = await a('families', 'POST', { name: 'Family 05', manager_email: 'owner05@example.com', trial_date: trial }, 201);
+    const trial = day(-40), fam = await a('families', 'POST', { name: 'Family 05', manager_email: 'owner05@example.com', trial_date: trial, note: 'FAM GH 14h57\nKhách VIP' }, 201);
     await a('members', 'POST', { family_id: fam.id, email: 'khach1@example.com', customer_name: 'Khách 1', expires_at: day(30), membership_status: 'active' }, 201);
     // Hold: 3 days, once per due date; a Family not due yet cannot be held.
     await a('family-followups', 'POST', { family_id: fam.id, expected_trial_date: day(-41) }, 409);
@@ -91,9 +101,10 @@ test('Hold, Bỏ hold, Gia hạn and Đổi Family on the Node server', async ()
     await a(`families/${fam.id}/renew`, 'POST', { at: today() + ' 09:00', expected_trial_date: trial }, 400);
     await a(`families/${fam.id}/renew`, 'POST', { at: today() + 'T24:00', expected_trial_date: trial }, 400);
     const renewed = await a(`families/${fam.id}/renew`, 'POST', { at: today() + 'T09:05', expected_trial_date: trial });
-    assert.deepEqual(renewed, { ok: true, trial_date: today(), due_on: familyDue(today()) });
+    const line = `Đã gia hạn lúc 09h05 ngày ${today().split('-').reverse().join('/')}`;
+    assert.deepEqual(renewed, { ok: true, trial_date: today(), due_on: familyDue(today()), note: line + '\nKhách VIP' });
     state = await a('state');
-    assert.equal(state.families.find(f => f.id === fam.id).trial_date, today());
+    assert.deepEqual([state.families.find(f => f.id === fam.id).trial_date, state.families.find(f => f.id === fam.id).note], [today(), line + '\nKhách VIP']);
     assert.equal(state.family_followups.find(r => r.family_id === fam.id && r.action === 'renew').acted_at, today() + 'T09:05');
     // Đổi Family: new owner Gmail, ngày trial = the day picked, Kho details left for the shop; customers wait for a link.
     await a(`families/${fam.id}/switch`, 'POST', { replacement_email: 'owner05b@example.com', at: day(-1) + 'T22:40', expected_manager_email: 'owner05@example.com', expected_trial_date: trial }, 409);

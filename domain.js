@@ -41,6 +41,13 @@ export function sortFamilies(families, members, filter='') {
 export function familyDue(trialDate) {
   try { return trialDate ? renewalDates(trialDate, trialDate, 1).expires_at : ''; } catch { return ''; }
 }
+// Ghi chú of a Family after Gia hạn: "Đã gia hạn lúc 10h30 ngày 04/12/2026" on the first line. It replaces the
+// line of the previous renewal (and a hand-written one such as "FAM GH 14h57"); the rest of the note stays.
+export function familyRenewalNote(note, at) {
+  const line = `Đã gia hạn lúc ${at.slice(11, 13)}h${at.slice(14, 16)} ngày ${at.slice(8, 10)}/${at.slice(5, 7)}/${at.slice(0, 4)}`;
+  const rest = String(note || '').split(/\r?\n/).filter(text => !/^\s*(đã gia hạn lúc\b|(fam\s+)?gh\s+\d{1,2}\s*[h:]\s*\d{2}\b)/iu.test(text)).join('\n').trim();
+  return (rest ? `${line}\n${rest}` : line).slice(0, 1000);
+}
 // Vietnam time now, as a datetime-local field writes it ("2026-12-04T10:13").
 export function vnNow(date = new Date()) {
   const p = Object.fromEntries(new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Ho_Chi_Minh', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(date).map(x => [x.type, x.value]));

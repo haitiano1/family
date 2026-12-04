@@ -876,7 +876,7 @@ test('PHP Family cần xử lý on MySQL: Hold, Bỏ hold, Gia hạn, Đổi Fam
  const f=await fixture();await f.login();const a=f.req;
  const vn=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Ho_Chi_Minh',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
  const shift=n=>{const d=new Date(vn+'T00:00:00Z');d.setUTCDate(d.getUTCDate()+n);return d.toISOString().slice(0,10);};
- const trial=shift(-40),family=await a('families','POST',{name:'Family 81',manager_email:'owner81@example.com',trial_date:trial},201);
+ const trial=shift(-40),family=await a('families','POST',{name:'Family 81',manager_email:'owner81@example.com',trial_date:trial,note:'FAM GH 14h57\nKhách VIP'},201);
  await a('members','POST',{family_id:family.id,email:'khach81@example.com',customer_name:'Khách 81',expires_at:shift(30),membership_status:'active'},201);
  const held=await a('family-followups','POST',{family_id:family.id,expected_trial_date:trial},201);assert.equal(held.until_on,shift(3));
  await a('family-followups','POST',{family_id:family.id,expected_trial_date:trial},409);
@@ -884,7 +884,8 @@ test('PHP Family cần xử lý on MySQL: Hold, Bỏ hold, Gia hạn, Đổi Fam
  assert.deepEqual(await a('family-followups/'+hold.id,'DELETE'),{ok:true});await a('family-followups/'+hold.id,'DELETE',undefined,404);
  await a(`families/${family.id}/renew`,'POST',{at:shift(1)+'T09:00',expected_trial_date:trial},400);
  await a(`families/${family.id}/renew`,'POST',{at:vn+'T09:05',expected_trial_date:shift(-41)},409);
- const renewed=await a(`families/${family.id}/renew`,'POST',{at:vn+'T09:05',expected_trial_date:trial});assert.equal(renewed.trial_date,vn);
+ const renewed=await a(`families/${family.id}/renew`,'POST',{at:vn+'T09:05',expected_trial_date:trial});assert.equal(renewed.trial_date,vn);assert.equal(renewed.note,`Đã gia hạn lúc 09h05 ngày ${vn.split('-').reverse().join('/')}\nKhách VIP`);
+ assert.equal((await a('state')).families.find(x=>x.id===family.id).note,renewed.note);
  await a(`families/${family.id}/switch`,'POST',{replacement_email:'khach81@example.com',at:shift(-1)+'T22:40',invite_count:0,expected_manager_email:'owner81@example.com',expected_trial_date:vn},409);
  const switched=await a(`families/${family.id}/switch`,'POST',{replacement_email:'Owner81B@Example.com',at:shift(-1)+'T22:40',invite_count:0,expected_manager_email:'owner81@example.com',expected_trial_date:vn});
  assert.deepEqual([switched.trial_date,switched.reused,switched.waiting_customers],[shift(-1),false,1]);

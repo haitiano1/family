@@ -3,7 +3,7 @@
 import { createHash, createHmac, randomBytes, randomInt, timingSafeEqual } from 'node:crypto';
 import { appendFileSync, closeSync, existsSync, mkdirSync, openSync, readSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import { today, expiry, familyStatusLabels, inviteExpiry, familyDue } from './domain.js';
+import { today, expiry, familyStatusLabels, inviteExpiry, familyDue, familyRenewalNote } from './domain.js';
 
 export const familyStatuses = ['active', 'checking', 'scanned', 'disabled'];
 export const problemStatuses = ['checking', 'scanned', 'disabled'];
@@ -936,7 +936,8 @@ export function initLookup(db, { fail, email, text, calendarDate, log, mediaDir 
 
   // Family cần xử lý (Tổng quan): a Family is due one month after its ngày trial (familyDue).
   // Hold: it leaves the list for 3 days and comes back tagged Đã hold, with only Gia hạn and Đổi Family.
-  // Gia hạn: ngày trial becomes the day picked (the time picked, default now, is kept here).
+  // Gia hạn: ngày trial becomes the day picked (the time picked, default now, is kept here) and the Family's
+  // Ghi chú says when, on its first line (familyRenewalNote).
   // Đổi Family: a new owner Gmail as in Fix lỗi → Đổi sang mail mới, ngày trial = the day picked; the shop types
   // the new owner's Kho details later. Rows stay for the time shown on the Family and in the list.
   const dayShift = (day, n) => { const d = new Date(day + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
@@ -972,11 +973,11 @@ export function initLookup(db, { fail, email, text, calendarDate, log, mediaDir 
     return { ok: true };
   }
   function renewFamily(id, data) {
-    const family = followupFamily(id, data), { day, at } = followupMoment(data.at);
-    run('UPDATE families SET trial_date=? WHERE id=?', day, family.id);
+    const family = followupFamily(id, data), { day, at } = followupMoment(data.at), note = familyRenewalNote(family.note, at);
+    run('UPDATE families SET trial_date=?,note=? WHERE id=?', day, note, family.id);
     run("INSERT INTO family_followups(family_id,due_on,action,until_on,acted_at,note,created_at) VALUES (?,?,'renew','',?,'',?)", family.id, familyDue(family.trial_date), at, now());
     log(`Cá nhân: gia hạn ${family.name} lúc ${hm(at)}, ngày trial ${family.trial_date ? dmy(family.trial_date) + ' → ' : ''}${dmy(day)}`);
-    return { ok: true, trial_date: day, due_on: familyDue(day) };
+    return { ok: true, trial_date: day, due_on: familyDue(day), note };
   }
   function switchFamily(id, data) {
     const family = followupFamily(id, data);
