@@ -6,7 +6,7 @@ function vaultBytes(mixed $value,int $min,?int $max=null): string {
     $max=$max??$min;if(!is_string($value)||strlen($value)>(int)ceil($max/3)*4)throw new RuntimeException('Invalid encrypted data');$bytes=base64_decode($value,true);if($bytes===false||strlen($bytes)<$min||strlen($bytes)>$max||base64_encode($bytes)!==$value)throw new RuntimeException('Invalid encrypted data');return $bytes;
 }
 function vaultSeal(string $value,string $key,string $aad): array {$iv=random_bytes(12);$tag='';$encrypted=openssl_encrypt($value,'aes-256-gcm',$key,OPENSSL_RAW_DATA,$iv,$tag,$aad,16);if($encrypted===false)throw new RuntimeException('Encryption failed');return ['version'=>1,'iv'=>base64_encode($iv),'tag'=>base64_encode($tag),'data'=>base64_encode($encrypted)];}
-function vaultOpen(array $e,string $key,string $aad): string {if(($e['version']??null)!==1)throw new RuntimeException('Invalid encrypted data');$result=openssl_decrypt(vaultBytes($e['data']??null,1,32768),'aes-256-gcm',$key,OPENSSL_RAW_DATA,vaultBytes($e['iv']??null,12),vaultBytes($e['tag']??null,16),$aad);if($result===false)throw new RuntimeException('Invalid encrypted data');return $result;}
+function vaultOpen(array $e,string $key,string $aad,int $max=32768): string {if(($e['version']??null)!==1)throw new RuntimeException('Invalid encrypted data');$result=openssl_decrypt(vaultBytes($e['data']??null,1,$max),'aes-256-gcm',$key,OPENSSL_RAW_DATA,vaultBytes($e['iv']??null,12),vaultBytes($e['tag']??null,16),$aad);if($result===false)throw new RuntimeException('Invalid encrypted data');return $result;}
 function vaultPassword(mixed $value,string $common=''): string {if(!is_string($value)||!preg_match('//u',$value)||strlen($value)>512||preg_match_all('/./us',$value)<10||preg_match_all('/./us',$value)>128)fail('Mật khẩu kho cần từ 10 đến 128 ký tự.');if($common!==''&&hash_equals($common,$value))fail('Chọn mật khẩu kho khác mật khẩu truy cập website.');return $value;}
 function vaultWrap(string $password,string $master): array {$salt=random_bytes(16);$key=hash_pbkdf2('sha256',$password,$salt,VAULT_ITERATIONS,32,true);return ['version'=>1,'kdf'=>'pbkdf2-sha256','iterations'=>VAULT_ITERATIONS,'salt'=>base64_encode($salt),'wrapped_key'=>vaultSeal(base64_encode($master),$key,'family-vault-key-v1')];}
 function vaultValidConfig(array $c): void {if(($c['version']??null)!==1||($c['kdf']??null)!=='pbkdf2-sha256'||($c['iterations']??null)!==VAULT_ITERATIONS)throw new RuntimeException('Invalid vault configuration');vaultBytes($c['salt']??null,16);$e=$c['wrapped_key']??[];if(($e['version']??null)!==1)throw new RuntimeException('Invalid vault configuration');vaultBytes($e['iv']??null,12);vaultBytes($e['tag']??null,16);vaultBytes($e['data']??null,1,32768);}
@@ -20,8 +20,9 @@ function vaultTotpConfig(mixed $value): array {
 }
 function vaultTotp(array $c,?int $now=null): array {if(!$c['secret'])return ['code'=>'','expires_at'=>null,'period'=>30];$now=$now??(int)floor(microtime(true)*1000);$counter=(int)floor($now/1000/$c['period']);$bytes=pack('N2',(int)floor($counter/4294967296),$counter%4294967296);$digest=hash_hmac(strtolower($c['algorithm']),$bytes,vaultBase32($c['secret']),true);$offset=ord($digest[strlen($digest)-1])&15;$binary=unpack('N',substr($digest,$offset,4))[1]&0x7fffffff;return ['code'=>str_pad((string)($binary%1000000),6,'0',STR_PAD_LEFT),'expires_at'=>($counter+1)*$c['period']*1000,'period'=>$c['period']];}
 function vaultTotpText(array $c,string $email): string {return !$c['secret']?'':($c['algorithm']==='SHA1'&&$c['period']===30?$c['secret']:'otpauth://totp/'.rawurlencode($email).'?secret='.$c['secret'].'&algorithm='.$c['algorithm'].'&digits=6&period='.$c['period']);}
-function vaultValidateBackup(array $meta,array $items): void {
-    if(count($meta)>1)throw new RuntimeException('Invalid encrypted vault backup');if(!$meta){if($items)throw new RuntimeException('Missing vault configuration');return;}
+function vaultValidateBackup(array $meta,array $items,array $trial=[]): void {
+    if(count($meta)>1)throw new RuntimeException('Invalid encrypted vault backup');if(!$meta){if($items||$trial)throw new RuntimeException('Missing vault configuration');return;}
+    $trialIds=[];$trialNames=[];foreach($trial as $r){if(!is_array($r)||!is_int($r['id']??null)||$r['id']<1||isset($trialIds[$r['id']])||!is_string($r['name']??null)||!preg_match(VAULT_TRIAL_DOC,$r['name'])||isset($trialNames[$r['name']])||!is_int($r['version']??null)||$r['version']<1||!is_string($r['payload']??null)||strlen($r['payload'])>(int)ceil(VAULT_TRIAL_MAX/3)*4+200||!is_string($r['updated_at']??null)||strtotime($r['updated_at'])===false)throw new RuntimeException('Invalid encrypted trial entry');$trialIds[$r['id']]=true;$trialNames[$r['name']]=true;$e=json_decode($r['payload'],true,512,JSON_THROW_ON_ERROR);if(!is_array($e)||($e['version']??null)!==1)throw new RuntimeException('Invalid encrypted trial entry');vaultBytes($e['iv']??null,12);vaultBytes($e['tag']??null,16);vaultBytes($e['data']??null,1,VAULT_TRIAL_MAX);}
     if(($meta[0]['name']??'')!=='config'||!is_string($meta[0]['value']??null))throw new RuntimeException('Invalid vault configuration');vaultValidConfig(json_decode($meta[0]['value'],true,512,JSON_THROW_ON_ERROR));$ids=[];$families=[];
     foreach($items as $r){if(!is_int($r['id']??null)||$r['id']<1||isset($ids[$r['id']])||!is_int($r['revision']??null)||$r['revision']<0||!array_key_exists('family_id',$r)||($r['family_id']!==null&&(!is_int($r['family_id'])||$r['family_id']<1||isset($families[$r['family_id']])))||!is_string($r['payload']??null)||strlen($r['payload'])>50000||!is_string($r['created_at']??null)||strtotime($r['created_at'])===false||!is_string($r['updated_at']??null)||strtotime($r['updated_at'])===false)throw new RuntimeException('Invalid encrypted vault entry');$ids[$r['id']]=true;if($r['family_id']!==null)$families[$r['family_id']]=true;$e=json_decode($r['payload'],true,512,JSON_THROW_ON_ERROR);if(($e['version']??null)!==1)throw new RuntimeException('Invalid encrypted vault entry');vaultBytes($e['iv']??null,12);vaultBytes($e['tag']??null,16);vaultBytes($e['data']??null,1,32768);}
 }
@@ -58,19 +59,61 @@ function vaultImportItems(PDO $db,array $d,string $key,bool $preview=false): arr
     return $items;
 }
 function vaultInsert(PDO $db,array $item,string $key): int {$now=stamp();$family=vaultFamilyFor($db,$item['email']);q($db,'INSERT INTO vault_items(payload,revision,created_at,updated_at,family_id) VALUES (?,0,?,?,?)',['',$now,$now,$family['id']??null]);$id=(int)$db->lastInsertId();q($db,'UPDATE vault_items SET payload=? WHERE id=?',[json_encode(vaultSeal(json_encode($item,JSON_UNESCAPED_UNICODE|JSON_THROW_ON_ERROR),$key,'family-vault-item-v1:'.$id),JSON_THROW_ON_ERROR),$id]);return $id;}
+// Nháp trial in the Kho (0.38.0), as vault-trial.js of the Node build: "flows", "archive" and "flow:<key>" JSON documents
+// encrypted with the Kho key and shared by every device that opens the Kho. A save names the version it started from;
+// nothing is written when another device saved in between (the browser merges both and saves again). No journal entry.
+const VAULT_TRIAL_DOC='~^(flows|archive|flow:[a-z][a-z0-9]{1,23})$~D';
+const VAULT_TRIAL_MAX=4194304;const VAULT_TRIAL_DOCS=60;const VAULT_TRIAL_BATCH=30;
+function vaultTrialInvalid(): never {fail('Dữ liệu Nháp trial không hợp lệ. Tải lại trang rồi thử lại.');}
+function vaultTrialSeal(string $text,string $key,string $name): string {return json_encode(vaultSeal($text,$key,'family-vault-trial-v1:'.$name),JSON_THROW_ON_ERROR);}
+function vaultTrialOpen(array $row,string $key): string {try{$e=json_decode($row['payload'],true,512,JSON_THROW_ON_ERROR);if(!is_array($e))throw new RuntimeException('Invalid encrypted data');return vaultOpen($e,$key,'family-vault-trial-v1:'.$row['name'],VAULT_TRIAL_MAX);}catch(Throwable $e){fail('Không thể giải mã Nháp trial. Kiểm tra file sao lưu hoặc mở lại kho.',500);}}
+function vaultTrialText(mixed $text): ?string {
+    if($text===null)return null;if(!is_string($text))vaultTrialInvalid();
+    if(strlen($text)>VAULT_TRIAL_MAX)fail('Một luồng Nháp trial vượt 4 MB. Xóa bớt thống kê hoặc mail lưu trữ cũ rồi thử lại.',413);
+    try{$value=json_decode($text,false,512,JSON_THROW_ON_ERROR);}catch(JsonException $e){vaultTrialInvalid();}if(!$value instanceof stdClass)vaultTrialInvalid();return $text;
+}
+function vaultTrialSync(PDO $db,string $key,array $d): array {
+    $versions=$d['versions']??null;if(!is_array($versions)||count($versions)>100)vaultTrialInvalid();
+    foreach($versions as $name=>$version)if(!is_string($name)||!preg_match(VAULT_TRIAL_DOC,$name)||!is_int($version)||$version<0)vaultTrialInvalid();
+    $docs=[];$present=[];
+    foreach(all($db,'SELECT name,version,payload FROM vault_trial ORDER BY id') as $row){$present[$row['name']]=true;if(($versions[$row['name']]??null)!==(int)$row['version'])$docs[$row['name']]=['version'=>(int)$row['version'],'text'=>vaultTrialOpen($row,$key)];}
+    return ['docs'=>(object)$docs,'deleted'=>array_values(array_filter(array_keys($versions),fn($name)=>$versions[$name]>0&&!isset($present[$name])))];
+}
+function vaultTrialSave(PDO $db,string $key,array $d): array {
+    $docs=$d['docs']??null;if(!is_array($docs)||!$docs||count($docs)>VAULT_TRIAL_BATCH)vaultTrialInvalid();
+    foreach($docs as $name=>$doc){if(!is_string($name)||!preg_match(VAULT_TRIAL_DOC,$name)||!is_array($doc)||!is_int($doc['version']??null)||$doc['version']<0||!array_key_exists('text',$doc))vaultTrialInvalid();vaultTrialText($doc['text']);}
+    // All documents of one save are written together or not at all: a move between flows never duplicates or loses rows.
+    return transaction($db,function()use($db,$key,$docs){
+        if($db->getAttribute(PDO::ATTR_DRIVER_NAME)==='mysql')one($db,"SELECT value FROM vault_meta WHERE name='config' FOR UPDATE");
+        $conflicts=[];foreach($docs as $name=>$doc){$row=one($db,'SELECT name,version,payload FROM vault_trial WHERE name=?',[$name]);if((int)($row['version']??0)!==$doc['version'])$conflicts[$name]=$row?['version'=>(int)$row['version'],'text'=>vaultTrialOpen($row,$key)]:null;}
+        if($conflicts)return ['ok'=>false,'conflicts'=>$conflicts];
+        $now=stamp();$versions=[];
+        foreach($docs as $name=>$doc){
+            if($doc['text']===null){q($db,'DELETE FROM vault_trial WHERE name=?',[$name]);$versions[$name]=0;continue;}
+            $payload=vaultTrialSeal($doc['text'],$key,$name);
+            if($doc['version'])q($db,'UPDATE vault_trial SET payload=?,version=version+1,updated_at=? WHERE name=?',[$payload,$now,$name]);
+            else q($db,'INSERT INTO vault_trial(name,version,payload,updated_at) VALUES (?,1,?,?)',[$name,$payload,$now]);
+            $versions[$name]=$doc['version']+1;
+        }
+        if((int)one($db,'SELECT COUNT(*) AS n FROM vault_trial')['n']>VAULT_TRIAL_DOCS)fail('Nháp trial có quá nhiều luồng. Xóa bớt luồng không dùng rồi thử lại.',413);
+        return ['ok'=>true,'versions'=>(object)$versions];
+    });
+}
 function vaultRequest(PDO $db,array $c,string $route,string $method): never {
     $GLOBALS['vault_db']=$db;
     if(!function_exists('openssl_encrypt')||!in_array('aes-256-gcm',openssl_get_cipher_methods(),true))fail('Kho cần extension OpenSSL. Bật OpenSSL trong PHP Configuration của website.',503);
     $meta=vaultMeta($db);
     if($method==='GET'&&$route==='/api/vault/status'){$auth=vaultAuthorize($db,$c);reply(['configured'=>$meta!=='','unlocked'=>(bool)$auth,'session_expires'=>$auth['expires']??null]);}
-    $d=in_array($method,['POST','PATCH','DELETE'],true)?body(str_starts_with($route,'/api/vault/import')?2000000:32768):[];
+    $d=in_array($method,['POST','PATCH','DELETE'],true)?body(str_starts_with($route,'/api/vault/import')?2000000:(str_starts_with($route,'/api/vault/trial/')?12000000:32768)):[];
     if($method==='POST'&&$route==='/api/vault/setup'){
-        if($meta||one($db,'SELECT id FROM vault_items LIMIT 1'))fail('Kho đã có mật khẩu. Chọn Mở kho.',409);$password=vaultPassword($d['password']??null,$c['access_password']);if(($d['confirm_password']??null)!==$password)fail('Hai mật khẩu kho chưa giống nhau.');$key=random_bytes(32);
+        if($meta||one($db,'SELECT id FROM vault_items LIMIT 1')||one($db,'SELECT id FROM vault_trial LIMIT 1'))fail('Kho đã có mật khẩu. Chọn Mở kho.',409);$password=vaultPassword($d['password']??null,$c['access_password']);if(($d['confirm_password']??null)!==$password)fail('Hai mật khẩu kho chưa giống nhau.');$key=random_bytes(32);
         reply(vaultMutation($db,'Tạo mật khẩu kho',function()use($db,$c,$password,$key){q($db,"INSERT INTO vault_meta(name,value) VALUES ('config',?)",[json_encode(vaultWrap($password,$key),JSON_THROW_ON_ERROR)]);logEntry($db,'Cá nhân: tạo kho tài khoản đã mã hóa');return vaultIssueSession($db,$c,$key);}));
     }
     if($method==='POST'&&$route==='/api/vault/unlock'){if(!$meta)fail('Tạo mật khẩu kho lần đầu.');$key=vaultPasswordKey($db,$d['password']??null);vaultBindLinks($db,$key);reply(vaultIssueSession($db,$c,$key));}
     if($method==='POST'&&$route==='/api/vault/lock'){q($db,'DELETE FROM vault_sessions WHERE token_hash=?',[hash('sha256',vaultToken())]);vaultCookie($c,'',true);reply(['ok'=>true]);}
     $auth=vaultAuthorize($db,$c);if(!$auth)fail('Kho đã khóa. Nhập mật khẩu kho để mở lại.',423);$key=$auth['key'];
+    if($method==='POST'&&$route==='/api/vault/trial/sync')reply([...vaultTrialSync($db,$key,$d),'session_expires'=>$auth['expires'],'server_time'=>(int)floor(microtime(true)*1000)]);
+    if($method==='POST'&&$route==='/api/vault/trial/save')reply([...vaultTrialSave($db,$key,$d),'session_expires'=>$auth['expires'],'server_time'=>(int)floor(microtime(true)*1000)]);
     if($method==='POST'&&$route==='/api/vault/import/preview'){$rows=vaultImportItems($db,$d,$key,true);$updated=count(array_filter($rows,fn($r)=>$r['record']!==null));reply(['count'=>count($rows),'created'=>count($rows)-$updated,'updated'=>$updated,'items'=>array_map(function($r){$i=$r['item'];$record=$r['record'];return ['line'=>$r['line'],'email'=>$i['email'],'label'=>$i['label'],'trial_date'=>$r['family']['trial_date']??'','note'=>$i['note'],'recovery_email'=>$i['recovery_email'],'has_password'=>$i['password']!=='','has_totp'=>$i['totp']['secret']!=='','action'=>$record?'update':'create','expected_id'=>$record['id']??null,'expected_revision'=>$record['revision']??null,'expected_created_at'=>$record['created_at']??null,'expected_family_id'=>$r['family']['id']??null];},$rows)]);}
     if($method==='POST'&&$route==='/api/vault/import')reply(vaultMutation($db,'Nhập hàng loạt kho tài khoản',function()use($db,$d,$key){$rows=vaultImportItems($db,$d,$key);$ids=[];$updated=0;foreach($rows as $r){$item=$r['item'];$record=$r['record'];if($record){$id=$record['id'];q($db,'UPDATE vault_items SET payload=?,updated_at=?,revision=revision+1 WHERE id=?',[json_encode(vaultSeal(json_encode($item,JSON_UNESCAPED_UNICODE|JSON_THROW_ON_ERROR),$key,'family-vault-item-v1:'.$id),JSON_THROW_ON_ERROR),stamp(),$id]);$updated++;}else $id=vaultInsert($db,$item,$key);$ids[]=$id;}logEntry($db,'Cá nhân: nhập hàng loạt kho, thêm '.(count($ids)-$updated).', cập nhật '.$updated.' hồ sơ đã mã hóa');return ['ok'=>true,'count'=>count($ids),'created'=>count($ids)-$updated,'updated'=>$updated,'ids'=>$ids];}));
     if($method==='GET'&&$route==='/api/vault/items'){vaultBindLinks($db,$key);$now=(int)floor(microtime(true)*1000);$items=array_map(function($row)use($key,$now){$item=vaultRead($row,$key);return ['id'=>$row['id'],'family_id'=>$row['family_id'],'revision'=>$row['revision'],'created_at'=>$row['created_at'],'updated_at'=>$row['updated_at'],'email'=>$item['email'],'label'=>$item['label'],'note'=>$item['note']??'','recovery_email'=>$item['recovery_email'],'has_password'=>$item['password']!=='','has_totp'=>$item['totp']['secret']!=='','totp_key'=>vaultTotpText($item['totp'],$item['email']),...vaultTotp($item['totp'],$now)];},all($db,'SELECT * FROM vault_items ORDER BY id DESC'));reply(['items'=>$items,'server_time'=>$now,'session_expires'=>$auth['expires']]);}

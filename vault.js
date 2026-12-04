@@ -1,8 +1,10 @@
 import {randomBytes,timingSafeEqual} from 'node:crypto';
 import {withAudit,auditLog} from './audit.js';
 import {VAULT_SESSION_MS,validVaultPassword,wrapMaster,unwrapMaster,fingerprint,seal,open,normalizeTotp,totp,totpText} from './vault-crypto.js';
+import {initVaultTrial} from './vault-trial.js';
 export function initVault(db,{fail,email,text,commonPassword='',secure=false}){
   const one=(sql,...args)=>db.prepare(sql).get(...args),run=(sql,...args)=>db.prepare(sql).run(...args),sessionKey=randomBytes(32);
+  const trial=initVaultTrial(db,{fail});
   let attempts=0,windowEnd=0;
   const meta=()=>one("SELECT value FROM vault_meta WHERE name='config'")?.value;
   const token=req=>{const value=(req.headers.cookie||'').split(';').map(s=>s.trim()).find(s=>s.startsWith('fam_vault='))?.slice(10);return value&&value.length<5000?value:'';};
@@ -36,12 +38,15 @@ export function initVault(db,{fail,email,text,commonPassword='',secure=false}){
     const method=req.method,config=meta();
     if(method==='GET'&&path==='/api/vault/status'){const auth=authorize(req);return {configured:!!config,unlocked:!!auth,session_expires:auth?.expires||null};}
     if(method==='POST'&&path==='/api/vault/setup'){
-      if(config||one('SELECT id FROM vault_items LIMIT 1'))fail('Kho đã có mật khẩu. Chọn Mở kho.',409);validVaultPassword(data.password,commonPassword);if(data.confirm_password!==data.password)fail('Hai mật khẩu kho chưa giống nhau.');
+      if(config||one('SELECT id FROM vault_items LIMIT 1')||one('SELECT id FROM vault_trial LIMIT 1'))fail('Kho đã có mật khẩu. Chọn Mở kho.',409);validVaultPassword(data.password,commonPassword);if(data.confirm_password!==data.password)fail('Hai mật khẩu kho chưa giống nhau.');
       const key=randomBytes(32);try{return await mutate('Tạo mật khẩu kho',()=>{run("INSERT INTO vault_meta(name,value) VALUES ('config',?)",JSON.stringify(wrapMaster(data.password,key)));auditLog(db,'Cá nhân: tạo kho tài khoản đã mã hóa');return issueSession(req,res,key);});}finally{key.fill(0);}
     }
     if(method==='POST'&&path==='/api/vault/unlock'){if(!config)fail('Tạo mật khẩu kho lần đầu.');const key=passwordKey(data.password);try{await bindLinks(key);return issueSession(req,res,key);}finally{key.fill(0);}}
     if(method==='POST'&&path==='/api/vault/lock'){run('DELETE FROM vault_sessions WHERE token_hash=?',fingerprint(token(req)));cookie(res,'',true);return {ok:true};}
     const auth=requireOpen(req);try{
+      // Nháp trial (Tiện ích): encrypted documents shared by every device that opens the Kho; no journal entry per save.
+      if(method==='POST'&&path==='/api/vault/trial/sync')return {...trial.sync(data,auth.key),session_expires:auth.expires,server_time:Date.now()};
+      if(method==='POST'&&path==='/api/vault/trial/save')return {...trial.save(data,auth.key),session_expires:auth.expires,server_time:Date.now()};
       if(method==='POST'&&path==='/api/vault/import/preview'){const rows=importItems(data,auth.key,true),updated=rows.filter(r=>r.record).length;return {count:rows.length,created:rows.length-updated,updated,items:rows.map(({line,item:i,record,family})=>({line,email:i.email,label:i.label,trial_date:family?.trial_date||'',note:i.note,recovery_email:i.recovery_email,has_password:!!i.password,has_totp:!!i.totp.secret,action:record?'update':'create',expected_id:record?.id??null,expected_revision:record?.revision??null,expected_created_at:record?.created_at??null,expected_family_id:family?.id??null}))};}
       if(method==='POST'&&path==='/api/vault/import')return await mutate('Nhập hàng loạt kho tài khoản',()=>{const rows=importItems(data,auth.key),updated=rows.filter(r=>r.record).length,ids=rows.map(({item,record})=>{if(!record)return insert(item,auth.key);run('UPDATE vault_items SET payload=?,updated_at=?,revision=revision+1 WHERE id=?',JSON.stringify(seal(JSON.stringify(item),auth.key,'family-vault-item-v1:'+record.id)),new Date().toISOString(),record.id);return record.id;});auditLog(db,`Cá nhân: nhập hàng loạt kho, thêm ${ids.length-updated}, cập nhật ${updated} hồ sơ đã mã hóa`);return {ok:true,count:ids.length,created:ids.length-updated,updated,ids};});
       if(method==='GET'&&path==='/api/vault/items'){await bindLinks(auth.key);const now=Date.now();return {items:db.prepare('SELECT * FROM vault_items ORDER BY id DESC').all().map(row=>{const item=read(row,auth.key);return {id:row.id,family_id:row.family_id,family_id:row.family_id,revision:row.revision,created_at:row.created_at,updated_at:row.updated_at,email:item.email,label:item.label,note:item.note||'',recovery_email:item.recovery_email,has_password:!!item.password,has_totp:!!item.totp.secret,totp_key:totpText(item.totp,item.email),...totp(item.totp,now)};}),server_time:now,session_expires:auth.expires};}

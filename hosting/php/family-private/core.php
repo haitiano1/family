@@ -142,7 +142,8 @@ function initializeSchema(PDO $db): void {
 // 11 (0.32.26): renewal_history/new_purchase_history.deleted_at, Thống kê sửa/xóa.
 // 12 (0.33.0): gen_mails, Tiện ích → Gen mail mời (addresses and links that belong to no Family).
 // 13 (0.37.0): family_followups, Family cần xử lý on Tổng quan (Hold / Gia hạn / Đổi Family).
-const FAMILY_LOOKUP_SCHEMA_VERSION=13;
+// 14 (0.38.0): vault_trial, Tiện ích → Nháp trial encrypted in the Kho (shared by computer and phone).
+const FAMILY_LOOKUP_SCHEMA_VERSION=14;
 function ensureLookupSchema(PDO $db): void {
     $row=one($db,"SELECT value FROM app_meta WHERE name='lookup_schema'");
     if(($row['value']??'')===(string)FAMILY_LOOKUP_SCHEMA_VERSION)return;
