@@ -1353,7 +1353,8 @@ td[data-column="family"] .plan-text { font-weight: 650; color: var(--ink-strong)
 .followup-name:hover { color: var(--blue-dark); text-decoration: underline; }
 .followup-title .badge { padding: 2px 8px; font-size: 11px; }
 .followup-mail { display: flex; align-items: center; gap: 2px; min-width: 0; color: #334155; font-size: 13.5px; }
-.followup-mail > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.followup-mail-link { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #1f4fb5; text-decoration: none; }
+.followup-mail-link:hover { text-decoration: underline; }
 .followup-meta { margin: 0; color: var(--muted); font-size: 12.5px; }
 .followup-actions { display: flex; flex-wrap: nowrap; justify-content: flex-end; gap: 6px; }
 .followup-actions > button { min-height: 32px; white-space: nowrap; }

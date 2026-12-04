@@ -1,4 +1,4 @@
-# 0.37.3 — Family cần xử lý hiện ghi chú
+# 0.37.3 — Family cần xử lý hiện ghi chú, mail mở Kho
 
 Dùng **Cập nhật một chạm**. Chỉ đổi giao diện, không đổi dữ liệu.
 
