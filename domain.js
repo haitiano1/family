@@ -71,10 +71,12 @@ export function familyFollowups(state) {
     else out.late.push(item);
   }
   const byName = (a, b) => a.family.name.localeCompare(b.family.name, 'vi', { numeric: true });
-  out.due.sort((a, b) => (!!a.hold - !!b.hold) || byName(a, b));
-  out.late.sort((a, b) => b.due.localeCompare(a.due) || byName(a, b));
+  // Oldest due date first (01/11, then 02/11, then 03/11), then by name.
+  const oldest = (a, b) => a.due.localeCompare(b.due) || byName(a, b);
+  out.due.sort(oldest);
+  out.late.sort(oldest);
   out.held.sort((a, b) => a.hold.until_on.localeCompare(b.hold.until_on) || byName(a, b));
-  out.soon.sort((a, b) => a.due.localeCompare(b.due) || byName(a, b));
+  out.soon.sort(oldest);
   return out;
 }
 export function purchaseExpiry(purchaseDate, months) {
