@@ -60,7 +60,10 @@ test('Family cần xử lý groups Families by what is left to do', () => {
     { id: 6, name: 'Family 06', trial_date: '2026-11-20' },
     { id: 7, name: 'Family 07', trial_date: '' },
     { id: 8, name: 'Family 08', trial_date: '2026-12-07' },
-    { id: 9, name: 'Family 09', trial_date: '2026-11-07' }
+    { id: 9, name: 'Family 09', trial_date: '2026-11-07' },
+    { id: 11, name: 'Family 11', trial_date: '2026-11-03' },
+    { id: 12, name: 'Family 01', trial_date: '2026-11-03' },
+    { id: 13, name: 'Family 13', trial_date: '2026-11-02' }
   ], family_followups: [
     { id: 1, family_id: 2, due_on: '2026-12-04', action: 'hold', until_on: '2026-12-07', acted_at: at, note: '', created_at: at },
     { id: 2, family_id: 3, due_on: '2026-12-06', action: 'hold', until_on: '2026-12-09', acted_at: at, note: '', created_at: at },
@@ -69,13 +72,13 @@ test('Family cần xử lý groups Families by what is left to do', () => {
     { id: 5, family_id: 9, due_on: '2026-11-07', action: 'switch', until_on: '', acted_at: '2026-10-07T21:50', note: '', created_at: at }
   ] };
   const g = familyFollowups(state), ids = list => list.map(i => i.family.id);
-  assert.deepEqual(ids(g.due), [9, 1, 2], 'due today first (by name), then back from Hold');
-  assert.equal(g.due[0].hold, null, 'a Hold of an earlier due date does not count');
-  assert.equal(g.due[2].hold.id, 1);
+  assert.deepEqual(ids(g.due), [2, 9, 1], 'oldest due date first (back from Hold, due 04/12), then today by name');
+  assert.equal(g.due[0].hold.id, 1);
+  assert.equal(g.due[2].hold, null, 'a Hold of an earlier due date does not count');
   assert.deepEqual(ids(g.held), [3], 'still on hold until 09/12');
-  assert.deepEqual(ids(g.late), [4]);
+  assert.deepEqual(ids(g.late), [4, 13, 12, 11], 'oldest first: 01/12, 02/12, then 03/12 by name');
   assert.deepEqual(ids(g.soon), [5]);
-  assert.equal(g.due[0].at, '', 'the switch was for an older ngày trial');
+  assert.equal(g.due[1].at, '', 'the switch was for an older ngày trial');
 });
 
 test('Hold, Bỏ hold, Gia hạn and Đổi Family on the Node server', async () => {
