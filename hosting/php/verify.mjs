@@ -714,7 +714,7 @@ test('PHP updater installs official-shaped releases, keeps real MySQL data, reje
 test('PHP lookup page: Family status, invite pool, bulk move, Gmail + code sign-in and customer progress',async()=>{
  const f=await fixture();await f.login();const a=f.req;
  const page=await fetch(f.base+'/tra-cuu.html');assert.equal(page.status,200);assert.match(await page.text(),/tra-cuu\.js/);
- for(const asset of ['/tra-cuu.js','/tra-cuu.css','/moves.js','/todos.js','/trial.js','/vault-columns.js','/huong-dan-roi-nhom.png','/huong-dan-khong-co-nhom.png'])assert.equal((await fetch(f.base+asset)).status,200,asset);
+ for(const asset of ['/tra-cuu.js','/tra-cuu.css','/moves.js','/todos.js','/trial.js','/vault-columns.js','/followups.js','/huong-dan-roi-nhom.png','/huong-dan-khong-co-nhom.png'])assert.equal((await fetch(f.base+asset)).status,200,asset);
  if(process.env.FAMILY_PHP_SOURCE_ONLY!=='1'){const video=await fetch(f.base+'/api/lookup/guide-video');assert.equal(video.status,200);assert.equal(video.headers.get('content-type'),'video/mp4');assert.equal((await video.arrayBuffer()).byteLength,readFileSync(root+'/public/huong-dan-roi-nhom.mp4').length);
   const join=await fetch(f.base+'/api/lookup/guide-video/join');assert.equal(join.status,200);assert.equal((await join.arrayBuffer()).byteLength,readFileSync(root+'/public/huong-dan-vao-nhom.mp4').length);
   const sellerJoin=await fetch(f.base+'/api/lookup/guide-video/join-seller');assert.equal(sellerJoin.status,200);assert.equal((await sellerJoin.arrayBuffer()).byteLength,readFileSync(root+'/public/huong-dan-vao-nhom-nguoi-ban.mp4').length);
@@ -758,7 +758,7 @@ test('PHP lookup page: Family status, invite pool, bulk move, Gmail + code sign-
  await a('invites/'+invite.id+'/sent','PATCH',{sent:true,revision:state.invites.find(i=>i.id===invite.id).revision},409);assert.ok((await a('journal')).entries.some(e=>e.action==='Đánh dấu link đã gửi'));
  const fresh=await a('backup');assert.equal(fresh.version,10);assert.equal(fresh.tables.invite_mails.length,3);assert.ok(fresh.tables.family_invites.every(i=>'sent_at' in i));
  sql(`ALTER TABLE ${f.db}.family_invites DROP COLUMN sent_at, DROP COLUMN retired_at`);sql(`DROP TABLE ${f.db}.invite_mails`);sql(`UPDATE ${f.db}.app_meta SET value='1' WHERE name='lookup_schema'`);
- state=await a('state');assert.equal(state.invite_mails.length,0);assert.ok(state.invites.every(i=>i.sent_at===''&&i.retired_at===''));assert.equal(sql(`SELECT value FROM ${f.db}.app_meta WHERE name='lookup_schema'`),'12');
+ state=await a('state');assert.equal(state.invite_mails.length,0);assert.ok(state.invites.every(i=>i.sent_at===''&&i.retired_at===''));assert.equal(sql(`SELECT value FROM ${f.db}.app_meta WHERE name='lookup_schema'`),'13');
  // Fix lỗi on the owner mail marks the Family Bị quét; completing the case puts it back to active.
  const issue=await a('issues','POST',{family_id:next.id,target_type:'manager',title:'Mail chủ bị quét'},201);state=await a('state');const auto=state.family_statuses.find(x=>x.family_id===next.id);assert.equal(auto.status,'scanned');assert.equal(auto.note,'');
  const opened=state.issues.find(x=>x.id===issue.id);await a('issues/'+issue.id,'PATCH',{revision:opened.revision,status:'done',resolution:'keep'});state=await a('state');assert.equal(state.family_statuses.find(x=>x.family_id===next.id).status,'active');
@@ -872,6 +872,28 @@ test('PHP Thống kê sửa/xóa and Thu tiền kỳ hiện tại on MySQL',asyn
  const backup=await a('backup');assert.ok(backup.tables.renewal_history.every(r=>r.deleted_at!==undefined)&&backup.tables.new_purchase_history.some(r=>r.deleted_at!==''));
 });
 
+test('PHP Family cần xử lý on MySQL: Hold, Bỏ hold, Gia hạn, Đổi Family, journal and backup',async()=>{
+ const f=await fixture();await f.login();const a=f.req;
+ const vn=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Ho_Chi_Minh',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
+ const shift=n=>{const d=new Date(vn+'T00:00:00Z');d.setUTCDate(d.getUTCDate()+n);return d.toISOString().slice(0,10);};
+ const trial=shift(-40),family=await a('families','POST',{name:'Family 81',manager_email:'owner81@example.com',trial_date:trial,note:'FAM GH 14h57\nKhách VIP'},201);
+ await a('members','POST',{family_id:family.id,email:'khach81@example.com',customer_name:'Khách 81',expires_at:shift(30),membership_status:'active'},201);
+ const held=await a('family-followups','POST',{family_id:family.id,expected_trial_date:trial},201);assert.equal(held.until_on,shift(3));
+ await a('family-followups','POST',{family_id:family.id,expected_trial_date:trial},409);
+ let state=await a('state');const hold=state.family_followups.find(r=>r.action==='hold');assert.ok(Number.isInteger(hold.id)&&hold.family_id===family.id&&hold.until_on===shift(3));
+ assert.deepEqual(await a('family-followups/'+hold.id,'DELETE'),{ok:true});await a('family-followups/'+hold.id,'DELETE',undefined,404);
+ await a(`families/${family.id}/renew`,'POST',{at:shift(1)+'T09:00',expected_trial_date:trial},400);
+ await a(`families/${family.id}/renew`,'POST',{at:vn+'T09:05',expected_trial_date:shift(-41)},409);
+ const renewed=await a(`families/${family.id}/renew`,'POST',{at:vn+'T09:05',expected_trial_date:trial});assert.equal(renewed.trial_date,vn);assert.equal(renewed.note,`Đã gia hạn lúc 09h05 ngày ${vn.split('-').reverse().join('/')}\nKhách VIP`);
+ assert.equal((await a('state')).families.find(x=>x.id===family.id).note,renewed.note);
+ await a(`families/${family.id}/switch`,'POST',{replacement_email:'khach81@example.com',at:shift(-1)+'T22:40',invite_count:0,expected_manager_email:'owner81@example.com',expected_trial_date:vn},409);
+ const switched=await a(`families/${family.id}/switch`,'POST',{replacement_email:'Owner81B@Example.com',at:shift(-1)+'T22:40',invite_count:0,expected_manager_email:'owner81@example.com',expected_trial_date:vn});
+ assert.deepEqual([switched.trial_date,switched.reused,switched.waiting_customers],[shift(-1),false,1]);
+ state=await a('state');const after=state.families.find(x=>x.id===family.id);assert.deepEqual([after.name,after.manager_email,after.trial_date],['Family 81','owner81b@example.com',shift(-1)]);
+ assert.deepEqual(state.family_followups.map(r=>r.action),['switch','renew']);assert.equal(state.family_followups[0].acted_at,shift(-1)+'T22:40');
+ const actions=(await a('journal')).entries.map(e=>e.action);for(const x of ['Hold Family','Bỏ hold Family','Gia hạn Family','Đổi Family'])assert.ok(actions.includes(x),x);
+ assert.equal((await a('backup')).tables.family_followups.length,2);
+});
 test('PHP Tiện ích · Gen mail mời on MySQL: addresses tied to no Family, notes, removal, journal and backup',async()=>{
  const f=await fixture();await f.login();const a=f.req;
  const family=await a('families','POST',{name:'Family 78',manager_email:'gen78@example.com'},201);

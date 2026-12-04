@@ -34,7 +34,8 @@ function exportBackup(databaseFile, outputFile) {
       invite_mails:{id:null,family_id:null,email:'',created_at:'',auto_assign:0},
       customer_reports:{id:null,member_id:null,email:'',family_id:null,family_name:'',reason:'',note:'',created_at:'',handled_at:'',handled_note:'',revision:0},
       todos:{id:null,text:'',due_on:'',done_at:'',created_at:'',updated_at:''},
-      gen_mails:{id:null,email:'',note:'',url:'',sent_on:'',invited_by:'',found_at:'',created_at:'',deleted_at:''}
+      gen_mails:{id:null,email:'',note:'',url:'',sent_on:'',invited_by:'',found_at:'',created_at:'',deleted_at:''},
+      family_followups:{id:null,family_id:null,due_on:'',action:'',until_on:'',acted_at:'',note:'',created_at:''}
     };
     const tables={};
     for (const [table,base] of Object.entries(defaults)) {

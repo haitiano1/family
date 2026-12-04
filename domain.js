@@ -37,6 +37,46 @@ export function sortFamilies(families, members, filter='') {
   const rows=families.filter(f=>filter!=='spare'||(counts.get(f.id)||0)<5);
   return [...rows].sort(filter==='name'?(a,b)=>b.name.localeCompare(a.name,'vi',{numeric:true})||b.id-a.id:(a,b)=>(a.trial_date||'9999-99-99').localeCompare(b.trial_date||'9999-99-99')||b.id-a.id);
 }
+// Family cần xử lý: a Family's trial (or paid month) ends one calendar month after its ngày trial.
+export function familyDue(trialDate) {
+  try { return trialDate ? renewalDates(trialDate, trialDate, 1).expires_at : ''; } catch { return ''; }
+}
+// Ghi chú of a Family after Gia hạn: "Đã gia hạn lúc 10h30 ngày 04/12/2026" on the first line. It replaces the
+// line of the previous renewal (and a hand-written one such as "FAM GH 14h57"); the rest of the note stays.
+export function familyRenewalNote(note, at) {
+  const line = `Đã gia hạn lúc ${at.slice(11, 13)}h${at.slice(14, 16)} ngày ${at.slice(8, 10)}/${at.slice(5, 7)}/${at.slice(0, 4)}`;
+  const rest = String(note || '').split(/\r?\n/).filter(text => !/^\s*(đã gia hạn lúc\b|(fam\s+)?gh\s+\d{1,2}\s*[h:]\s*\d{2}\b)/iu.test(text)).join('\n').trim();
+  return (rest ? `${line}\n${rest}` : line).slice(0, 1000);
+}
+// Vietnam time now, as a datetime-local field writes it ("2026-12-04T10:13").
+export function vnNow(date = new Date()) {
+  const p = Object.fromEntries(new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Ho_Chi_Minh', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(date).map(x => [x.type, x.value]));
+  return `${p.year}-${p.month}-${p.day}T${p.hour}:${p.minute}`;
+}
+// Family cần xử lý, by group. due: today's list (due today, or back from a Hold); late: due earlier and never
+// handled; held: on hold until until_on; soon: due within 3 days. A Hold counts only for the due date it was made for.
+export function familyFollowups(state) {
+  const current = state.today, rows = state.family_followups || [], out = { due: [], late: [], held: [], soon: [] };
+  const gap = (from, to) => Math.round((Date.parse(to + 'T00:00:00Z') - Date.parse(from + 'T00:00:00Z')) / 86400000);
+  for (const family of state.families || []) {
+    const due = familyDue(family.trial_date); if (!due) continue;
+    const own = rows.filter(r => r.family_id === family.id);
+    const hold = own.find(r => r.action === 'hold' && r.due_on === due) || null;
+    // The time of the Gia hạn / Đổi Family that set the current ngày trial.
+    const last = own.filter(r => r.action === 'renew' || r.action === 'switch').sort((a, b) => b.id - a.id)[0];
+    const item = { family, due, hold, at: last && last.acted_at.slice(0, 10) === family.trial_date ? last.acted_at : '' };
+    if (due > current) { if (gap(current, due) <= 3) out.soon.push(item); }
+    else if (hold && hold.until_on > current) out.held.push(item);
+    else if (hold || due === current) out.due.push(item);
+    else out.late.push(item);
+  }
+  const byName = (a, b) => a.family.name.localeCompare(b.family.name, 'vi', { numeric: true });
+  out.due.sort((a, b) => (!!a.hold - !!b.hold) || byName(a, b));
+  out.late.sort((a, b) => b.due.localeCompare(a.due) || byName(a, b));
+  out.held.sort((a, b) => a.hold.until_on.localeCompare(b.hold.until_on) || byName(a, b));
+  out.soon.sort((a, b) => a.due.localeCompare(b.due) || byName(a, b));
+  return out;
+}
 export function purchaseExpiry(purchaseDate, months) {
   return renewalDates(purchaseDate,purchaseDate,months).expires_at;
 }

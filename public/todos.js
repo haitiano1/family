@@ -1,5 +1,6 @@
 // Việc cần làm: personal reminders on Tổng quan. Write tonight for tomorrow; tomorrow it shows under Hôm nay.
-let draft = '', due = '', showUpcoming = false;
+// The box to write one stays closed until + Thêm việc, so typing meant for a search never lands in it.
+let draft = '', due = '', showUpcoming = false, adding = false;
 const pencil = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="m13.5 6.5 4 4"/></svg>';
 const trash = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg>';
 
@@ -35,8 +36,9 @@ export function todoCard(ctx) {
     + finished.map(t => item(ctx, t, today, t.due_on && t.due_on !== today ? `<span class="todo-tag">${escape(dayLabel(t.due_on, today))}</span>` : '')).join('');
   const upcoming = later.length ? `<details class="todo-later"${showUpcoming ? ' open' : ''}><summary>Sắp tới <span class="chip-count">${later.length}</span>${later.some(t => t.due_on === tomorrow) ? `<span class="todo-later-hint">${later.filter(t => t.due_on === tomorrow).length} việc ngày mai</span>` : ''}</summary><ul class="todo-list">${later.map(t => item(ctx, t, today, `<span class="todo-tag">${escape(dayLabel(t.due_on, today))}</span>`)).join('')}</ul></details>` : '';
   const seg = (value, label) => `<button type="button" class="todo-seg${due === value ? ' active' : ''}" data-todo-day="${value}" aria-pressed="${due === value}">${label}</button>`;
-  return `<section class="card todo-card" aria-labelledby="todo-title"><div class="todo-head"><h2 id="todo-title">Việc cần làm</h2><span class="todo-summary">${left ? `Hôm nay còn <strong>${left}</strong> việc` : open.length || finished.length ? 'Hôm nay đã xong hết' : 'Ghi lại việc để khỏi quên'}</span></div>
-<form class="todo-add" id="todo-form" autocomplete="off"><label class="sr-label" for="todo-text">Nội dung việc</label><input id="todo-text" name="text" maxlength="300" placeholder="Thêm việc… (Enter để lưu)" value="${escape(draft)}">
+  const writing = adding;
+  return `<section class="card todo-card" aria-labelledby="todo-title"><div class="todo-head"><h2 id="todo-title">Việc cần làm</h2><span class="todo-summary">${left ? `Hôm nay còn <strong>${left}</strong> việc` : open.length || finished.length ? 'Hôm nay đã xong hết' : 'Ghi lại việc để khỏi quên'}</span><button type="button" class="secondary tiny todo-open" data-todo-open aria-controls="todo-form" aria-expanded="${writing}">${writing ? 'Đóng' : '+ Thêm việc'}</button></div>
+<form class="todo-add" id="todo-form" autocomplete="off"${writing ? '' : ' hidden'}><label class="sr-label" for="todo-text">Nội dung việc</label><input id="todo-text" name="text" maxlength="300" placeholder="Thêm việc… (Enter để lưu)" value="${escape(draft)}">
 <div class="todo-when" role="group" aria-label="Ngày làm">${seg(today, 'Hôm nay')}${seg(tomorrow, 'Ngày mai')}<label class="sr-label" for="todo-date">Chọn ngày khác</label><input type="date" id="todo-date" min="${today}" value="${due}" class="${due !== today && due !== tomorrow ? 'active' : ''}"></div>
 <button type="submit" class="primary">Thêm</button></form>
 ${rows ? `<ul class="todo-list">${rows}</ul>` : `<p class="todo-empty">${later.length ? 'Hôm nay chưa có việc nào.' : 'Chưa có việc nào. Tối nay viết sẵn việc cho Ngày mai, sáng mai mở web là thấy.'}</p>`}${upcoming}</section>`;
@@ -47,6 +49,13 @@ export function initTodos(ctx) {
   const card = () => document.querySelector('.todo-card');
   const markDay = () => { const c = card(); if (!c) return; const today = ctx.state.today, tomorrow = shift(today, 1); c.querySelectorAll('.todo-seg').forEach(b => { const on = b.dataset.todoDay === due; b.classList.toggle('active', on); b.setAttribute('aria-pressed', String(on)); }); const date = c.querySelector('#todo-date'); date.value = due; date.classList.toggle('active', due !== today && due !== tomorrow); };
   const again = async focus => { await refresh(); if (focus) document.querySelector('#todo-text')?.focus(); };
+  // + Thêm việc opens the box (Đóng, Esc or a click elsewhere with nothing typed closes it).
+  const setAdding = on => {
+    adding = on; const form = document.querySelector('#todo-form'), toggle = document.querySelector('[data-todo-open]'); if (!form) return;
+    form.hidden = !on; if (toggle) { toggle.textContent = on ? 'Đóng' : '+ Thêm việc'; toggle.setAttribute('aria-expanded', String(on)); }
+    if (on) form.querySelector('#todo-text')?.focus();
+  };
+  document.addEventListener('keydown', event => { if (event.key === 'Escape' && event.target.id === 'todo-text' && adding) { event.preventDefault(); setAdding(false); document.querySelector('[data-todo-open]')?.focus(); } });
   document.addEventListener('input', event => { if (event.target.id === 'todo-text') draft = event.target.value; });
   document.addEventListener('change', async event => {
     if (event.target.id === 'todo-date') { due = event.target.value || ctx.state.today; markDay(); return; }
@@ -72,6 +81,8 @@ export function initTodos(ctx) {
     } catch (error) { toast(error.message); } finally { button.disabled = false; }
   });
   document.addEventListener('click', async event => {
+    if (event.target.closest('[data-todo-open]')) { setAdding(!document.querySelector('#todo-form') || document.querySelector('#todo-form').hidden); return; }
+    if (adding && !draft.trim() && !event.target.closest('#todo-form') && document.querySelector('#todo-form')) setAdding(false);
     const day = event.target.closest('[data-todo-day]'); if (day) { due = day.dataset.todoDay; markDay(); document.querySelector('#todo-text')?.focus(); return; }
     const button = event.target.closest('[data-action="todo-edit"],[data-action="todo-delete"]'); if (!button) return;
     const t = (ctx.state.todos || []).find(x => x.id === Number(button.dataset.id)); if (!t) return;

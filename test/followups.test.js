@@ -1,0 +1,144 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { spawn, execFileSync } from 'node:child_process';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { once } from 'node:events';
+import { today, familyDue, familyFollowups, familyRenewalNote, vnNow } from '../domain.js';
+
+// Family cần xử lý on Tổng quan: a Family is due one month after its ngày trial; Hold, Gia hạn, Đổi Family.
+const day = offset => { const d = new Date(today() + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() + offset); return d.toISOString().slice(0, 10); };
+
+async function server() {
+  const dir = mkdtempSync(path.join(tmpdir(), 'fam-followup-'));
+  const child = spawn(process.execPath, ['server.js'], { env: { ...process.env, HOST: '127.0.0.1', PUBLIC_ORIGIN: '', RENDER_EXTERNAL_URL: '', ACCESS_PASSWORD: '', PORT: '0', DATA_DIR: dir }, stdio: ['ignore', 'pipe', 'pipe'] });
+  let output = '';
+  const base = await new Promise((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error('Startup timed out')), 10000);
+    child.stderr.on('data', d => { output += d; });
+    child.stdout.on('data', d => { output += d; const match = output.match(/port (\d+)/); if (match) { clearTimeout(timer); resolve('http://127.0.0.1:' + match[1]); } });
+    child.once('exit', code => { clearTimeout(timer); reject(new Error('Server exited ' + code + '\n' + output)); });
+  });
+  const admin = async (endpoint, method = 'GET', data, status = 200) => {
+    const response = await fetch(base + '/api/' + endpoint, { method, headers: { 'Content-Type': 'application/json', 'X-Fam-Request': '1' }, body: data === undefined ? undefined : JSON.stringify(data) });
+    assert.equal(response.status, status, `${method} ${endpoint}: ${await response.clone().text()}`);
+    return response.json();
+  };
+  return { admin, async close() { if (child.exitCode === null) { const exited = once(child, 'exit'); child.kill(); await exited; } rmSync(dir, { recursive: true, force: true }); } };
+}
+
+test('a Family is due one calendar month after its ngày trial', () => {
+  assert.equal(familyDue('2026-11-04'), '2026-12-04');
+  assert.equal(familyDue('2026-10-31'), '2026-11-30', 'no 31 November: the last day');
+  assert.equal(familyDue('2027-01-31'), '2027-02-28');
+  assert.equal(familyDue('2028-01-30'), '2028-02-29');
+  assert.equal(familyDue(''), '');
+  assert.equal(familyDue('2026-13-01'), '');
+  assert.equal(vnNow(new Date('2026-12-04T03:13:30Z')), '2026-12-04T10:13', 'Vietnam time, as a datetime field writes it');
+  assert.equal(vnNow(new Date('2026-12-31T17:05:00Z')), '2027-01-01T00:05');
+});
+
+test('Gia hạn writes when it happened on the first line of the Family note', () => {
+  const at = '2026-12-04T10:30', line = 'Đã gia hạn lúc 10h30 ngày 04/12/2026';
+  assert.equal(familyRenewalNote('', at), line);
+  assert.equal(familyRenewalNote('FAM GH 14h57', at), line, 'a hand-written renewal line is replaced');
+  assert.equal(familyRenewalNote('FAM GH 14h57\nKhách VIP', at), line + '\nKhách VIP');
+  assert.equal(familyRenewalNote('Khách VIP\nĐã gia hạn lúc 09h00 ngày 01/11/2026', at), line + '\nKhách VIP', 'the previous renewal is replaced');
+  assert.equal(familyRenewalNote('GH team\nchủ: Lan', at), line + '\nGH team\nchủ: Lan', 'other notes stay');
+  assert.equal(familyRenewalNote('x'.repeat(1000), at).length, 1000);
+});
+
+test('Family cần xử lý groups Families by what is left to do', () => {
+  const at = '2026-12-01T00:00:00.000Z';
+  const state = { today: '2026-12-07', families: [
+    { id: 1, name: 'Family 10', trial_date: '2026-11-07' },
+    { id: 2, name: 'Family 02', trial_date: '2026-11-04' },
+    { id: 3, name: 'Family 03', trial_date: '2026-11-06' },
+    { id: 4, name: 'Family 04', trial_date: '2026-11-01' },
+    { id: 5, name: 'Family 05', trial_date: '2026-11-09' },
+    { id: 6, name: 'Family 06', trial_date: '2026-11-20' },
+    { id: 7, name: 'Family 07', trial_date: '' },
+    { id: 8, name: 'Family 08', trial_date: '2026-12-07' },
+    { id: 9, name: 'Family 09', trial_date: '2026-11-07' }
+  ], family_followups: [
+    { id: 1, family_id: 2, due_on: '2026-12-04', action: 'hold', until_on: '2026-12-07', acted_at: at, note: '', created_at: at },
+    { id: 2, family_id: 3, due_on: '2026-12-06', action: 'hold', until_on: '2026-12-09', acted_at: at, note: '', created_at: at },
+    { id: 3, family_id: 1, due_on: '2026-11-07', action: 'hold', until_on: '2026-11-10', acted_at: at, note: '', created_at: at },
+    { id: 4, family_id: 8, due_on: '2026-12-07', action: 'renew', until_on: '', acted_at: '2026-12-07T10:13', note: '', created_at: at },
+    { id: 5, family_id: 9, due_on: '2026-11-07', action: 'switch', until_on: '', acted_at: '2026-10-07T21:50', note: '', created_at: at }
+  ] };
+  const g = familyFollowups(state), ids = list => list.map(i => i.family.id);
+  assert.deepEqual(ids(g.due), [9, 1, 2], 'due today first (by name), then back from Hold');
+  assert.equal(g.due[0].hold, null, 'a Hold of an earlier due date does not count');
+  assert.equal(g.due[2].hold.id, 1);
+  assert.deepEqual(ids(g.held), [3], 'still on hold until 09/12');
+  assert.deepEqual(ids(g.late), [4]);
+  assert.deepEqual(ids(g.soon), [5]);
+  assert.equal(g.due[0].at, '', 'the switch was for an older ngày trial');
+});
+
+test('Hold, Bỏ hold, Gia hạn and Đổi Family on the Node server', async () => {
+  const s = await server(), a = s.admin;
+  try {
+    const trial = day(-40), fam = await a('families', 'POST', { name: 'Family 05', manager_email: 'owner05@example.com', trial_date: trial, note: 'FAM GH 14h57\nKhách VIP' }, 201);
+    await a('members', 'POST', { family_id: fam.id, email: 'khach1@example.com', customer_name: 'Khách 1', expires_at: day(30), membership_status: 'active' }, 201);
+    // Hold: 3 days, once per due date; a Family not due yet cannot be held.
+    await a('family-followups', 'POST', { family_id: fam.id, expected_trial_date: day(-41) }, 409);
+    const held = await a('family-followups', 'POST', { family_id: fam.id, expected_trial_date: trial }, 201);
+    assert.deepEqual(held, { ok: true, due_on: familyDue(trial), until_on: day(3) });
+    await a('family-followups', 'POST', { family_id: fam.id, expected_trial_date: trial }, 409);
+    let state = await a('state');
+    const hold = state.family_followups.find(r => r.family_id === fam.id && r.action === 'hold');
+    assert.equal(hold.until_on, day(3));
+    await a('family-followups/' + hold.id, 'DELETE');
+    await a('family-followups/' + hold.id, 'DELETE', undefined, 404);
+    assert.equal((await a('state')).family_followups.some(r => r.action === 'hold'), false, 'Bỏ hold');
+    const fresh = await a('families', 'POST', { name: 'Family 06', manager_email: 'owner06@example.com', trial_date: day(-2) }, 201);
+    await a('family-followups', 'POST', { family_id: fresh.id, expected_trial_date: day(-2) }, 409);
+    // Gia hạn: ngày trial = the day picked, the time is kept; never after today.
+    await a(`families/${fam.id}/renew`, 'POST', { at: day(1) + 'T09:00', expected_trial_date: trial }, 400);
+    await a(`families/${fam.id}/renew`, 'POST', { at: today() + ' 09:00', expected_trial_date: trial }, 400);
+    await a(`families/${fam.id}/renew`, 'POST', { at: today() + 'T24:00', expected_trial_date: trial }, 400);
+    const renewed = await a(`families/${fam.id}/renew`, 'POST', { at: today() + 'T09:05', expected_trial_date: trial });
+    const line = `Đã gia hạn lúc 09h05 ngày ${today().split('-').reverse().join('/')}`;
+    assert.deepEqual(renewed, { ok: true, trial_date: today(), due_on: familyDue(today()), note: line + '\nKhách VIP' });
+    state = await a('state');
+    assert.deepEqual([state.families.find(f => f.id === fam.id).trial_date, state.families.find(f => f.id === fam.id).note], [today(), line + '\nKhách VIP']);
+    assert.equal(state.family_followups.find(r => r.family_id === fam.id && r.action === 'renew').acted_at, today() + 'T09:05');
+    // Đổi Family: new owner Gmail, ngày trial = the day picked, Kho details left for the shop; customers wait for a link.
+    await a(`families/${fam.id}/switch`, 'POST', { replacement_email: 'owner05b@example.com', at: day(-1) + 'T22:40', expected_manager_email: 'owner05@example.com', expected_trial_date: trial }, 409);
+    await a(`families/${fam.id}/switch`, 'POST', { replacement_email: 'owner05b@example.com', at: day(-1) + 'T22:40', expected_manager_email: 'someone@example.com', expected_trial_date: today() }, 409);
+    await a(`families/${fam.id}/switch`, 'POST', { replacement_email: 'khach1@example.com', at: day(-1) + 'T22:40', expected_manager_email: 'owner05@example.com', expected_trial_date: today() }, 409);
+    await a(`families/${fam.id}/switch`, 'POST', { replacement_email: 'owner05@example.com', at: day(-1) + 'T22:40', expected_manager_email: 'owner05@example.com', expected_trial_date: today() }, 400);
+    await a(`families/${fam.id}/switch`, 'POST', { replacement_email: 'owner06@example.com', at: day(-1) + 'T22:40', expected_manager_email: 'owner05@example.com', expected_trial_date: today() }, 409);
+    const switched = await a(`families/${fam.id}/switch`, 'POST', { replacement_email: 'Owner05B@Example.com', at: day(-1) + 'T22:40', invite_count: 0, expected_manager_email: 'owner05@example.com', expected_trial_date: today() });
+    assert.equal(switched.trial_date, day(-1)); assert.equal(switched.reused, false); assert.equal(switched.waiting_customers, 1);
+    state = await a('state');
+    const after = state.families.find(f => f.id === fam.id);
+    assert.deepEqual([after.name, after.manager_email, after.trial_date], ['Family 05', 'owner05b@example.com', day(-1)]);
+    assert.equal(state.members.find(m => m.email === 'khach1@example.com').family_id, fam.id, 'customers stay in the Family');
+    const change = state.family_followups.find(r => r.family_id === fam.id && r.action === 'switch');
+    assert.deepEqual([change.acted_at, change.note], [day(-1) + 'T22:40', 'owner05@example.com → owner05b@example.com']);
+    // A Family with an open Fix lỗi case changes owner there.
+    await a('issues', 'POST', { family_id: fresh.id, target_type: 'manager', title: 'Bị quét' }, 201);
+    await a(`families/${fresh.id}/switch`, 'POST', { replacement_email: 'owner06b@example.com', at: today() + 'T08:00', expected_manager_email: 'owner06@example.com', expected_trial_date: day(-2) }, 409);
+    // Journal names the action; backups carry the rows, and older backups without them still restore.
+    const journal = await a('journal');
+    assert.ok(journal.entries.some(e => /Đổi Family/.test(e.message)), 'audit action label');
+    const backup = await a('backup');
+    assert.deepEqual(backup.tables.family_followups.map(r => r.action).sort(), ['renew', 'switch']);
+    const target = await server();
+    try {
+      await target.admin('restore', 'POST', backup);
+      assert.deepEqual((await target.admin('state')).family_followups.map(r => r.action).sort(), ['renew', 'switch']);
+    } finally { await target.close(); }
+    const older = structuredClone(backup); delete older.tables.family_followups;
+    const empty = await server();
+    try { await empty.admin('restore', 'POST', older); assert.equal((await empty.admin('state')).family_followups.length, 0); } finally { await empty.close(); }
+  } finally { await s.close(); }
+});
+
+test('Family cần xử lý follows the same rules in PHP', () => {
+  assert.equal(execFileSync('php', [path.join(import.meta.dirname, 'followups-sqlite.php')], { encoding: 'utf8' }).trim(), 'ok');
+});

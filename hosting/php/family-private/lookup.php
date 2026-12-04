@@ -10,7 +10,7 @@ const LOOKUP_REPORT_REASONS=['twelve_months','invite_used','other_family','other
 // What a customer can tell the shop from the lookup page while their group still looks fine.
 const LOOKUP_PROBLEM_REASONS=['lost_premium'=>'Mất Premium hoặc hiện quảng cáo','left_family'=>'Bị đưa ra khỏi nhóm gia đình','other'=>'Lỗi khác'];
 const LOOKUP_REPORT_VISIBLE_MS=259200000;
-const LOOKUP_BACKUP_TABLES=['family_statuses','family_invites','member_moves','lookup_codes','lookup_settings','invite_mails','customer_reports','todos','gen_mails'];
+const LOOKUP_BACKUP_TABLES=['family_statuses','family_invites','member_moves','lookup_codes','lookup_settings','invite_mails','customer_reports','todos','gen_mails','family_followups'];
 // Gen mail mời: random tag after "+" on the shop's Gmail, e.g. haihoangrr+k7p2qx@gmail.com.
 const LOOKUP_INVITE_MAIL_ALPHABET='abcdefghjkmnpqrstuvwxyz23456789';
 const LOOKUP_INVITE_MAIL_MAX=5;
@@ -881,7 +881,7 @@ function lookupAdminState(PDO $db): array {
     return ['lookup_supported'=>true,'gmail_import'=>$gmail,'gmail_mailbox'=>$mailbox,'invite_base_email'=>LOOKUP_INVITE_MAIL_INBOX,'invite_mails'=>array_map(fn($r)=>[...$r,'id'=>(int)$r['id'],'family_id'=>(int)$r['family_id'],'auto_assign'=>(int)$r['auto_assign']],all($db,'SELECT id,family_id,email,created_at,auto_assign FROM invite_mails ORDER BY id')),'lookup_settings'=>lookupSettings($db),'family_statuses'=>all($db,'SELECT family_id,status,note,updated_at,revision,notice,notice_at,notice_video,notice_link,notice_link_note FROM family_statuses'),'media'=>array_map(fn($m)=>[...$m,'size'=>(int)$m['size']],all($db,'SELECT id,name,size FROM media WHERE ready=1')),'message_templates'=>lookupMessageTemplates($db),'invites'=>$invites,'moves'=>$moves,'lookup_codes'=>(object)$codes,
         // Open reports, and the ones handled in the last week for context.
         'customer_reports'=>array_map(fn($r)=>[...$r,'id'=>(int)$r['id'],'member_id'=>$r['member_id']===null?null:(int)$r['member_id'],'family_id'=>$r['family_id']===null?null:(int)$r['family_id'],'revision'=>(int)$r['revision']],all($db,"SELECT * FROM customer_reports WHERE handled_at='' OR handled_at>? ORDER BY id DESC LIMIT 300",[gmdate('Y-m-d\TH:i:s.000\Z',time()-604800)])),
-        'problem_reasons'=>LOOKUP_PROBLEM_REASONS,'telegram'=>lookupTelegramState($db),'todos'=>lookupTodoList($db),'amount_presets'=>lookupAmountPresets($db),'gen_mails'=>lookupGenMails($db)];
+        'problem_reasons'=>LOOKUP_PROBLEM_REASONS,'telegram'=>lookupTelegramState($db),'todos'=>lookupTodoList($db),'amount_presets'=>lookupAmountPresets($db),'gen_mails'=>lookupGenMails($db),'family_followups'=>lookupFollowupList($db)];
 }
 
 // ---- Public lookup (customer) ----
@@ -1064,7 +1064,74 @@ function lookupDeleteTodo(PDO $db,int $id): array {
     if(!one($db,'SELECT id FROM todos WHERE id=?',[$id]))fail('Không tìm thấy việc này.',404);
     q($db,'DELETE FROM todos WHERE id=?',[$id]);return ['ok'=>true];
 }
+// Family cần xử lý (Tổng quan): a Family is due one month after its ngày trial (lookupFamilyDue).
+// Hold: it leaves the list for 3 days and comes back tagged Đã hold, with only Gia hạn and Đổi Family.
+// Gia hạn: ngày trial becomes the day picked (the time picked, default now, is kept here) and the Family's
+// Ghi chú says when, on its first line (lookupRenewalNote).
+// Đổi Family: a new owner Gmail as in Fix lỗi → Đổi sang mail mới, ngày trial = the day picked; the shop types
+// the new owner's Kho details later. Rows stay for the time shown on the Family and in the list.
+function lookupFamilyDue(string $trial): string {if($trial==='')return '';try{return purchaseExpiry($trial,1);}catch(FamilyError){return '';}}
+function lookupDmy(string $day): string {return $day===''?'':implode('/',array_reverse(explode('-',$day)));}
+// "Đã gia hạn lúc 10h30 ngày 04/12/2026" on the first line, replacing the line of the previous renewal (and a
+// hand-written one such as "FAM GH 14h57"); the rest of the note stays. Same rule as familyRenewalNote in domain.js.
+function lookupRenewalNote(string $note,string $at): string {
+    $line='Đã gia hạn lúc '.substr($at,11,2).'h'.substr($at,14,2).' ngày '.lookupDmy(substr($at,0,10));
+    $rest=trim(implode("\n",array_filter(preg_split('/\r?\n/u',$note),fn($text)=>!preg_match('/^\s*(đã gia hạn lúc\b|(fam\s+)?gh\s+\d{1,2}\s*[h:]\s*\d{2}\b)/iu',$text))));
+    return mb_substr($rest!==''?"$line\n$rest":$line,0,1000);
+}
+function lookupFollowupList(PDO $db): array {
+    $since=gmdate('Y-m-d\TH:i:s.000\Z',time()-200*86400);
+    return array_map(fn($r)=>[...$r,'id'=>(int)$r['id'],'family_id'=>(int)$r['family_id']],all($db,'SELECT id,family_id,due_on,action,until_on,acted_at,note,created_at FROM family_followups WHERE created_at>? ORDER BY id DESC LIMIT 2000',[$since]));
+}
+// The time picked in the dialog, Vietnam time as the field sends it ("2026-12-04T10:13"); not after today.
+function lookupFollowupMoment(mixed $value): array {
+    if(!is_string($value)||!preg_match('/^\d{4}-\d{2}-\d{2}T([01]\d|2[0-3]):[0-5]\d$/D',$value))fail('Nhập thời gian hợp lệ.');
+    $day=calendarDate(substr($value,0,10));if($day>today())fail('Thời gian không được sau hôm nay.');
+    return ['day'=>$day,'at'=>$value];
+}
+function lookupFollowupFamily(PDO $db,mixed $id,array $d): array {
+    $f=lookupActiveFamily($db,$id);if(!$f)fail('Không tìm thấy Family đang hoạt động.',404);
+    if(($d['expected_trial_date']??null)!==$f['trial_date'])fail('Ngày trial của Family đã thay đổi. Tải lại trang rồi thử lại.',409);
+    return $f;
+}
+function lookupHoldFamily(PDO $db,array $d): array {
+    $f=lookupFollowupFamily($db,$d['family_id']??null,$d);$due=lookupFamilyDue($f['trial_date']);$current=today();
+    if($due===''||$due>$current)fail('Family chưa đến hạn.',409);
+    if(one($db,"SELECT id FROM family_followups WHERE family_id=? AND due_on=? AND action='hold'",[$f['id'],$due]))fail('Family này đã hold cho lần đến hạn này.',409);
+    $until=(new DateTimeImmutable($current,new DateTimeZone('UTC')))->modify('+3 days')->format('Y-m-d');$time=lookupNow();
+    q($db,"INSERT INTO family_followups(family_id,due_on,action,until_on,acted_at,note,created_at) VALUES (?,?,'hold',?,?,'',?)",[$f['id'],$due,$until,$time,$time]);
+    logEntry($db,"Cá nhân: hold {$f['name']} (đến hạn ".lookupDmy($due).'), hiện lại ngày '.lookupDmy($until));
+    return ['ok'=>true,'due_on'=>$due,'until_on'=>$until];
+}
+function lookupUnholdFamily(PDO $db,int $id): array {
+    $r=one($db,"SELECT x.id,f.name FROM family_followups x JOIN families f ON f.id=x.family_id WHERE x.id=? AND x.action='hold'",[$id]);if(!$r)fail('Không tìm thấy lượt hold này.',404);
+    q($db,'DELETE FROM family_followups WHERE id=?',[$r['id']]);logEntry($db,"Cá nhân: bỏ hold {$r['name']}");
+    return ['ok'=>true];
+}
+function lookupRenewFamily(PDO $db,int $id,array $d): array {
+    $f=lookupFollowupFamily($db,$id,$d);$m=lookupFollowupMoment($d['at']??null);$note=lookupRenewalNote($f['note'],$m['at']);
+    q($db,'UPDATE families SET trial_date=?,note=? WHERE id=?',[$m['day'],$note,$f['id']]);
+    q($db,"INSERT INTO family_followups(family_id,due_on,action,until_on,acted_at,note,created_at) VALUES (?,?,'renew','',?,'',?)",[$f['id'],lookupFamilyDue($f['trial_date']),$m['at'],lookupNow()]);
+    logEntry($db,"Cá nhân: gia hạn {$f['name']} lúc ".substr($m['at'],11,5).' '.lookupDmy(substr($m['at'],0,10)).', ngày trial '.($f['trial_date']!==''?lookupDmy($f['trial_date']).' → ':'').lookupDmy($m['day']));
+    return ['ok'=>true,'trial_date'=>$m['day'],'due_on'=>lookupFamilyDue($m['day']),'note'=>$note];
+}
+function lookupSwitchFamily(PDO $db,int $id,array $d): array {
+    $f=lookupFollowupFamily($db,$id,$d);
+    if(($d['expected_manager_email']??null)!==$f['manager_email'])fail('Mail chủ Family đã thay đổi. Tải lại trang rồi thử lại.',409);
+    requireNoOpenIssue($db,(int)$f['id']);
+    $replacement=email($d['replacement_email']??'');if($replacement===$f['manager_email'])fail('Mail mới cần khác mail hiện tại.');
+    $m=lookupFollowupMoment($d['at']??null);$time=lookupNow();
+    $done=issueReplaceManager($db,$f,$replacement,$time,$time,$d['invite_count']??0,$m['day']);
+    q($db,"INSERT INTO family_followups(family_id,due_on,action,until_on,acted_at,note,created_at) VALUES (?,?,'switch','',?,?,?)",[$f['id'],lookupFamilyDue($f['trial_date']),$m['at'],"{$f['manager_email']} → $replacement",$time]);
+    logEntry($db,"Cá nhân: đổi {$f['name']} từ {$f['manager_email']} sang $replacement lúc ".substr($m['at'],11,5).' '.lookupDmy(substr($m['at'],0,10)).', ngày trial '.lookupDmy($m['day']).($done['reused']?' (nhận thông tin Kho đã chuẩn bị của mail mới)':''));
+    $h=$done['handover']??['waiting'=>0,'retired'=>0,'invite_mails'=>null];
+    return ['ok'=>true,'trial_date'=>$m['day'],'reused'=>$done['reused'],'waiting_customers'=>$h['waiting'],'retired_links'=>$h['retired'],...(!empty($h['invite_mails'])?['invite_mails'=>$h['invite_mails']]:[])];
+}
 function lookupAdminRequest(PDO $db,string $route,string $method): void {
+    if($route==='/api/family-followups'&&$method==='POST')reply(lookupHoldFamily($db,body()),201);
+    if(preg_match('~^/api/family-followups/(\d+)$~D',$route,$p)&&$method==='DELETE')reply(lookupUnholdFamily($db,(int)$p[1]));
+    if(preg_match('~^/api/families/(\d+)/renew$~D',$route,$p)&&$method==='POST')reply(lookupRenewFamily($db,(int)$p[1],body()));
+    if(preg_match('~^/api/families/(\d+)/switch$~D',$route,$p)&&$method==='POST')reply(lookupSwitchFamily($db,(int)$p[1],body()));
     if($route==='/api/todos'&&$method==='POST')reply(lookupSaveTodo($db,null,body()),201);
     if(preg_match('~^/api/todos/(\d+)$~D',$route,$p)&&$method==='PATCH')reply(lookupSaveTodo($db,(int)$p[1],body()));
     if(preg_match('~^/api/todos/(\d+)$~D',$route,$p)&&$method==='DELETE')reply(lookupDeleteTodo($db,(int)$p[1]));
@@ -1097,6 +1164,10 @@ function lookupAdminRequest(PDO $db,string $route,string $method): void {
     if($route==='/api/telegram'&&$method==='DELETE')reply(lookupDisconnectTelegram($db));
 }
 function lookupAuditAction(string $method,string $route): string {
+    if($route==='/api/family-followups')return 'Hold Family';
+    if(preg_match('~^/api/family-followups/\d+$~D',$route))return 'Bỏ hold Family';
+    if(preg_match('~^/api/families/\d+/renew$~D',$route))return 'Gia hạn Family';
+    if(preg_match('~^/api/families/\d+/switch$~D',$route))return 'Đổi Family';
     if($route==='/api/invites/delete'||preg_match('~^/api/families/\d+/invites/delete$~D',$route))return 'Xóa link mời';
     if(str_starts_with($route,'/api/media'))return 'Tải video hướng dẫn';
     if(preg_match('~^/api/families/\d+/notice$~D',$route))return 'Sửa thông báo cho khách';
