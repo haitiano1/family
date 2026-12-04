@@ -8,18 +8,20 @@ export function validVaultPassword(value,common=''){
   if(common&&value===common)bad('Chọn mật khẩu kho khác mật khẩu truy cập website.');
   return value;
 }
+// Canonical base64 only (the round trip below rejects any other spelling). A plain character check: the grouped
+// pattern used before overflowed the regular-expression stack on the megabytes of a Nháp trial document.
 function bytes(value,min,max=min){
-  if(typeof value!=='string'||value.length>Math.ceil(max/3)*4||!/^([A-Za-z0-9+/]{4})*([A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/.test(value))throw Error('Invalid encrypted data');
+  if(typeof value!=='string'||value.length>Math.ceil(max/3)*4||value.length%4!==0||!/^[A-Za-z0-9+/]*={0,2}$/.test(value))throw Error('Invalid encrypted data');
   const b=Buffer.from(value,'base64');if(b.length<min||b.length>max||b.toString('base64')!==value)throw Error('Invalid encrypted data');return b;
 }
 export function seal(value,key,aad){
   const iv=randomBytes(12),cipher=createCipheriv('aes-256-gcm',key,iv);cipher.setAAD(Buffer.from(aad));
   const data=Buffer.concat([cipher.update(value,'utf8'),cipher.final()]);return {version:1,iv:iv.toString('base64'),tag:cipher.getAuthTag().toString('base64'),data:data.toString('base64')};
 }
-export function open(envelope,key,aad){
+export function open(envelope,key,aad,max=32768){
   if(envelope?.version!==1)throw Error('Invalid encrypted data');
   const decipher=createDecipheriv('aes-256-gcm',key,bytes(envelope.iv,12));decipher.setAAD(Buffer.from(aad));decipher.setAuthTag(bytes(envelope.tag,16));
-  return Buffer.concat([decipher.update(bytes(envelope.data,1,32768)),decipher.final()]).toString('utf8');
+  return Buffer.concat([decipher.update(bytes(envelope.data,1,max)),decipher.final()]).toString('utf8');
 }
 export function wrapMaster(password,master){
   const salt=randomBytes(16),key=pbkdf2Sync(password,salt,VAULT_ITERATIONS,32,'sha256');
@@ -51,9 +53,14 @@ export function totp(config,now=Date.now()){
   return {code:String((digest.readUInt32BE(offset)&0x7fffffff)%1000000).padStart(6,'0'),expires_at:(counter+1)*config.period*1000,period:config.period};
 }
 export function totpText(config,email){return !config.secret?'':config.algorithm==='SHA1'&&config.period===30?config.secret:`otpauth://totp/${encodeURIComponent(email)}?secret=${config.secret}&algorithm=${config.algorithm}&digits=6&period=${config.period}`;}
-export function validateVaultBackup(meta,items){
-  if(!Array.isArray(meta)||!Array.isArray(items)||meta.length>1)throw Error('Invalid encrypted vault backup');
-  if(!meta.length){if(items.length)throw Error('Missing encrypted vault configuration');return;}
+// Nháp trial documents (0.38.0): "flows", "archive" and "flow:<key>", each encrypted with the Kho key.
+export const TRIAL_DOC=/^(flows|archive|flow:[a-z][a-z0-9]{1,23})$/;
+export const TRIAL_DOC_MAX=4*1024*1024;
+export function validateVaultBackup(meta,items,trial=[]){
+  if(!Array.isArray(meta)||!Array.isArray(items)||!Array.isArray(trial)||meta.length>1)throw Error('Invalid encrypted vault backup');
+  if(!meta.length){if(items.length||trial.length)throw Error('Missing encrypted vault configuration');return;}
+  const trialIds=new Set(),trialNames=new Set();
+  for(const row of trial){if(!row||!Number.isSafeInteger(row.id)||row.id<1||trialIds.has(row.id)||typeof row.name!=='string'||!TRIAL_DOC.test(row.name)||trialNames.has(row.name)||!Number.isSafeInteger(row.version)||row.version<1||typeof row.payload!=='string'||row.payload.length>Math.ceil(TRIAL_DOC_MAX/3)*4+200||!Number.isFinite(Date.parse(row.updated_at)))throw Error('Invalid encrypted trial entry');trialIds.add(row.id);trialNames.add(row.name);const envelope=JSON.parse(row.payload);if(envelope?.version!==1)throw Error('Invalid encrypted trial entry');bytes(envelope.iv,12);bytes(envelope.tag,16);bytes(envelope.data,1,TRIAL_DOC_MAX);}
   if(meta[0].name!=='config'||typeof meta[0].value!=='string')throw Error('Invalid encrypted vault configuration');validVaultConfig(JSON.parse(meta[0].value));
   const ids=new Set(),families=new Set();for(const row of items){if(!Number.isSafeInteger(row.id)||row.id<1||ids.has(row.id)||!Number.isSafeInteger(row.revision)||row.revision<0||(row.family_id!==null&&(!Number.isSafeInteger(row.family_id)||row.family_id<1||families.has(row.family_id)))||typeof row.payload!=='string'||row.payload.length>50000||!Number.isFinite(Date.parse(row.created_at))||!Number.isFinite(Date.parse(row.updated_at)))throw Error('Invalid encrypted vault entry');ids.add(row.id);if(row.family_id!==null)families.add(row.family_id);const envelope=JSON.parse(row.payload);if(envelope.version!==1)throw Error('Invalid encrypted vault entry');bytes(envelope.iv,12);bytes(envelope.tag,16);bytes(envelope.data,1,32768);}
 }

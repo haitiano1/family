@@ -5,13 +5,15 @@ const baseTables=['accounts','families','members','archived_customers','renewal_
 const customerTables=[...baseTables,'issues','audit_events'];
 const legacyTables=[...customerTables,'vault_meta','vault_items'];
 const purchaseTables=[...legacyTables,'new_purchase_history'];
-const tables=[...purchaseTables,...lookupBackupTables];
+// vault_trial (0.38.0): Nháp trial, encrypted with the Kho key; files made before have none.
+const tables=[...purchaseTables,...lookupBackupTables,'vault_trial'];
 export function customerBackup(db) {
   const content=Object.fromEntries(tables.map(name=>[name,db.prepare(`SELECT * FROM ${name} ORDER BY ${name==='vault_meta'?'name':'id'}`).all()]));
   content.archived_customers=content.archived_customers.map(row=>{const saved=JSON.parse(row.snapshot);if(saved?.record_type==='other_product'&&!Object.hasOwn(saved,'purchase_source'))return {...row,snapshot:JSON.stringify({...saved,purchase_source:''})};return row;});
   return {format:'family-customer-backup',version:10,created_at:new Date().toISOString(),tables:content};
 }
 export function restoreCustomers(db,data,fail) {
+  if(data&&data.tables&&typeof data.tables==='object'&&!Array.isArray(data.tables)&&!Object.hasOwn(data.tables,'vault_trial'))data={...data,tables:{...data.tables,vault_trial:[]}};
   if(data&&data.version===10&&data.tables&&typeof data.tables==='object')for(const name of optionalBackupTables)if(!Object.hasOwn(data.tables,name))data={...data,tables:{...data.tables,[name]:[]}};
   if (data.format!=='family-customer-backup' || ![1,2,3,4,5,6,7,8,9,10].includes(data.version) || !data.tables || (data.version===1?baseTables:data.version<6?customerTables:data.version<8?legacyTables:data.version<10?purchaseTables:tables).some(name=>!Array.isArray(data.tables[name]))) fail('File sao lưu khách hàng không hợp lệ.');
   if(data.version<10)data={...data,tables:{...data.tables,...Object.fromEntries(lookupBackupTables.map(name=>[name,[]]))}};
@@ -21,7 +23,7 @@ export function restoreCustomers(db,data,fail) {
   if(data.version<6&&(data.tables.vault_meta?.length||data.tables.vault_items?.length))fail('Sao lưu chứa kho mã hóa cần định dạng phiên bản 6.');
   if(data.version<6)data={...data,tables:{...data.tables,vault_meta:[],vault_items:[]}};
   if(data.version<7)data={...data,tables:{...data.tables,vault_items:data.tables.vault_items.map(row=>({...row,family_id:null}))}};
-  try{validateVaultBackup(data.tables.vault_meta,data.tables.vault_items);}catch{fail('Phần kho mã hóa trong sao lưu không hợp lệ.');}
+  try{validateVaultBackup(data.tables.vault_meta,data.tables.vault_items,data.tables.vault_trial);}catch{fail('Phần kho mã hóa trong sao lưu không hợp lệ.');}
   // Codes are generated per active customer and page settings carry no customer data, so they do not make an app non-empty.
   if (tables.filter(t=>!['logs','audit_events','lookup_codes','lookup_settings'].includes(t)).some(t=>db.prepare(`SELECT COUNT(*) AS n FROM ${t}`).get().n)) fail('Chỉ khôi phục vào ứng dụng đang trống để không ghi đè dữ liệu hiện có.',409);
   db.exec('SAVEPOINT backup_restore');

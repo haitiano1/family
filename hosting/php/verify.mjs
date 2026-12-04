@@ -438,6 +438,31 @@ test('PHP vault enforces separate access, encrypts credentials and backups, revo
 
 });
 
+test('PHP Nháp trial lives in the Kho on MySQL: encrypted, versioned saves written all or nothing, no journal, carried by backups',async()=>{
+ const f=await fixture();await f.login();const a=f.req;
+ const client=await vaultTestClient(()=>f.base,password),v=client.request,kho='Trial-kho-password';
+ await v('vault/trial/sync','POST',{versions:{}},423);await v('vault/setup','POST',{password:kho,confirm_password:kho});
+ assert.deepEqual((await v('vault/trial/sync','POST',{versions:{}})).docs,{});
+ const mine=JSON.stringify({rows:[{id:1,email:'demo.trial@example.com',password:'Trial-secret-pass',note:'Ghi chú riêng'}]}),flows=JSON.stringify({flows:{}});
+ const journal=(await a('journal')).total,saved=await v('vault/trial/save','POST',{docs:{'flow:mine':{version:0,text:mine},flows:{version:0,text:flows}}});
+ assert.deepEqual(saved.versions,{'flow:mine':1,flows:1});assert.equal((await a('journal')).total,journal);
+ assert.deepEqual((await v('vault/trial/sync','POST',{versions:{}})).docs,{'flow:mine':{version:1,text:mine},flows:{version:1,text:flows}});
+ const stale=await v('vault/trial/save','POST',{docs:{'flow:mine':{version:0,text:'{"rows":[]}'},archive:{version:0,text:'{"rows":[]}'}}});
+ assert.equal(stale.ok,false);assert.deepEqual(stale.conflicts,{'flow:mine':{version:1,text:mine}});assert.equal('archive' in (await v('vault/trial/sync','POST',{versions:{}})).docs,false);
+ assert.deepEqual((await v('vault/trial/save','POST',{docs:{archive:{version:0,text:'{"rows":[]}'}}})).versions,{archive:1});
+ for(const docs of [{bad:{version:0,text:'{}'}},{'flow:mine':{version:1,text:'[1]'}},{'flow:mine':{version:-1,text:'{}'}}])await v('vault/trial/save','POST',{docs},400);
+ await v('vault/trial/save','POST',{docs:{'flow:big':{version:0,text:'{"a":"'+'x'.repeat(4*1024*1024)+'"}'}}},413);
+ // A large document (about 3 MB) goes through MySQL in one piece.
+ const large=JSON.stringify({rows:Array.from({length:3000},(_,i)=>({id:i+1,email:`bulk${i}@example.com`,password:'p'.repeat(20),note:'Ghi chú '.repeat(100).slice(0,900)}))});
+ assert.deepEqual((await v('vault/trial/save','POST',{docs:{'flow:cbulk12345':{version:0,text:large}}})).versions,{'flow:cbulk12345':1});
+ assert.equal((await v('vault/trial/sync','POST',{versions:{'flow:mine':1,flows:1,archive:1}})).docs['flow:cbulk12345'].text,large);
+ assert.equal(sql(`SELECT COUNT(*) FROM ${f.db}.vault_trial WHERE payload LIKE '%demo.trial%' OR payload LIKE '%Trial-secret%'`),'0');
+ const backup=await a('backup');assert.equal(backup.tables.vault_trial.length,4);for(const secret of ['demo.trial','Trial-secret-pass','Ghi chú'])assert.equal(JSON.stringify(backup).includes(secret),false);
+ await v('vault/lock','POST',{});await v('vault/trial/sync','POST',{versions:{}},423);
+ const target=await fixture();await target.login();await target.req('restore','POST',backup);const other=await vaultTestClient(()=>target.base,password);await other.request('vault/unlock','POST',{password:kho});
+ const docs=(await other.request('vault/trial/sync','POST',{versions:{}})).docs;assert.equal(docs['flow:mine'].text,mine);assert.equal(docs['flow:cbulk12345'].text,large);
+});
+
 test('PHP vault updates/rekeys atomically, rejects duplicate/stale/invalid entries and keeps secrets out of journal',async()=>{
  const f=await fixture();await f.login();const a=f.req;
 
@@ -714,7 +739,7 @@ test('PHP updater installs official-shaped releases, keeps real MySQL data, reje
 test('PHP lookup page: Family status, invite pool, bulk move, Gmail + code sign-in and customer progress',async()=>{
  const f=await fixture();await f.login();const a=f.req;
  const page=await fetch(f.base+'/tra-cuu.html');assert.equal(page.status,200);assert.match(await page.text(),/tra-cuu\.js/);
- for(const asset of ['/tra-cuu.js','/tra-cuu.css','/moves.js','/todos.js','/trial.js','/vault-columns.js','/followups.js','/huong-dan-roi-nhom.png','/huong-dan-khong-co-nhom.png'])assert.equal((await fetch(f.base+asset)).status,200,asset);
+ for(const asset of ['/tra-cuu.js','/tra-cuu.css','/moves.js','/todos.js','/trial.js','/trial-store.js','/vault-columns.js','/followups.js','/huong-dan-roi-nhom.png','/huong-dan-khong-co-nhom.png'])assert.equal((await fetch(f.base+asset)).status,200,asset);
  if(process.env.FAMILY_PHP_SOURCE_ONLY!=='1'){const video=await fetch(f.base+'/api/lookup/guide-video');assert.equal(video.status,200);assert.equal(video.headers.get('content-type'),'video/mp4');assert.equal((await video.arrayBuffer()).byteLength,readFileSync(root+'/public/huong-dan-roi-nhom.mp4').length);
   const join=await fetch(f.base+'/api/lookup/guide-video/join');assert.equal(join.status,200);assert.equal((await join.arrayBuffer()).byteLength,readFileSync(root+'/public/huong-dan-vao-nhom.mp4').length);
   const sellerJoin=await fetch(f.base+'/api/lookup/guide-video/join-seller');assert.equal(sellerJoin.status,200);assert.equal((await sellerJoin.arrayBuffer()).byteLength,readFileSync(root+'/public/huong-dan-vao-nhom-nguoi-ban.mp4').length);
@@ -758,7 +783,7 @@ test('PHP lookup page: Family status, invite pool, bulk move, Gmail + code sign-
  await a('invites/'+invite.id+'/sent','PATCH',{sent:true,revision:state.invites.find(i=>i.id===invite.id).revision},409);assert.ok((await a('journal')).entries.some(e=>e.action==='Đánh dấu link đã gửi'));
  const fresh=await a('backup');assert.equal(fresh.version,10);assert.equal(fresh.tables.invite_mails.length,3);assert.ok(fresh.tables.family_invites.every(i=>'sent_at' in i));
  sql(`ALTER TABLE ${f.db}.family_invites DROP COLUMN sent_at, DROP COLUMN retired_at`);sql(`DROP TABLE ${f.db}.invite_mails`);sql(`UPDATE ${f.db}.app_meta SET value='1' WHERE name='lookup_schema'`);
- state=await a('state');assert.equal(state.invite_mails.length,0);assert.ok(state.invites.every(i=>i.sent_at===''&&i.retired_at===''));assert.equal(sql(`SELECT value FROM ${f.db}.app_meta WHERE name='lookup_schema'`),'13');
+ state=await a('state');assert.equal(state.invite_mails.length,0);assert.ok(state.invites.every(i=>i.sent_at===''&&i.retired_at===''));assert.equal(sql(`SELECT value FROM ${f.db}.app_meta WHERE name='lookup_schema'`),'14');
  // Fix lỗi on the owner mail marks the Family Bị quét; completing the case puts it back to active.
  const issue=await a('issues','POST',{family_id:next.id,target_type:'manager',title:'Mail chủ bị quét'},201);state=await a('state');const auto=state.family_statuses.find(x=>x.family_id===next.id);assert.equal(auto.status,'scanned');assert.equal(auto.note,'');
  const opened=state.issues.find(x=>x.id===issue.id);await a('issues/'+issue.id,'PATCH',{revision:opened.revision,status:'done',resolution:'keep'});state=await a('state');assert.equal(state.family_statuses.find(x=>x.family_id===next.id).status,'active');

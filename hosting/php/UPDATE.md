@@ -1,3 +1,7 @@
+# 0.38.0 — Nháp trial dùng chung máy tính và điện thoại, khóa bằng mật khẩu Kho
+
+Dùng **Cập nhật một chạm**. Thêm bảng `vault_trial` (tự tạo khi mở web lần đầu sau cập nhật, không đổi dữ liệu cũ) và file `public_html/trial-store.js`. Nháp trial được mã hóa bằng khóa của Kho tài khoản nên cần đã có mật khẩu Kho. Sau khi cập nhật, mở Nháp trial **trên máy tính đang có dữ liệu** và nhập mật khẩu Kho: dữ liệu trình duyệt đó đang giữ được đưa vào Kho một lần rồi mới xóa khỏi trình duyệt. Sao lưu có thêm Nháp trial (mã hóa); file sao lưu cũ vẫn khôi phục được.
+
 # 0.37.3 — Family cần xử lý hiện ghi chú, mail mở Kho
 
 Dùng **Cập nhật một chạm**. Chỉ đổi giao diện, không đổi dữ liệu.

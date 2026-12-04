@@ -182,7 +182,8 @@ function restoreArchive(PDO $db,int $id,array $d,bool $wholeFamily=false): array
 }
 const BASE_BACKUP_TABLES=['accounts','families','members','archived_customers','renewal_history','other_purchases','logs'];
 const PURCHASE_BACKUP_TABLES=[...BASE_BACKUP_TABLES,'issues','audit_events','vault_meta','vault_items','new_purchase_history'];
-const BACKUP_TABLES=[...PURCHASE_BACKUP_TABLES,'family_statuses','family_invites','member_moves','lookup_codes','lookup_settings','invite_mails','customer_reports','todos','gen_mails','family_followups'];
+// vault_trial (0.38.0): Tiện ích → Nháp trial, encrypted with the Kho key; files made before have none.
+const BACKUP_TABLES=[...PURCHASE_BACKUP_TABLES,'family_statuses','family_invites','member_moves','lookup_codes','lookup_settings','invite_mails','customer_reports','todos','gen_mails','family_followups','vault_trial'];
 function backup(PDO $db): array {
     $tables=array_combine(BACKUP_TABLES,array_map(fn($t)=>all($db,"SELECT * FROM `$t` ORDER BY ".($t==='vault_meta'?'name':'id')),BACKUP_TABLES));
     foreach($tables['archived_customers'] as &$row){$saved=json_decode($row['snapshot'],true,512,JSON_THROW_ON_ERROR);if(is_array($saved)&&($saved['record_type']??'')==='other_product'&&!array_key_exists('purchase_source',$saved)){$saved['purchase_source']='';$row['snapshot']=json_encode($saved,JSON_UNESCAPED_UNICODE|JSON_THROW_ON_ERROR);}}unset($row);
@@ -195,13 +196,14 @@ function restoreBackup(PDO $db,array $d): array {
     // invite_mails (0.23.0), customer_reports (0.28.0), todos (0.30.0), gen_mails (0.33.0, Tiện ích) and family_followups
     // (0.37.0, Family cần xử lý) joined version 10 later; earlier version-10 files simply have none.
     foreach(['invite_mails','customer_reports','todos','gen_mails','family_followups'] as $t)if(!array_key_exists($t,$d['tables']))$d['tables'][$t]=[];
+    if(!array_key_exists('vault_trial',$d['tables']))$d['tables']['vault_trial']=[];
     if($d['version']<8&&!empty($d['tables']['new_purchase_history']))fail('Lịch sử mua mới cần sao lưu phiên bản 8.');
     if($d['version']<8)$d['tables']['new_purchase_history']=[];
     if($d['version']===1){$d['tables']['issues']=$d['tables']['issues']??[];$d['tables']['audit_events']=$d['tables']['audit_events']??[];}
     if($d['version']<6&&(!empty($d['tables']['vault_meta'])||!empty($d['tables']['vault_items'])))fail('Sao lưu chứa kho mã hóa cần định dạng phiên bản 6.');
     if($d['version']<6){$d['tables']['vault_meta']=[];$d['tables']['vault_items']=[];}
     if($d['version']<7)$d['tables']['vault_items']=array_map(fn($row)=>[...$row,'family_id'=>null],$d['tables']['vault_items']);
-    try{vaultValidateBackup($d['tables']['vault_meta']??[], $d['tables']['vault_items']??[]);}catch(Throwable $e){fail('Phần kho mã hóa trong sao lưu không hợp lệ.');}
+    try{vaultValidateBackup($d['tables']['vault_meta']??[], $d['tables']['vault_items']??[], $d['tables']['vault_trial']);}catch(Throwable $e){fail('Phần kho mã hóa trong sao lưu không hợp lệ.');}
     foreach(BACKUP_TABLES as $t) {if (!is_array($d['tables'][$t]??null) || !array_is_list($d['tables'][$t])) fail('File sao lưu thiếu bảng dữ liệu.');if (!in_array($t,['logs','audit_events','lookup_codes','lookup_settings'],true) && one($db,"SELECT COUNT(*) AS n FROM `$t`")['n']) fail('Chỉ khôi phục vào ứng dụng đang trống để không ghi đè dữ liệu hiện có.',409);}
     try {return transaction($db,function()use($db,$d){
         foreach(['lookup_codes','lookup_settings','lookup_sessions','lookup_attempts'] as $t)q($db,"DELETE FROM `$t`");
