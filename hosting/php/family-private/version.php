@@ -1,1 +1,1 @@
-<?php return ['version'=>'0.37.0','schema'=>8,'protocol'=>1];
+<?php return ['version'=>'0.37.1','schema'=>8,'protocol'=>1];

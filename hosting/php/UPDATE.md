@@ -1,3 +1,7 @@
+# 0.37.1 — Family cần xử lý thu gọn
+
+Dùng **Cập nhật một chạm**. Chỉ đổi giao diện, không đổi dữ liệu.
+
 # 0.37.0 — Family cần xử lý trên Tổng quan
 
 Dùng **Cập nhật một chạm**. Thêm bảng `family_followups` (tự tạo khi mở web lần đầu sau cập nhật, không đổi dữ liệu cũ) và file `public_html/followups.js`. Sao lưu có thêm phần Family cần xử lý; file sao lưu cũ vẫn khôi phục được.

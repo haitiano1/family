@@ -11,13 +11,14 @@ const dmy = day => day ? day.split('-').reverse().join('/') : '';
 const gap = (from, to) => Math.round((Date.parse(to + 'T00:00:00Z') - Date.parse(from + 'T00:00:00Z')) / 86400000);
 const clock = at => at ? at.slice(11, 16) + ' ' + dmy(at.slice(0, 10)) : '';
 
+// Tags say only what is out of the ordinary: the list itself is "đến hạn hôm nay".
 function tag(item, group, today) {
   if (group === 'held') return `<span class="badge amber">Hold · hiện lại ${dmy(item.hold.until_on)}</span>`;
   if (group === 'soon') { const n = gap(today, item.due); return `<span class="badge blue">${n === 1 ? 'Đến hạn ngày mai' : `Đến hạn ${dmy(item.due)}`}</span>`; }
   const late = gap(item.due, today);
-  if (item.hold) return `<span class="badge amber">Đã hold</span>${late ? `<span class="badge red">Quá hạn ${late} ngày</span>` : ''}`;
-  return late ? `<span class="badge red">Quá hạn ${late} ngày</span>` : '<span class="badge blue">Đến hạn hôm nay</span>';
+  return (item.hold ? '<span class="badge amber">Đã hold</span>' : '') + (late ? `<span class="badge red">Quá hạn ${late} ngày</span>` : '');
 }
+// One line per Family on a computer: name, owner mail (copy), trial and customers, buttons.
 function row(ctx, item, group) {
   const { state, escape, btn, copyButton } = ctx, f = item.family, id = `data-id="${f.id}"`;
   const people = familyOccupancy(state.members || [], f.id);
@@ -25,23 +26,32 @@ function row(ctx, item, group) {
     + (group !== 'held' && group !== 'soon' && !item.hold ? btn('followup-hold', 'Hold', 'secondary tiny', `${id} title="Ẩn 3 ngày, rồi hiện lại với tag Đã hold"`) : '')
     + btn('followup-switch', 'Đổi Family', 'secondary tiny', `${id} title="Đổi sang mail chủ mới, đặt ngày trial mới"`)
     + btn('followup-renew', 'Gia hạn', 'primary tiny', `${id} title="Gia hạn: ngày trial mới là thời gian bạn chọn"`);
-  return `<li class="followup-item" data-family="${f.id}"><div class="followup-info"><div class="followup-title"><a class="followup-name" href="#family/${f.id}">${escape(f.name)}</a>${tag(item, group, state.today)}</div>`
+  return `<li class="followup-item" data-family="${f.id}"><div class="followup-title"><a class="followup-name" href="#family/${f.id}">${escape(f.name)}</a>${tag(item, group, state.today)}</div>`
     + `<div class="followup-mail"><span>${escape(f.manager_email)}</span>${copyButton(f.manager_email, 'mail Family')}</div>`
-    + `<p class="followup-meta">Trial ${dmy(f.trial_date)}${item.at ? ` lúc ${item.at.slice(11, 16)}` : ''} · đến hạn ${dmy(item.due)} · ${people.label} khách</p></div>`
+    + `<p class="followup-meta">Trial ${dmy(f.trial_date)}${item.at ? ` lúc ${item.at.slice(11, 16)}` : ''} · ${people.label} khách</p>`
     + `<div class="followup-actions">${actions}</div></li>`;
 }
 function group(ctx, key, title, items, tone) {
   if (!items.length) return '';
   return `<details class="followup-group" data-followup-group="${key}"${openGroups.has(key) ? ' open' : ''}><summary>${title} <span class="badge ${tone}">${items.length}</span></summary><ul class="followup-list">${items.map(i => row(ctx, i, key)).join('')}</ul></details>`;
 }
+// Folded by default (one line with the counts); a click opens the list. Stays open while the page is open.
+let cardOpen = false;
 export function followupCard(ctx) {
   const lists = familyFollowups(ctx.state), main = lists.due;
-  return `<section class="card followup-card" aria-labelledby="followup-title"><div class="followup-head"><h2 id="followup-title">Family cần xử lý${main.length ? ` <span class="section-count">${main.length}</span>` : ''}</h2><span class="followup-hint">Đến hạn sau 1 tháng kể từ ngày trial</span></div>`
+  const counts = [[main.length, 'cần xử lý hôm nay', 'blue'], [lists.late.length, 'quá hạn', 'red'], [lists.held.length, 'đang hold', 'amber'], [lists.soon.length, 'sắp đến hạn', '']].filter(([n]) => n);
+  if (!counts.length) return '<section class="card followup-card followup-none"><h2>Family cần xử lý</h2><span class="followup-hint">Hôm nay không có Family đến hạn.</span></section>';
+  return `<details class="card followup-card" data-followup-card${cardOpen ? ' open' : ''}><summary class="followup-head"><span class="followup-head-text"><h2>Family cần xử lý</h2><span class="followup-chips">${counts.map(([n, text, tone]) => `<span class="badge ${tone}">${n} ${text}</span>`).join('')}</span></span><span class="followup-toggle" aria-hidden="true"></span></summary>`
+    + '<div class="followup-body"><p class="followup-hint">Đến hạn sau 1 tháng kể từ ngày trial.</p>'
     + (main.length ? `<ul class="followup-list">${main.map(i => row(ctx, i, 'due')).join('')}</ul>` : '<p class="followup-empty">Hôm nay không có Family đến hạn.</p>')
     + group(ctx, 'late', 'Quá hạn chưa xử lý', lists.late, 'red') + group(ctx, 'held', 'Đang hold', lists.held, 'amber') + group(ctx, 'soon', 'Sắp đến hạn', lists.soon, 'blue')
-    + '</section>';
+    + '</div></details>';
 }
-document.addEventListener('toggle', event => { const box = event.target; if (box instanceof HTMLDetailsElement && box.dataset.followupGroup) box.open ? openGroups.add(box.dataset.followupGroup) : openGroups.delete(box.dataset.followupGroup); }, true);
+document.addEventListener('toggle', event => {
+  const box = event.target; if (!(box instanceof HTMLDetailsElement)) return;
+  if (box.dataset.followupCard !== undefined) cardOpen = box.open;
+  else if (box.dataset.followupGroup) box.open ? openGroups.add(box.dataset.followupGroup) : openGroups.delete(box.dataset.followupGroup);
+}, true);
 
 // The time field: now by default, never after today; the line under it says what ngày trial becomes.
 function momentField(ctx, label) {
