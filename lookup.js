@@ -3,7 +3,7 @@
 import { createHash, createHmac, randomBytes, randomInt, timingSafeEqual } from 'node:crypto';
 import { appendFileSync, closeSync, existsSync, mkdirSync, openSync, readSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import { today, expiry, familyStatusLabels, inviteExpiry } from './domain.js';
+import { today, expiry, familyStatusLabels, inviteExpiry, familyDue } from './domain.js';
 
 export const familyStatuses = ['active', 'checking', 'scanned', 'disabled'];
 export const problemStatuses = ['checking', 'scanned', 'disabled'];
@@ -11,10 +11,11 @@ export const openMoveStates = ['assigned', 'opened', 'failed'];
 export const reportReasons = ['twelve_months', 'invite_used', 'other_family', 'other'];
 // What a customer can tell the shop from the lookup page while their group still looks fine.
 export const problemReasons = { lost_premium: 'Mất Premium hoặc hiện quảng cáo', left_family: 'Bị đưa ra khỏi nhóm gia đình', other: 'Lỗi khác' };
-export const lookupBackupTables = ['family_statuses', 'family_invites', 'member_moves', 'lookup_codes', 'lookup_settings', 'invite_mails', 'customer_reports', 'todos', 'gen_mails'];
+export const lookupBackupTables = ['family_statuses', 'family_invites', 'member_moves', 'lookup_codes', 'lookup_settings', 'invite_mails', 'customer_reports', 'todos', 'gen_mails', 'family_followups'];
 // invite_mails (0.23.0) and customer_reports (0.28.0) joined backup version 10 later; earlier version-10 files simply have none.
-// todos (0.30.0, Việc cần làm on Tổng quan) and gen_mails (0.33.0, Tiện ích → Gen mail mời) joined version 10 the same way.
-export const optionalBackupTables = ['invite_mails', 'customer_reports', 'todos', 'gen_mails'];
+// todos (0.30.0, Việc cần làm on Tổng quan), gen_mails (0.33.0, Tiện ích → Gen mail mời) and family_followups
+// (0.37.0, Family cần xử lý: Hold / Gia hạn / Đổi Family) joined version 10 the same way.
+export const optionalBackupTables = ['invite_mails', 'customer_reports', 'todos', 'gen_mails', 'family_followups'];
 // Gen mail mời: random tag after "+" on the shop's Gmail, e.g. haihoangrr+k7p2qx@gmail.com.
 export const inviteMailAlphabet = 'abcdefghjkmnpqrstuvwxyz23456789';
 export const inviteMailMax = 5;
@@ -55,7 +56,7 @@ export function isGoogleInviteUrl(value) {
   return url.protocol === 'https:' && !url.username && !url.password && (host === 'google.com' || host.endsWith('.google.com') || host.endsWith('.googleapis.com') || host === 'g.co');
 }
 
-export function initLookup(db, { fail, email, text, calendarDate, log, mediaDir = '' }) {
+export function initLookup(db, { fail, email, text, calendarDate, log, mediaDir = '', replaceManager = null, requireNoOpenIssue = () => {} }) {
   const one = (sql, ...args) => db.prepare(sql).get(...args);
   const all = (sql, ...args) => db.prepare(sql).all(...args);
   const run = (sql, ...args) => db.prepare(sql).run(...args);
@@ -787,7 +788,7 @@ export function initLookup(db, { fail, email, text, calendarDate, log, mediaDir 
       invite_mails: all('SELECT id,family_id,email,created_at,auto_assign FROM invite_mails ORDER BY id'), invite_base_email: inviteMailInbox,
       // Open reports, and the ones handled in the last week for context.
       customer_reports: all("SELECT * FROM customer_reports WHERE handled_at='' OR handled_at>? ORDER BY id DESC LIMIT 300", new Date(Date.now() - 7 * 86400000).toISOString()),
-      problem_reasons: problemReasons, telegram: telegramState(), todos: todoList(), gen_mails: genMails()
+      problem_reasons: problemReasons, telegram: telegramState(), todos: todoList(), gen_mails: genMails(), family_followups: followupList()
     };
   }
 
@@ -933,5 +934,63 @@ export function initLookup(db, { fail, email, text, calendarDate, log, mediaDir 
     return { ok: true };
   }
 
-  return { mediaStart, mediaChunk, mediaFinish, mediaFile, deleteInvites, saveNotice, saveMessageTemplates, saveAmountPresets, setHolder, autoAssign, assignFamilyLinks, saveRecipients, todoList, saveTodo, deleteTodo, adminState, settings, saveSettings, rotateCode, generateInviteMails, deleteInviteMails, generateGenMails, saveGenMailNote, deleteGenMail, markInviteSent, handOver, issueStatus, ownerReplaced, saveStatus, customerProblem, handleReport, connectTelegram, testTelegram, disconnectTelegram, saveInvite, deleteInvite, bulkMove, updateMove, result, verify, sessionEmail, logout, customerOpen, customerJoined, customerReport };
+  // Family cần xử lý (Tổng quan): a Family is due one month after its ngày trial (familyDue).
+  // Hold: it leaves the list for 3 days and comes back tagged Đã hold, with only Gia hạn and Đổi Family.
+  // Gia hạn: ngày trial becomes the day picked (the time picked, default now, is kept here).
+  // Đổi Family: a new owner Gmail as in Fix lỗi → Đổi sang mail mới, ngày trial = the day picked; the shop types
+  // the new owner's Kho details later. Rows stay for the time shown on the Family and in the list.
+  const dayShift = (day, n) => { const d = new Date(day + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
+  const dmy = day => day ? day.split('-').reverse().join('/') : '';
+  const hm = at => at.slice(11, 16) + ' ' + dmy(at.slice(0, 10));
+  function followupList() {
+    return all('SELECT id,family_id,due_on,action,until_on,acted_at,note,created_at FROM family_followups WHERE created_at>? ORDER BY id DESC LIMIT 2000', new Date(Date.now() - 200 * 86400000).toISOString());
+  }
+  // The time picked in the dialog, Vietnam time as the field sends it ("2026-12-04T10:13"); not after today.
+  function followupMoment(value) {
+    if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}T([01]\d|2[0-3]):[0-5]\d$/.test(value)) fail('Nhập thời gian hợp lệ.');
+    const day = calendarDate(value.slice(0, 10));
+    if (day > today()) fail('Thời gian không được sau hôm nay.');
+    return { day, at: value };
+  }
+  function followupFamily(id, data) {
+    const family = activeFamily(id); if (!family) fail('Không tìm thấy Family đang hoạt động.', 404);
+    if (!data || typeof data !== 'object' || data.expected_trial_date !== family.trial_date) fail('Ngày trial của Family đã thay đổi. Tải lại trang rồi thử lại.', 409);
+    return family;
+  }
+  function holdFamily(data) {
+    const family = followupFamily(Number(data?.family_id), data), due = familyDue(family.trial_date), current = today();
+    if (!due || due > current) fail('Family chưa đến hạn.', 409);
+    if (one("SELECT id FROM family_followups WHERE family_id=? AND due_on=? AND action='hold'", family.id, due)) fail('Family này đã hold cho lần đến hạn này.', 409);
+    const until = dayShift(current, 3), time = now();
+    run("INSERT INTO family_followups(family_id,due_on,action,until_on,acted_at,note,created_at) VALUES (?,?,'hold',?,?,'',?)", family.id, due, until, time, time);
+    log(`Cá nhân: hold ${family.name} (đến hạn ${dmy(due)}), hiện lại ngày ${dmy(until)}`);
+    return { ok: true, due_on: due, until_on: until };
+  }
+  function unholdFamily(id) {
+    const row = one("SELECT x.id,f.name FROM family_followups x JOIN families f ON f.id=x.family_id WHERE x.id=? AND x.action='hold'", id); if (!row) fail('Không tìm thấy lượt hold này.', 404);
+    run('DELETE FROM family_followups WHERE id=?', row.id); log(`Cá nhân: bỏ hold ${row.name}`);
+    return { ok: true };
+  }
+  function renewFamily(id, data) {
+    const family = followupFamily(id, data), { day, at } = followupMoment(data.at);
+    run('UPDATE families SET trial_date=? WHERE id=?', day, family.id);
+    run("INSERT INTO family_followups(family_id,due_on,action,until_on,acted_at,note,created_at) VALUES (?,?,'renew','',?,'',?)", family.id, familyDue(family.trial_date), at, now());
+    log(`Cá nhân: gia hạn ${family.name} lúc ${hm(at)}, ngày trial ${family.trial_date ? dmy(family.trial_date) + ' → ' : ''}${dmy(day)}`);
+    return { ok: true, trial_date: day, due_on: familyDue(day) };
+  }
+  function switchFamily(id, data) {
+    const family = followupFamily(id, data);
+    if (data.expected_manager_email !== family.manager_email) fail('Mail chủ Family đã thay đổi. Tải lại trang rồi thử lại.', 409);
+    requireNoOpenIssue(family.id);
+    const replacement = email(data.replacement_email); if (replacement === family.manager_email) fail('Mail mới cần khác mail hiện tại.');
+    const { day, at } = followupMoment(data.at), time = now();
+    if (!replaceManager) fail('Chưa hỗ trợ đổi mail chủ.', 501);
+    const done = replaceManager(family, replacement, { now: time, since: time, inviteCount: data.invite_count ?? 0, trial: day });
+    run("INSERT INTO family_followups(family_id,due_on,action,until_on,acted_at,note,created_at) VALUES (?,?,'switch','',?,?,?)", family.id, familyDue(family.trial_date), at, `${family.manager_email} → ${replacement}`, time);
+    log(`Cá nhân: đổi ${family.name} từ ${family.manager_email} sang ${replacement} lúc ${hm(at)}, ngày trial ${dmy(day)}${done.reused ? ' (nhận thông tin Kho đã chuẩn bị của mail mới)' : ''}`);
+    const handover = done.handover || { waiting: 0, retired: 0 };
+    return { ok: true, trial_date: day, reused: done.reused, waiting_customers: handover.waiting, retired_links: handover.retired, ...(handover.invite_mails ? { invite_mails: handover.invite_mails } : {}) };
+  }
+
+  return { mediaStart, mediaChunk, mediaFinish, mediaFile, deleteInvites, saveNotice, saveMessageTemplates, saveAmountPresets, setHolder, autoAssign, assignFamilyLinks, saveRecipients, todoList, saveTodo, deleteTodo, followupList, holdFamily, unholdFamily, renewFamily, switchFamily, adminState, settings, saveSettings, rotateCode, generateInviteMails, deleteInviteMails, generateGenMails, saveGenMailNote, deleteGenMail, markInviteSent, handOver, issueStatus, ownerReplaced, saveStatus, customerProblem, handleReport, connectTelegram, testTelegram, disconnectTelegram, saveInvite, deleteInvite, bulkMove, updateMove, result, verify, sessionEmail, logout, customerOpen, customerJoined, customerReport };
 }

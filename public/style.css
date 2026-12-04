@@ -837,6 +837,8 @@ td[data-column="family"] .purchase-line { margin-top: 0; }
 .todo-summary { color: var(--muted); font-size: 13px; }
 .todo-summary strong { color: var(--ink-strong); }
 .todo-add { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 8px; margin: 14px 0 4px; }
+.todo-add[hidden] { display: none; }
+.todo-head .todo-open { margin-left: auto; align-self: center; }
 .todo-add input#todo-text { min-height: 42px; }
 .todo-add > .primary { min-height: 42px; padding: 0 18px; }
 .todo-when { display: inline-flex; align-items: center; gap: 2px; padding: 3px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface-soft); }
@@ -1321,4 +1323,37 @@ td[data-column="family"] .plan-text { font-weight: 650; color: var(--ink-strong)
   .vault-tile-code:has(.is-soon) .vault-ttl { color: #c2410c; }
   .vault-card-add { width: 100%; min-height: 44px; }
   #vault-unlinked summary { padding: 6px 2px; }
+}
+
+/* Family cần xử lý (Tổng quan): Families due today, each with Hold / Đổi Family / Gia hạn; overdue, on hold and
+   coming soon fold away under the list. */
+.followup-card { padding-bottom: 12px; }
+.followup-head { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 12px; }
+.followup-head h2 { margin: 0; }
+.followup-hint { color: var(--muted); font-size: 13px; }
+.followup-list { list-style: none; margin: 8px 0 0; padding: 0; }
+.followup-item { display: flex; align-items: center; gap: 10px 16px; padding: 11px 2px; border-bottom: 1px solid #eef2f7; }
+.followup-list:last-child > .followup-item:last-child { border-bottom: 0; }
+.followup-info { flex: 1 1 auto; min-width: 0; display: grid; gap: 3px; }
+.followup-title { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 8px; }
+.followup-name { color: var(--ink-strong); font-size: 15px; font-weight: 750; text-decoration: none; }
+.followup-name:hover { color: var(--blue-dark); text-decoration: underline; }
+.followup-title .badge { padding: 3px 8px; font-size: 11px; }
+.followup-mail { display: flex; align-items: center; gap: 4px; min-width: 0; color: #334155; font-size: 13.5px; }
+.followup-mail > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.followup-meta { margin: 0; color: var(--muted); font-size: 12.5px; }
+.followup-actions { display: flex; flex: 0 0 auto; flex-wrap: wrap; justify-content: flex-end; gap: 6px; }
+.followup-actions > button { min-height: 34px; white-space: nowrap; }
+.followup-empty { margin: 10px 2px 4px; color: var(--muted); font-size: 13px; }
+.followup-group { margin-top: 4px; }
+.followup-group > summary { display: flex; align-items: center; gap: 8px; min-height: 40px; padding: 4px 2px; list-style: none; cursor: pointer; color: #34537b; font-size: 13px; font-weight: 650; }
+.followup-group > summary::-webkit-details-marker { display: none; }
+.followup-group > summary::before { content: ''; width: 7px; height: 7px; margin: 0 3px 0 2px; border-right: 2px solid currentColor; border-bottom: 2px solid currentColor; transform: rotate(-45deg); transition: transform .15s; }
+.followup-group[open] > summary::before { transform: rotate(45deg); }
+.followup-group > summary .badge { padding: 2px 8px; font-size: 11px; }
+.followup-group .followup-list { margin-top: 0; }
+@media (max-width: 760px) {
+  .followup-item { flex-direction: column; align-items: stretch; gap: 10px; }
+  .followup-actions { display: grid; grid-template-columns: repeat(auto-fit, minmax(0, 1fr)); }
+  .followup-actions > button { min-height: 40px; padding: 0 8px; }
 }

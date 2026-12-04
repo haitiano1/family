@@ -47,6 +47,18 @@ export function initIssues(db,{fail,text,email,log,familyStatus=()=>{},ownerRepl
     if(oldVault)run('UPDATE vault_items SET family_id=?,revision=revision+1,updated_at=? WHERE id=?',donor.id,now,oldVault.id);
     return {trial,donor:donor.id};
   }
+  // Đổi mail chủ: the Family keeps its name and customers; the owner Gmail and ngày trial change and the old owner's
+  // Kho details are dropped for the new owner's to be typed in, unless the new Gmail was prepared as a Family of its
+  // own with Kho details (those move here). Customers re-join through the new owner's links.
+  // Used by Fix lỗi → Đã fix → Đổi sang mail mới and by Family cần xử lý → Đổi Family (trial: the day picked there).
+  function replaceManager(f,replacement,{now,since,inviteCount=0,trial=''}){
+    if(!Number.isInteger(inviteCount)||inviteCount<0||inviteCount>5)fail('Chọn từ 0 đến 5 mail mời.');
+    if(one('SELECT id FROM members WHERE family_id=? AND email=?',f.id,replacement))fail('Mail mới trùng khách trong Family.',409);
+    const prepared=reusePreparedOwner(f,replacement,now);let newTrial;
+    if(prepared){newTrial=trial||prepared.trial;if(trial)run('UPDATE families SET trial_date=? WHERE id=?',trial,f.id);}
+    else{newTrial=trial||today(new Date(now));run('UPDATE accounts SET email=? WHERE id=?',replacement,f.manager_id);run('UPDATE families SET trial_date=? WHERE id=?',newTrial,f.id);run('DELETE FROM vault_items WHERE family_id=?',f.id);}
+    return {trial:newTrial,reused:!!prepared,handover:ownerReplaced(f.id,{since,donorId:prepared?.donor??null,count:inviteCount})};
+  }
   function save(id,data){
     const old=id?one('SELECT * FROM issues WHERE id=?',id):null;if(id&&!old)fail('Không tìm thấy lỗi.',404);
     if(old&&(!Number.isInteger(data.revision)||data.revision!==old.revision))fail('Lỗi đã thay đổi. Tải lại rồi thử lại.',409);
@@ -63,9 +75,7 @@ export function initIssues(db,{fail,text,email,log,familyStatus=()=>{},ownerRepl
         const replacement=email(data.replacement_email);if(!current||current.email!==(data.expected_email??old.subject_email))fail('Mail trong Family đã thay đổi hoặc bị xóa. Tải lại để kiểm tra; chưa đổi mail.',409);if(replacement===current.email)fail('Mail mới cần khác mail hiện tại.');
         const f=one('SELECT f.*,a.email AS manager_email FROM families f JOIN accounts a ON a.id=f.manager_id WHERE f.id=?',old.family_id);
         let newTrial='';
-        let reused=false;if(old.target_type==='manager'){const inviteCount=data.invite_count??0;if(!Number.isInteger(inviteCount)||inviteCount<0||inviteCount>5)fail('Chọn từ 0 đến 5 mail mời.');if(one('SELECT id FROM members WHERE family_id=? AND email=?',f.id,replacement))fail('Mail mới trùng khách trong Family.',409);const prepared=reusePreparedOwner(f,replacement,now);if(prepared){reused=true;newTrial=prepared.trial;}else{newTrial=today(new Date(now));run('UPDATE accounts SET email=? WHERE id=?',replacement,current.id);run('UPDATE families SET trial_date=? WHERE id=?',newTrial,f.id);run('DELETE FROM vault_items WHERE family_id=?',f.id);}
-          // Same Family, new owner: customers re-join through the new owner's links.
-          handover=ownerReplaced(f.id,{since:old.created_at,donorId:prepared?.donor??null,count:inviteCount});}
+        let reused=false;if(old.target_type==='manager'){const replaced=replaceManager(f,replacement,{now,since:old.created_at,inviteCount:data.invite_count??0});reused=replaced.reused;newTrial=replaced.trial;handover=replaced.handover;}
         else{if(replacement===f.manager_email||one('SELECT id FROM members WHERE family_id=? AND email=? AND id!=?',f.id,replacement,current.id))fail('Mail mới đã có trong Family.',409);run('UPDATE members SET email=?,renewal_revision=renewal_revision+1 WHERE id=?',replacement,current.id);}
         resolutionNote=`Đã đổi từ ${current.email} sang ${replacement}.${newTrial?' Ngày trial mới: '+newTrial.split('-').reverse().join('/')+'. '+(reused?'Đã nhận đầy đủ thông tin Kho của mail mới; mail cũ được giữ trong Family lưu trữ.':'Đã để trống thông tin Kho để nhập lại cho mail mới.'):''}`;subject=replacement;
       }else if(resolution==='move'){
@@ -87,5 +97,5 @@ export function initIssues(db,{fail,text,email,log,familyStatus=()=>{},ownerRepl
     if(old.status!=='done'&&old.target_type==='manager'&&old.family_id)familyStatus(old.family_id,'resolved');
     log(`Cá nhân: xóa case ${({todo:'chờ fix',doing:'đang fix',done:'đã fix'})[old.status]||''} ${old.subject_email} #${id}`);return {ok:true};}
   function list(){return statuses.flatMap(status=>{const order=ordered(status);return order.items.map((i,index)=>{const row=target(i);const reported=i.reported_on||(i.created_at?today(new Date(i.created_at)):'');return {...i,reported_on:reported,days_used:trialUsageDays(i.trial_date,reported),target_current_email:row?.email||'',target_available:!!row,sort_position:index,order_token:order.token,order_custom:order.custom};});});}
-  return {save,list,remove,reorder};
+  return {save,list,remove,reorder,replaceManager,requireNoOpenIssue};
 }

@@ -1,3 +1,7 @@
+# 0.37.0 — Family cần xử lý trên Tổng quan
+
+Dùng **Cập nhật một chạm**. Thêm bảng `family_followups` (tự tạo khi mở web lần đầu sau cập nhật, không đổi dữ liệu cũ) và file `public_html/followups.js`. Sao lưu có thêm phần Family cần xử lý; file sao lưu cũ vẫn khôi phục được.
+
 # 0.36.0 — Kho tài khoản: tự chỉnh cột, giao diện điện thoại
 
 Dùng **Cập nhật một chạm**. Không đổi dữ liệu trên máy chủ; thêm `public_html/vault-columns.js`. Cách hiện cột của Kho lưu trên trình duyệt của từng máy.

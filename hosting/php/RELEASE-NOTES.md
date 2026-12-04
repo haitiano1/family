@@ -1,7 +1,10 @@
-**Kho tài khoản · tự chỉnh cột** (máy tính): kéo **mép phải tiêu đề cột** để đổi độ rộng (bấm đúp mép để về độ rộng gốc); kéo **tiêu đề cột** sang trái / phải để đổi chỗ. Nút **Tùy chỉnh cột** cạnh số Family: bật / tắt từng cột (Mail Family luôn hiện), đổi thứ tự bằng ↑ ↓, **Về mặc định**. Cột đầu tiên luôn đứng yên cạnh # khi kéo ngang. Cách hiện cột lưu trên trình duyệt của từng máy.
+**Tổng quan → Family cần xử lý**: Family đến hạn hôm nay (đến hạn = 1 tháng sau ngày trial), mỗi Family có mail chủ (bấm để copy), ngày trial, số khách và 3 nút:
+- **Hold**: Family ẩn 3 ngày (ví dụ hold ngày 04/12 thì 07/12 hiện lại) với tag **Đã hold**; lúc đó chỉ còn Gia hạn và Đổi Family.
+- **Gia hạn**: thời gian điền sẵn lúc bấm (sửa được, không sau hôm nay); ngày trial của Family thành ngày đó, lần đến hạn tiếp theo hiện ngay dưới ô. Giờ gia hạn hiện cạnh ngày trial trên trang Family.
+- **Đổi Family**: nhập mail chủ mới; theo đúng cách Fix lỗi → Đổi sang mail mới: Family giữ tên và khách, khách nhận link vào nhóm mới khi tra cứu, link và mail mời của chủ cũ được bỏ, có thể Gen mail mời cho chủ mới. Ngày trial = thời gian chọn (mặc định lúc bấm); trong Kho chỉ có mail mới và ngày trial, mật khẩu / 2FA / mail khôi phục / Note bạn tự nhập. Family đang có case Fix lỗi thì đổi ở Fix lỗi.
 
-**Kho tài khoản trên điện thoại**: mỗi Family là một thẻ — mail ở trên cùng (chạm để sao chép), ngày trial, nút mở Family, ✎ / ×; mật khẩu, **mã 2FA chữ lớn** kèm giây đếm ngược, khóa 2FA, mail khôi phục, Note là các ô lớn, chạm để sao chép; nút mắt nằm riêng cạnh ô nên không bấm nhầm. Thẻ vừa sao chép được tô màu. Phần đầu trang gọn: tiêu đề và Khóa kho một dòng, ba nút một hàng, ô tìm cạnh ô lọc. Ô ẩn / thứ tự theo Tùy chỉnh cột.
+Bên dưới danh sách có các nhóm thu gọn: **Quá hạn chưa xử lý**, **Đang hold** (có Bỏ hold), **Sắp đến hạn** (3 ngày tới).
 
-**Menu Tiện ích** trên đầu trang về lại 3 mục: Cập nhật một chạm, Sao lưu / Chuyển dữ liệu, Khóa ứng dụng. Gen mail mời và Nháp trial vẫn ở thanh bên trên máy tính, trên điện thoại nằm trong mục **Thêm**.
+**Việc cần làm**: ô nhập việc ẩn đi, bấm **+ Thêm việc** mới hiện (Esc, Đóng hoặc bấm ra ngoài khi chưa gõ gì thì ẩn lại) để không gõ nhầm vào khi định tìm khách / Family.
 
-Dùng Cập nhật một chạm. Không đổi dữ liệu trên máy chủ.
+Dùng Cập nhật một chạm. Thêm bảng family_followups, không đổi dữ liệu cũ.
