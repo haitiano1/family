@@ -1,3 +1,7 @@
+# 0.41.0 — Chuyển Family ở thẻ Thông tin Family, chọn nhiều mail một lần
+
+Dùng **Cập nhật một chạm**. Không đổi cấu trúc dữ liệu. Nút **Chuyển Family** nằm ở thẻ **Thông tin Family** trong chi tiết Family, không còn trong menu … của từng khách. Tick một hoặc nhiều mail (hoặc Chọn tất cả) rồi chọn Family nhận; tất cả được chuyển trong một lần và Nhật ký ghi một dòng Chuyển Family.
+
 # 0.40.0 — Xóa tài khoản ✓ Xong trong Thống kê; tìm Family theo một phần mail
 
 Dùng **Cập nhật một chạm**. Không đổi cấu trúc dữ liệu, chỉ đổi giao diện.
