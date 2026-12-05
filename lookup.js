@@ -3,7 +3,7 @@
 import { createHash, createHmac, randomBytes, randomInt, timingSafeEqual } from 'node:crypto';
 import { appendFileSync, closeSync, existsSync, mkdirSync, openSync, readSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import { today, expiry, familyStatusLabels, inviteExpiry, familyDue, familyRenewalNote } from './domain.js';
+import { today, expiry, familyStatusLabels, inviteExpiry, familyDue, familyRenewalNote, holdUntil } from './domain.js';
 
 export const familyStatuses = ['active', 'checking', 'scanned', 'disabled'];
 export const problemStatuses = ['checking', 'scanned', 'disabled'];
@@ -935,12 +935,12 @@ export function initLookup(db, { fail, email, text, calendarDate, log, mediaDir 
   }
 
   // Family cần xử lý (Tổng quan): a Family is due one month after its ngày trial (familyDue).
-  // Hold: it leaves the list for 3 days and comes back tagged Đã hold, with only Gia hạn and Đổi Family.
+  // Hold: it leaves the list until 3 days after its due date (holdUntil) and comes back tagged Đã hold, with only Gia hạn
+  // and Đổi Family. Held on or after that day, it stays in today's list, tagged Đã hold.
   // Gia hạn: ngày trial becomes the day picked (the time picked, default now, is kept here) and the Family's
   // Ghi chú says when, on its first line (familyRenewalNote).
   // Đổi Family: a new owner Gmail as in Fix lỗi → Đổi sang mail mới, ngày trial = the day picked; the shop types
   // the new owner's Kho details later. Rows stay for the time shown on the Family and in the list.
-  const dayShift = (day, n) => { const d = new Date(day + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
   const dmy = day => day ? day.split('-').reverse().join('/') : '';
   const hm = at => at.slice(11, 16) + ' ' + dmy(at.slice(0, 10));
   function followupList() {
@@ -962,7 +962,7 @@ export function initLookup(db, { fail, email, text, calendarDate, log, mediaDir 
     const family = followupFamily(Number(data?.family_id), data), due = familyDue(family.trial_date), current = today();
     if (!due || due > current) fail('Family chưa đến hạn.', 409);
     if (one("SELECT id FROM family_followups WHERE family_id=? AND due_on=? AND action='hold'", family.id, due)) fail('Family này đã hold cho lần đến hạn này.', 409);
-    const until = dayShift(current, 3), time = now();
+    const until = holdUntil(due), time = now();
     run("INSERT INTO family_followups(family_id,due_on,action,until_on,acted_at,note,created_at) VALUES (?,?,'hold',?,?,'',?)", family.id, due, until, time, time);
     log(`Cá nhân: hold ${family.name} (đến hạn ${dmy(due)}), hiện lại ngày ${dmy(until)}`);
     return { ok: true, due_on: due, until_on: until };

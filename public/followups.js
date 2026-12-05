@@ -1,9 +1,10 @@
 // Family cần xử lý (Tổng quan): Families whose trial (or paid month) ends today, one month after ngày trial.
-// Hold puts one away for 3 days; it comes back tagged Đã hold, with only Gia hạn and Đổi Family.
+// Hold puts one away until 3 days after its due date (trial 02/11 → due 02/12 → back on 05/12); it comes back tagged
+// Đã hold, with only Gia hạn and Đổi Family.
 // Gia hạn: ngày trial becomes the time picked (prefilled with now, editable).
 // Đổi Family: a new owner Gmail the same way as Fix lỗi → Đổi sang mail mới, ngày trial = the time picked;
 // password, 2FA, recovery mail and Note of the new owner are typed in the Kho later.
-import { familyDue, familyFollowups, familyOccupancy, familyRenewalNote, vnNow } from './domain.js';
+import { familyDue, familyFollowups, familyOccupancy, familyRenewalNote, holdUntil, vnNow } from './domain.js';
 import { showInviteMails } from './moves.js';
 
 const openGroups = new Set();
@@ -13,7 +14,7 @@ const clock = at => at ? at.slice(11, 16) + ' ' + dmy(at.slice(0, 10)) : '';
 
 // Tags say only what is out of the ordinary: the list itself is "đến hạn hôm nay".
 function tag(item, group, today) {
-  if (group === 'held') return `<span class="badge amber">Hold · hiện lại ${dmy(item.hold.until_on)}</span>`;
+  if (group === 'held') return `<span class="badge amber">Hold · hiện lại ${dmy(item.until)}</span>`;
   if (group === 'soon') { const n = gap(today, item.due); return `<span class="badge blue">${n === 1 ? 'Đến hạn ngày mai' : `Đến hạn ${dmy(item.due)}`}</span>`; }
   const late = gap(item.due, today);
   return (item.hold ? '<span class="badge amber">Đã hold</span>' : '') + (late ? `<span class="badge red">Quá hạn ${late} ngày</span>` : '');
@@ -23,7 +24,7 @@ function row(ctx, item, group) {
   const { state, escape, btn, copyButton } = ctx, f = item.family, id = `data-id="${f.id}"`;
   const people = familyOccupancy(state.members || [], f.id);
   const actions = (group === 'held' ? btn('followup-unhold', 'Bỏ hold', 'secondary tiny', `data-hold="${item.hold.id}" title="Hiện lại Family này trong danh sách ngay"`) : '')
-    + (group !== 'held' && group !== 'soon' && !item.hold ? btn('followup-hold', 'Hold', 'secondary tiny', `${id} title="Ẩn 3 ngày, rồi hiện lại với tag Đã hold"`) : '')
+    + (group !== 'held' && group !== 'soon' && !item.hold ? btn('followup-hold', 'Hold', 'secondary tiny', `${id} title="Hold đến ${dmy(holdUntil(item.due))} (3 ngày sau hạn ${dmy(item.due)}), rồi hiện lại với tag Đã hold"`) : '')
     + btn('followup-switch', 'Đổi Family', 'secondary tiny', `${id} title="Đổi sang mail chủ mới, đặt ngày trial mới"`)
     + btn('followup-renew', 'Gia hạn', 'primary tiny', `${id} title="Gia hạn: ngày trial mới là thời gian bạn chọn"`);
   // Ghi chú of the Family (e.g. "FAM GH 22h28") under its name, on one line; the whole note shows on hover.
@@ -44,7 +45,7 @@ export function followupCard(ctx) {
   const counts = [[main.length, 'cần xử lý hôm nay', 'blue'], [lists.late.length, 'quá hạn', 'red'], [lists.held.length, 'đang hold', 'amber'], [lists.soon.length, 'sắp đến hạn', '']].filter(([n]) => n);
   if (!counts.length) return '<section class="card followup-card followup-none"><h2>Family cần xử lý</h2><span class="followup-hint">Hôm nay không có Family đến hạn.</span></section>';
   return `<details class="card followup-card" data-followup-card${cardOpen ? ' open' : ''}><summary class="followup-head"><span class="followup-head-text"><h2>Family cần xử lý</h2><span class="followup-chips">${counts.map(([n, text, tone]) => `<span class="badge ${tone}">${n} ${text}</span>`).join('')}</span></span><span class="followup-toggle" aria-hidden="true"></span></summary>`
-    + '<div class="followup-body"><p class="followup-hint">Đến hạn sau 1 tháng kể từ ngày trial.</p>'
+    + '<div class="followup-body"><p class="followup-hint">Đến hạn sau 1 tháng kể từ ngày trial. Hold giữ đến 3 ngày sau ngày đến hạn.</p>'
     + (main.length ? `<ul class="followup-list">${main.map(i => row(ctx, i, 'due')).join('')}</ul>` : '<p class="followup-empty">Hôm nay không có Family đến hạn.</p>')
     + group(ctx, 'late', 'Quá hạn chưa xử lý', lists.late, 'red') + group(ctx, 'held', 'Đang hold', lists.held, 'amber') + group(ctx, 'soon', 'Sắp đến hạn', lists.soon, 'blue')
     + '</div></details>';
@@ -102,7 +103,13 @@ export async function followupAction(ctx, action, button) {
   if (!f) { ctx.toast('Family đã thay đổi. Tải lại trang.'); return; }
   if (action === 'followup-hold') {
     button.disabled = true;
-    try { const result = await ctx.post('family-followups', { family_id: f.id, expected_trial_date: f.trial_date }); ctx.toast(`Đã hold ${f.name}. Ngày ${dmy(result.until_on)} Family hiện lại với tag Đã hold.`, 5000); await ctx.refresh(); }
+    try {
+      const result = await ctx.post('family-followups', { family_id: f.id, expected_trial_date: f.trial_date }), until = dmy(result.until_on), why = `3 ngày sau hạn ${dmy(result.due_on)}`;
+      // Held on or after that day (a Family already late): it stays in today's list, tagged Đã hold.
+      ctx.toast(result.until_on > state.today ? `Đã hold ${f.name} đến ${until} (${why}). Ngày đó Family hiện lại với tag Đã hold.`
+        : `Đã hold ${f.name}: hạn hold ${until} (${why}) ${result.until_on === state.today ? 'là hôm nay' : 'đã qua'}, nên Family hiện ngay trong danh sách cần xử lý hôm nay với tag Đã hold.`, 6000);
+      await ctx.refresh();
+    }
     finally { button.disabled = false; }
     return;
   }

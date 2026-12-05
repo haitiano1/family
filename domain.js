@@ -62,8 +62,14 @@ export function vnNow(date = new Date()) {
   const p = Object.fromEntries(new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Ho_Chi_Minh', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(date).map(x => [x.type, x.value]));
   return `${p.year}-${p.month}-${p.day}T${p.hour}:${p.minute}`;
 }
+// A Hold lasts until 3 days after the due date, whatever day it was pressed: trial 02/11 → due 02/12 → back on 05/12
+// (0.42.1; holds made before counted from the day of the click and are read by this rule too).
+export function holdUntil(due) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(due || '')) return '';
+  const day = new Date(due + 'T00:00:00Z'); day.setUTCDate(day.getUTCDate() + 3); return day.toISOString().slice(0, 10);
+}
 // Family cần xử lý, by group. due: today's list (due today, or back from a Hold); late: due earlier and never
-// handled; held: on hold until until_on; soon: due within 3 days. A Hold counts only for the due date it was made for.
+// handled; held: on hold until holdUntil(due); soon: due within 3 days. A Hold counts only for the due date it was made for.
 export function familyFollowups(state) {
   const current = state.today, rows = state.family_followups || [], out = { due: [], late: [], held: [], soon: [] };
   const gap = (from, to) => Math.round((Date.parse(to + 'T00:00:00Z') - Date.parse(from + 'T00:00:00Z')) / 86400000);
@@ -73,9 +79,9 @@ export function familyFollowups(state) {
     const hold = own.find(r => r.action === 'hold' && r.due_on === due) || null;
     // The time of the Gia hạn / Đổi Family that set the current ngày trial.
     const last = own.filter(r => r.action === 'renew' || r.action === 'switch').sort((a, b) => b.id - a.id)[0];
-    const item = { family, due, hold, at: last && last.acted_at.slice(0, 10) === family.trial_date ? last.acted_at : '' };
+    const item = { family, due, hold, until: hold ? holdUntil(due) : '', at: last && last.acted_at.slice(0, 10) === family.trial_date ? last.acted_at : '' };
     if (due > current) { if (gap(current, due) <= 3) out.soon.push(item); }
-    else if (hold && hold.until_on > current) out.held.push(item);
+    else if (hold && item.until > current) out.held.push(item);
     else if (hold || due === current) out.due.push(item);
     else out.late.push(item);
   }
@@ -84,7 +90,7 @@ export function familyFollowups(state) {
   const oldest = (a, b) => a.due.localeCompare(b.due) || byName(a, b);
   out.due.sort(oldest);
   out.late.sort(oldest);
-  out.held.sort((a, b) => a.hold.until_on.localeCompare(b.hold.until_on) || byName(a, b));
+  out.held.sort((a, b) => a.until.localeCompare(b.until) || byName(a, b));
   out.soon.sort(oldest);
   return out;
 }
