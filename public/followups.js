@@ -4,6 +4,8 @@
 // Gia hạn: ngày trial becomes the time picked (prefilled with now, editable).
 // Đổi Family: a new owner Gmail the same way as Fix lỗi → Đổi sang mail mới, ngày trial = the time picked;
 // password, 2FA, recovery mail and Note of the new owner are typed in the Kho later.
+// Xóa (0.44.0): the Family and its customers go to lưu trữ (restorable), as Xóa hồ sơ in the Family list, and the
+// list stays open.
 import { familyDue, familyFollowups, familyOccupancy, familyRenewalNote, holdUntil, vnNow } from './domain.js';
 import { showInviteMails } from './moves.js';
 
@@ -23,7 +25,8 @@ function tag(item, group, today) {
 function row(ctx, item, group) {
   const { state, escape, btn, copyButton } = ctx, f = item.family, id = `data-id="${f.id}"`;
   const people = familyOccupancy(state.members || [], f.id);
-  const actions = (group === 'held' ? btn('followup-unhold', 'Bỏ hold', 'secondary tiny', `data-hold="${item.hold.id}" title="Hiện lại Family này trong danh sách ngay"`) : '')
+  const actions = btn('followup-delete', 'Xóa', 'danger tiny', `${id} title="Chuyển Family này và khách trong nhóm vào lưu trữ (khôi phục được)"`)
+    + (group === 'held' ? btn('followup-unhold', 'Bỏ hold', 'secondary tiny', `data-hold="${item.hold.id}" title="Hiện lại Family này trong danh sách ngay"`) : '')
     + (group !== 'held' && group !== 'soon' && !item.hold ? btn('followup-hold', 'Hold', 'secondary tiny', `${id} title="Hold đến ${dmy(holdUntil(item.due))} (3 ngày sau hạn ${dmy(item.due)}), rồi hiện lại với tag Đã hold"`) : '')
     + btn('followup-switch', 'Đổi Family', 'secondary tiny', `${id} title="Đổi sang mail chủ mới, đặt ngày trial mới"`)
     + btn('followup-renew', 'Gia hạn', 'primary tiny', `${id} title="Gia hạn: ngày trial mới là thời gian bạn chọn"`);
@@ -115,4 +118,14 @@ export async function followupAction(ctx, action, button) {
   }
   if (action === 'followup-renew') return renew(ctx, f);
   if (action === 'followup-switch') return change(ctx, f);
+  if (action === 'followup-delete') return remove(ctx, f);
+}
+function remove(ctx, f) {
+  const { state, escape } = ctx, customers = (state.members || []).filter(m => m.family_id === f.id).length;
+  ctx.modal(`Xóa ${f.name}?`, `<p><strong>${escape(f.name)}</strong> · ${escape(f.manager_email)}${f.trial_date ? ` · Trial ${dmy(f.trial_date)}` : ''}</p>`
+    + `<p>${customers ? `Family và <strong>${customers} khách</strong> trong nhóm` : 'Family (chưa có khách)'} sẽ chuyển vào lưu trữ và rời danh sách cần xử lý. Dữ liệu và lịch sử được giữ: mở <strong>Khách lưu trữ</strong> để khôi phục khi cần.</p>`,
+  async () => {
+    const result = await ctx.api('families/' + f.id, { method: 'DELETE' });
+    ctx.toast(`Đã xóa ${f.name}${result.customers ? ` và ${result.customers} khách` : ''}: đã chuyển vào lưu trữ.`, 5000);
+  }, 'Xóa Family');
 }
