@@ -1196,6 +1196,15 @@ td[data-column="family"] .plan-text { font-weight: 650; color: var(--ink-strong)
 .trial-archive-table td.trial-archive-key .info-text { white-space: normal; overflow-wrap: anywhere; line-height: 1.4; font-size: 11.5px; color: #475569; }
 .trial-archive-flow { display: block; margin-bottom: 4px; font-weight: 600; }
 .trial-archive .section-heading { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 10px; }
+/* Chọn để xóa (0.40.0): the ✓ Xong accounts of a day, one checkbox each. */
+.trial-pick-all-day { margin: 12px 0 0; font-weight: 650; }
+.trial-pick-list { list-style: none; margin: 8px 0 0; padding: 0; max-height: min(46vh, 420px); overflow: auto; border: 1px solid #e2e8f0; border-radius: 10px; }
+.trial-pick-list li + li { border-top: 1px solid #eef2f7; }
+.trial-pick-item { display: grid; grid-template-columns: auto 1fr; column-gap: 10px; row-gap: 2px; padding: 9px 12px; cursor: pointer; }
+.trial-pick-item:hover { background: #f8fafc; }
+.trial-pick-item input { grid-row: span 2; margin-top: 3px; width: 18px; height: 18px; }
+.trial-pick-mail { font-weight: 650; overflow-wrap: anywhere; }
+.trial-pick-meta { color: #64748b; font-size: 12.5px; overflow-wrap: anywhere; }
 /* Đưa về Kho (0.39.0): on ✓ rows, then a link to the Family in the Kho. */
 .trial-kho-slot:empty { display: none; }
 .trial-mini.trial-kho { padding: 0 9px; color: #1d4ed8; border-color: #c7d7fb; background: #f3f7ff; white-space: nowrap; }

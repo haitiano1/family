@@ -225,7 +225,7 @@ function writeArchive(rows) {
 }
 function archiveList(flow, rows) {
   const list = readArchive(), at = new Date().toISOString(), flowName = trialFlowName(flow); let aid = Math.max(0, ...list.map(r => r.aid)) + 1;
-  for (const r of rows) list.push({ aid: aid++, flow, flow_name: flowName, archived_at: at, email: r.email, password: r.password, recovery: r.recovery, secret: r.secret, extras: r.extras, status: r.status, status_at: r.status_at, note: r.note });
+  for (const r of rows) list.push({ aid: aid++, flow, flow_name: flowName, archived_at: at, email: r.email, password: r.password, recovery: r.recovery, secret: r.secret, extras: r.extras, status: r.status, status_at: r.status_at, note: r.note, ...(r.family_id ? { family_id: r.family_id, kho_at: r.kho_at || '' } : {}) });
   return writeArchive(list);
 }
 function archiveRows(view, rows) {
@@ -250,7 +250,7 @@ export function trialArchiveSection(h) {
   trialTouch();
   const rows = readArchive().sort((a, b) => String(b.archived_at).localeCompare(String(a.archived_at)) || b.aid - a.aid), flows = trialFlows(), shown = rows.slice(0, archiveShown);
   const copy = (value, label, mono = false) => value ? `<div class="info-line"><span class="info-text${mono ? ' trial-archive-mono' : ''}">${escape(value)}</span>${h.copyButton(value, label)}</div>` : '<span class="subtext">—</span>';
-  const state = r => r.status === 'done' ? '<span class="badge green">✓ Xong</span>' : r.status === 'error' ? '<span class="badge red">✗ Lỗi</span>' : '<span class="badge">Chưa làm</span>';
+  const state = r => (r.status === 'done' ? '<span class="badge green">✓ Xong</span>' : r.status === 'error' ? '<span class="badge red">✗ Lỗi</span>' : '<span class="badge">Chưa làm</span>') + (r.family_id ? ' <span class="badge blue">Đã vào Kho</span>' : '');
   const when = at => { const d = new Date(at); return Number.isNaN(d.getTime()) ? '—' : new Intl.DateTimeFormat('vi-VN', { timeZone: ZONE, hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit', year: 'numeric' }).format(d); };
   const table = rows.length
     ? `<div class="table-wrap"><table class="trial-archive-table"><thead><tr><th>GMAIL</th><th>MẬT KHẨU</th><th>KHÓA 2FA</th><th>LUỒNG · TRẠNG THÁI</th><th>NGÀY XÓA</th><th></th></tr></thead><tbody>${shown.map(r => `<tr>`
@@ -280,7 +280,8 @@ export function trialArchiveAction(action, button, h) {
     const rows = readRows(flow);
     if (rows.some(r => r.email.toLowerCase() === row.email.toLowerCase())) { h.toast(`${row.email} đang có trong «${name}», không khôi phục thêm.`, 7000); return; }
     const restored = { id: Math.max(0, ...rows.map(r => r.id)) + 1, email: row.email, password: String(row.password ?? ''), recovery: String(row.recovery ?? ''), secret: String(row.secret ?? ''), extras: Array.isArray(row.extras) ? row.extras.map(String).slice(0, MAX_EXTRAS) : [],
-      status: ['done', 'error'].includes(row.status) ? row.status : '', status_at: ['done', 'error'].includes(row.status) ? String(row.status_at || '') : '', note: String(row.note ?? ''), hidden: false };
+      status: ['done', 'error'].includes(row.status) ? row.status : '', status_at: ['done', 'error'].includes(row.status) ? String(row.status_at || '') : '', note: String(row.note ?? ''), hidden: false,
+      ...(Number.isSafeInteger(row.family_id) && row.family_id > 0 ? { family_id: row.family_id, kho_at: String(row.kho_at || '') } : {}) };
     // Sheet and archive are saved together, all or nothing.
     if (!writeStore(flow, [...rows, restored]) || !writeArchive(list.filter(r => r.aid !== id))) { h.toast(LOCKED_SAVE, 9000); return; }
     h.toast(gone ? `Luồng «${row.flow_name || 'cũ'}» đã xóa nên ${row.email} được khôi phục về cuối danh sách «${name}».` : `Đã khôi phục ${row.email} về cuối danh sách «${name}».`, 7000); h.redraw();
@@ -376,7 +377,7 @@ export function trialGroupText(rows, status) {
 function dayGroup(day, status) {
   const g = trialGroupText(day.rows, status), title = status === 'done' ? '✓ Xong' : '✗ Lỗi';
   if (!g.count) return '';
-  return `<div class="trial-group trial-group-${status}"><div class="trial-group-head"><h4>${title} <b>${g.count}</b></h4><div class="row-actions"><button type="button" class="secondary tiny" data-trial-copy="${status}" data-day="${day.key}">Copy cả dòng</button><button type="button" class="secondary tiny" data-trial-copy="${status}-mail" data-day="${day.key}">Copy Gmail</button>${status === 'error' ? `<button type="button" class="danger tiny" data-trial-drop-errors="${day.key}">Xóa ${g.count} dòng lỗi</button>` : ''}</div></div>`
+  return `<div class="trial-group trial-group-${status}"><div class="trial-group-head"><h4>${title} <b>${g.count}</b></h4><div class="row-actions"><button type="button" class="secondary tiny" data-trial-copy="${status}" data-day="${day.key}">Copy cả dòng</button><button type="button" class="secondary tiny" data-trial-copy="${status}-mail" data-day="${day.key}">Copy Gmail</button>${status === 'error' ? `<button type="button" class="danger tiny" data-trial-drop-errors="${day.key}">Xóa ${g.count} dòng lỗi</button>` : `<button type="button" class="danger tiny" data-trial-drop-done="${day.key}" title="Chọn một hoặc nhiều tài khoản để xóa (vào Mail trial lưu trữ)">Chọn để xóa</button>`}</div></div>`
     + `<textarea readonly wrap="off" spellcheck="false" rows="${Math.min(8, Math.max(2, g.count))}" aria-label="${title} ${escape(day.key)}">${escape(g.lines)}</textarea></div>`;
 }
 function summaryHtml(view) {
@@ -404,6 +405,34 @@ async function copyText(view, text, message) {
     try { buffer.select(); copied = document.execCommand('copy'); } catch { copied = false; } buffer.remove();
   }
   view.ctx.toast(copied ? message : 'Trình duyệt chặn sao chép: chọn chữ trong ô Thống kê rồi dùng Sao chép của máy.', copied ? 2500 : 8000);
+}
+// ✓ Xong of one day: pick one or more accounts to delete. They leave the statistics (and the sheet, if still there)
+// for Khách lưu trữ → Mail trial lưu trữ, restorable; a Family made from one with Đưa về Kho stays in the Kho.
+function dropDone(view, key) {
+  const list = view.rows.filter(r => r.status === 'done' && trialDay(r.status_at) === key).sort((a, b) => a.status_at.localeCompare(b.status_at) || a.id - b.id); if (!list.length) return;
+  const time = at => new Intl.DateTimeFormat('vi-VN', { timeZone: ZONE, hour: '2-digit', minute: '2-digit' }).format(new Date(at));
+  const items = list.map(r => `<li><label class="trial-pick-item"><input type="checkbox" name="pick-${r.id}" value="1" data-trial-day-pick><span class="trial-pick-mail">${escape(r.email)}</span>`
+    + `<span class="trial-pick-meta">✓ lúc ${escape(time(r.status_at))}${r.family_id ? ' · Đã vào Kho' : ''}${r.hidden ? '' : ' · còn trong bảng'}${r.note ? ' · ' + escape(r.note) : ''}</span></label></li>`).join('');
+  view.ctx.modal(`Xóa tài khoản ✓ Xong ngày ${dateText(key)}`,
+    `<p>Chọn một hoặc nhiều tài khoản. Tài khoản đã chọn rời Thống kê (và bảng, nếu còn trong bảng), chuyển vào <strong>Khách lưu trữ → Mail trial lưu trữ</strong> (khôi phục được). Family đã tạo trong Kho giữ nguyên.</p>`
+    + `<label class="check-label trial-pick-all-day"><input type="checkbox" data-trial-day-all> Chọn tất cả (${list.length})</label><ul class="trial-pick-list">${items}</ul>`,
+    async data => {
+      const ids = new Set(Object.keys(data).filter(k => k.startsWith('pick-')).map(k => Number(k.slice(5))));
+      // The rows as they are now (another device may have changed them while the dialog was open).
+      const rows = view.rows.filter(r => ids.has(r.id) && r.status === 'done' && trialDay(r.status_at) === key);
+      if (!rows.length) throw Error('Chọn ít nhất một tài khoản để xóa.');
+      if (!archiveRows(view, rows)) return;
+      const drop = new Set(rows.map(r => r.id)); view.rows = view.rows.filter(r => !drop.has(r.id)); view.selected.clear(); writeRows(view); renderArea(view);
+      view.ctx.toast(`Đã xóa ${rows.length} tài khoản ✓ Xong, nằm trong Mail trial lưu trữ.`, 5000);
+    }, 'Xóa tài khoản đã chọn');
+}
+// In that dialog: Chọn tất cả, and the number on the button.
+function dayPicks(event) {
+  const fields = document.querySelector('#modal-fields'), boxes = [...(fields?.querySelectorAll('[data-trial-day-pick]') || [])], all = fields?.querySelector('[data-trial-day-all]'); if (!boxes.length) return;
+  if (event?.target === all) for (const box of boxes) box.checked = all.checked;
+  const on = boxes.filter(b => b.checked).length;
+  if (all) { all.checked = on === boxes.length; all.indeterminate = on > 0 && on < boxes.length; }
+  const submit = document.querySelector('#modal-form button[type=submit]'); if (submit) submit.textContent = on ? `Xóa ${on} tài khoản` : 'Xóa tài khoản đã chọn';
 }
 function dropErrors(view, key) {
   const list = view.rows.filter(r => r.status === 'error' && trialDay(r.status_at) === key); if (!list.length) return;
@@ -820,6 +849,7 @@ export function mountTrial(container, ctx, flow = '') {
       return;
     }
     const drop = event.target.closest('[data-trial-drop-errors]'); if (drop) return dropErrors(view, drop.dataset.trialDropErrors);
+    const dropOk = event.target.closest('[data-trial-drop-done]'); if (dropOk) return dropDone(view, dropOk.dataset.trialDropDone);
     const remove = event.target.closest('[data-trial-delete]'); if (remove) return deleteRow(view, Number(remove.dataset.trialDelete), remove);
     const edit = event.target.closest('[data-trial-edit]'); if (edit) return editRow(view, Number(edit.dataset.trialEdit));
     const filter = event.target.closest('[data-trial-filter]'); if (filter) { view.filter = filter.dataset.trialFilter; view.selected.clear(); renderArea(view); return; }
@@ -865,6 +895,7 @@ export function mountTrial(container, ctx, flow = '') {
     if (!text.trim()) return;
     event.preventDefault(); addRows(view, text);
   });
+  on(document, 'change', event => { if (event.target.closest?.('#modal-fields') && event.target.matches('[data-trial-day-pick], [data-trial-day-all]')) dayPicks(event); });
   // Other devices and tabs: what they saved shows here (fetched every 15 seconds, and when this tab comes back).
   on(document, 'visibilitychange', () => { if (!document.hidden) trialTouch(true); });
   view.off = trialOnChange((event, detail) => storeEvent(view, event, detail));
