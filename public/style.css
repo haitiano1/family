@@ -1196,6 +1196,17 @@ td[data-column="family"] .plan-text { font-weight: 650; color: var(--ink-strong)
 .trial-archive-table td.trial-archive-key .info-text { white-space: normal; overflow-wrap: anywhere; line-height: 1.4; font-size: 11.5px; color: #475569; }
 .trial-archive-flow { display: block; margin-bottom: 4px; font-weight: 600; }
 .trial-archive .section-heading { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 10px; }
+/* Đưa về Kho (0.39.0): on ✓ rows, then a link to the Family in the Kho. */
+.trial-kho-slot:empty { display: none; }
+.trial-mini.trial-kho { padding: 0 9px; color: #1d4ed8; border-color: #c7d7fb; background: #f3f7ff; white-space: nowrap; }
+.trial-mini.trial-kho:hover { border-color: #93b4f5; background: #e8f0ff; }
+.trial-kho-done { display: inline-flex; align-items: center; height: 28px; padding: 0 10px; border-radius: 999px; border: 1px solid #bfe6cc; background: #ecf8f0; color: #15803d; font-size: 12px; font-weight: 650; white-space: nowrap; text-decoration: none; }
+.trial-kho-done:hover { background: #dcf2e4; }
+.trial-kho-done:focus-visible { outline: 2px solid #2563eb; outline-offset: 1px; }
+.trial-kho-list { margin: 10px 0 0; padding-left: 18px; max-height: 190px; overflow: auto; }
+.trial-kho-list li { margin: 3px 0; overflow-wrap: anywhere; }
+.trial-kho-day { color: #64748b; font-size: 12.5px; }
+.trial-state .trial-kho-slot { margin-left: 2px; }
 /* Nháp trial in the Kho (0.38.0): the save line under the flow switch, and the Kho password form. */
 .trial-sync { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin: 12px 0 0; font-size: 12.5px; color: #4b5d74; }
 .trial-sync-text { display: inline-flex; align-items: center; gap: 7px; }

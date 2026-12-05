@@ -715,6 +715,44 @@ test('Node Nháp trial lives in the Kho: encrypted, versioned saves written all 
  }finally{await f.close();}
 });
 
+test('Node Đưa về Kho: ✓ trial accounts become Families with their info in the Kho, existing ones are not duplicated',async()=>{
+ const f=await fixture();try{const a=f.admin;
+ const client=await vaultTestClient(()=>f.base,undefined),v=client.request,password='Trial-kho-password',key='GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ';
+ await v('vault/trial/to-kho','POST',{service:'youtube',items:[{email:'new@example.com'}]},423);
+ await v('vault/setup','POST',{password,confirm_password:password});
+ const existing=await a('families','POST',{name:'Đã có',manager_email:'has-family@example.com',service:'youtube',trial_date:'2026-11-01'},201);
+ const archived=await a('families','POST',{name:'Đã lưu trữ',manager_email:'archived@example.com'},201);await a('families/'+archived.id,'DELETE');
+ await v('vault/items','POST',{email:'kept@example.com',label:'',note:'Thông tin cũ',password:'Old-pass-1',totp:'',recovery_email:''});
+ await v('vault/trial/to-kho','POST',{service:'bad',items:[{email:'new@example.com'}]},400);await v('vault/trial/to-kho','POST',{service:'youtube',items:[]},400);
+ const journal=(await a('journal')).total;
+ const result=await v('vault/trial/to-kho','POST',{service:'google_one',items:[
+  {email:'New@Example.com',password:'Trial-pass-1',totp:key,recovery_email:'recover@example.com',note:'Ghi chú trial',trial_date:'2026-12-05'},
+  {email:'new@example.com',password:'duplicate in the same batch'},
+  {email:'has-family@example.com',password:'Trial-pass-2',trial_date:'2026-12-05'},
+  {email:'archived@example.com',password:'Trial-pass-3'},
+  {email:'kept@example.com',password:'New-pass-ignored',trial_date:'2026-12-04'},
+  {email:'bad-2fa@example.com',totp:'ABCDEFGHIJKLMNOPQ'},{email:'not-an-email'},{email:'bad-date@example.com',trial_date:'2026-02-30'}]});
+ assert.deepEqual(result.created.map(c=>[c.email,c.kept]),[['new@example.com',false],['kept@example.com',true]]);
+ assert.deepEqual(result.existing.map(e=>[e.email,e.family_id,e.archived,e.kept]),[['has-family@example.com',existing.id,false,false],['archived@example.com',archived.id,true,false]]);
+ assert.deepEqual(result.invalid.map(i=>i.email),['bad-2fa@example.com','not-an-email','bad-date@example.com']);
+ const state=await a('state'),family=email=>state.families.find(x=>x.manager_email===email);
+ assert.deepEqual([family('new@example.com').name,family('new@example.com').service,family('new@example.com').trial_date],['Family new@example.com','google_one','2026-12-05']);
+ assert.equal(family('kept@example.com').trial_date,'2026-12-04');assert.equal(state.families.filter(x=>x.manager_email==='has-family@example.com').length,1);
+ assert.equal(state.families.some(x=>x.manager_email==='archived@example.com'),false);assert.equal(state.families.length,3);
+ const items=new Map((await v('vault/items')).items.map(i=>[i.email,i]));
+ assert.deepEqual([items.get('new@example.com').family_id,items.get('new@example.com').has_password,items.get('new@example.com').has_totp,items.get('new@example.com').recovery_email,items.get('new@example.com').note],[result.created[0].family_id,true,true,'recover@example.com','Ghi chú trial']);
+ assert.equal(items.get('has-family@example.com').family_id,existing.id,'an existing Family gets the Kho info');
+ assert.equal(items.get('kept@example.com').family_id,result.created[1].family_id);assert.equal(items.get('kept@example.com').note,'Thông tin cũ');
+ assert.equal((await v('vault/items/'+items.get('kept@example.com').id)).password,'Old-pass-1','Kho info already there is kept');
+ assert.equal((await v('vault/items/'+items.get('new@example.com').id)).password,'Trial-pass-1');
+ assert.equal(items.has('archived@example.com'),false);assert.equal(items.has('bad-2fa@example.com'),false);
+ const log=await a('journal');assert.equal(log.total,journal+1);assert.ok(log.entries.some(e=>e.action==='Đưa Nháp trial về Kho'));
+ for(const secret of ['Trial-pass-1','Ghi chú trial','recover@example.com',key])assert.equal(JSON.stringify(log).includes(secret),false);
+ // Again: nothing new, the Families are reported as existing.
+ const again=await v('vault/trial/to-kho','POST',{service:'youtube',items:[{email:'new@example.com',password:'x'}]});assert.deepEqual([again.created,again.existing.map(e=>[e.family_id,e.kept])],[[],[[result.created[0].family_id,true]]]);
+ }finally{await f.close();}
+});
+
 test('Node vault updates/rekeys atomically, rejects duplicate/stale/invalid entries and keeps secrets out of journal',async()=>{
  const f=await fixture();try{const a=f.admin;
 

@@ -2,7 +2,7 @@ import {randomBytes,timingSafeEqual} from 'node:crypto';
 import {withAudit,auditLog} from './audit.js';
 import {VAULT_SESSION_MS,validVaultPassword,wrapMaster,unwrapMaster,fingerprint,seal,open,normalizeTotp,totp,totpText} from './vault-crypto.js';
 import {initVaultTrial} from './vault-trial.js';
-export function initVault(db,{fail,email,text,commonPassword='',secure=false}){
+export function initVault(db,{fail,email,text,calendarDate,service,commonPassword='',secure=false}){
   const one=(sql,...args)=>db.prepare(sql).get(...args),run=(sql,...args)=>db.prepare(sql).run(...args),sessionKey=randomBytes(32);
   const trial=initVaultTrial(db,{fail});
   let attempts=0,windowEnd=0;
@@ -34,6 +34,37 @@ export function initVault(db,{fail,email,text,commonPassword='',secure=false}){
   }
   function insert(item,key){const now=new Date().toISOString(),family=familyFor(item.email),id=Number(run('INSERT INTO vault_items(payload,revision,created_at,updated_at,family_id) VALUES (?,0,?,?,?)','',now,now,family?.id||null).lastInsertRowid);run('UPDATE vault_items SET payload=? WHERE id=?',JSON.stringify(seal(JSON.stringify(item),key,'family-vault-item-v1:'+id)),id);return id;}
   const mutate=(action,operation)=>withAudit(db,action,operation);
+  // Nháp trial → Kho (0.39.0): each ✓ trial account becomes a new Family (mail chủ = the Gmail, ngày trial = the day
+  // of ✓, name "Family <Gmail>", the chosen service) and its password, 2FA, mail khôi phục and note go into the Kho,
+  // linked to that Family. A Gmail that already has a Family gets no second one, only its Kho info; an archived
+  // Family is left alone; Kho info already saved for a Gmail is kept. Invalid rows are reported and skipped; the
+  // rest is written in one step.
+  async function trialToKho(data,key){
+    if(!Array.isArray(data.items)||!data.items.length||data.items.length>200)fail('Chọn từ 1 đến 200 tài khoản để đưa về Kho.');
+    const product=service(data.service);
+    return await mutate('Đưa Nháp trial về Kho',()=>{
+      const records=new Map(db.prepare('SELECT * FROM vault_items').all().map(row=>[read(row,key).email,row])),now=new Date().toISOString();
+      const created=[],existing=[],invalid=[],seen=new Set();
+      for(const raw of data.items){
+        let address,item,trial;
+        try{if(!raw||typeof raw!=='object'||Array.isArray(raw))fail('Thông tin không hợp lệ.');address=email(raw.email);item=fields({email:address,label:'',note:raw.note??'',password:raw.password??'',totp:raw.totp??'',recovery_email:raw.recovery_email??''});trial=calendarDate(raw.trial_date??'');}
+        catch(error){invalid.push({email:String(raw?.email??'').trim().slice(0,254),error:error.message});continue;}
+        if(seen.has(address))continue;seen.add(address);
+        const account=one('SELECT id FROM accounts WHERE email=?',address),family=account?one('SELECT id,archived_at FROM families WHERE manager_id=?',account.id):null;
+        if(family?.archived_at){existing.push({email:address,family_id:family.id,archived:true,kept:false});continue;}
+        let familyId=family?.id;
+        if(!family){const manager=account?.id??Number(run('INSERT INTO accounts(email,note,created_at) VALUES (?,?,?)',address,'',now).lastInsertRowid);familyId=Number(run('INSERT INTO families(name,manager_id,service,note,created_at,trial_date) VALUES (?,?,?,?,?,?)',`Family ${address}`.slice(0,200),manager,product,'',now,trial).lastInsertRowid);}
+        // Kho info: saved (linked to the Family) unless the Kho already has some for this Gmail, which stays as it is.
+        const record=records.get(address);
+        if(!record)insert(item,key);
+        else if(!record.family_id)run('UPDATE vault_items SET family_id=?,revision=revision+1,updated_at=? WHERE id=?',familyId,now,record.id);
+        (family?existing:created).push({email:address,family_id:familyId,archived:false,kept:!!record});
+      }
+      const saved=created.length+existing.filter(e=>!e.archived).length;
+      if(saved)auditLog(db,`Cá nhân: đưa ${saved} tài khoản từ Nháp trial về Kho, tạo ${created.length} Family`);
+      return {ok:true,created,existing,invalid};
+    });
+  }
   return async function route(req,res,path,data={}){
     const method=req.method,config=meta();
     if(method==='GET'&&path==='/api/vault/status'){const auth=authorize(req);return {configured:!!config,unlocked:!!auth,session_expires:auth?.expires||null};}
@@ -47,6 +78,7 @@ export function initVault(db,{fail,email,text,commonPassword='',secure=false}){
       // Nháp trial (Tiện ích): encrypted documents shared by every device that opens the Kho; no journal entry per save.
       if(method==='POST'&&path==='/api/vault/trial/sync')return {...trial.sync(data,auth.key),session_expires:auth.expires,server_time:Date.now()};
       if(method==='POST'&&path==='/api/vault/trial/save')return {...trial.save(data,auth.key),session_expires:auth.expires,server_time:Date.now()};
+      if(method==='POST'&&path==='/api/vault/trial/to-kho')return await trialToKho(data,auth.key);
       if(method==='POST'&&path==='/api/vault/import/preview'){const rows=importItems(data,auth.key,true),updated=rows.filter(r=>r.record).length;return {count:rows.length,created:rows.length-updated,updated,items:rows.map(({line,item:i,record,family})=>({line,email:i.email,label:i.label,trial_date:family?.trial_date||'',note:i.note,recovery_email:i.recovery_email,has_password:!!i.password,has_totp:!!i.totp.secret,action:record?'update':'create',expected_id:record?.id??null,expected_revision:record?.revision??null,expected_created_at:record?.created_at??null,expected_family_id:family?.id??null}))};}
       if(method==='POST'&&path==='/api/vault/import')return await mutate('Nhập hàng loạt kho tài khoản',()=>{const rows=importItems(data,auth.key),updated=rows.filter(r=>r.record).length,ids=rows.map(({item,record})=>{if(!record)return insert(item,auth.key);run('UPDATE vault_items SET payload=?,updated_at=?,revision=revision+1 WHERE id=?',JSON.stringify(seal(JSON.stringify(item),auth.key,'family-vault-item-v1:'+record.id)),new Date().toISOString(),record.id);return record.id;});auditLog(db,`Cá nhân: nhập hàng loạt kho, thêm ${ids.length-updated}, cập nhật ${updated} hồ sơ đã mã hóa`);return {ok:true,count:ids.length,created:ids.length-updated,updated,ids};});
       if(method==='GET'&&path==='/api/vault/items'){await bindLinks(auth.key);const now=Date.now();return {items:db.prepare('SELECT * FROM vault_items ORDER BY id DESC').all().map(row=>{const item=read(row,auth.key);return {id:row.id,family_id:row.family_id,family_id:row.family_id,revision:row.revision,created_at:row.created_at,updated_at:row.updated_at,email:item.email,label:item.label,note:item.note||'',recovery_email:item.recovery_email,has_password:!!item.password,has_totp:!!item.totp.secret,totp_key:totpText(item.totp,item.email),...totp(item.totp,now)};}),server_time:now,session_expires:auth.expires};}

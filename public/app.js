@@ -141,7 +141,7 @@ function draw() {
   if(page==='statistics'){unmountVault();unmountTrial();mountStatistics($('#main'),{today:state.today,api,customerInfo});return;}
   unmountStatistics();
   // Nháp trial keeps its own data (in the Kho, see trial-store.js) and its own refresh; the 10-second refresh leaves it alone.
-  if(page==='trial'){unmountVault();mountTrial($('#main'),{toast,modal,input},id);return;}
+  if(page==='trial'){unmountVault();mountTrial($('#main'),{toast,modal,input,sheetSync:queueSheetSync},id);return;}
   unmountTrial();
   if(page==='vault'){mountVault($('#main'),{familyId:Number(id),families:state.families,members:state.members,issues:state.issues,getFamilyContext:()=>({families:state.families,members:state.members,issues:state.issues}),refreshFamilyContext:()=>refresh(false),toast});return;}
   unmountVault();

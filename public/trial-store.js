@@ -19,18 +19,20 @@ const PULL_EVERY = 15000, RETRY_AFTER = 8000, BATCH_BYTES = 6 * 1024 * 1024, BAT
 
 // ---------- Rows ----------
 // One account of a sheet, cleaned as the sheets were always read (anything else in a row is dropped).
+// family_id and kho_at (0.39.0): the account went to the Kho with Đưa về Kho, as that Family.
 export function trialRow(r) {
   if (!r || typeof r.email !== 'string' || !Number.isSafeInteger(r.id)) return null;
   const status = ['done', 'error'].includes(r.status) ? r.status : '';
   return { id: r.id, email: r.email, password: String(r.password ?? ''), recovery: String(r.recovery ?? ''), secret: String(r.secret ?? ''),
     extras: Array.isArray(r.extras) ? r.extras.map(String).slice(0, TRIAL_MAX_EXTRAS) : [], status, status_at: status && typeof r.status_at === 'string' ? r.status_at : '',
-    note: String(r.note ?? '').slice(0, TRIAL_NOTE_MAX), hidden: !!status && r.hidden === true };
+    note: String(r.note ?? '').slice(0, TRIAL_NOTE_MAX), hidden: !!status && r.hidden === true,
+    ...(Number.isSafeInteger(r.family_id) && r.family_id > 0 ? { family_id: r.family_id, kho_at: typeof r.kho_at === 'string' ? r.kho_at : '' } : {}) };
 }
 export const trialRows = list => Array.isArray(list) ? list.map(trialRow).filter(Boolean) : [];
 export const trialArchiveRows = list => Array.isArray(list) ? list.filter(r => r && typeof r.email === 'string' && Number.isSafeInteger(r.aid) && typeof r.flow === 'string') : [];
 
 // ---------- Merging what two devices did (pure) ----------
-const ROW_FIELDS = ['email', 'password', 'recovery', 'secret', 'extras', 'status', 'status_at', 'note', 'hidden'];
+const ROW_FIELDS = ['email', 'password', 'recovery', 'secret', 'extras', 'status', 'status_at', 'note', 'hidden', 'family_id', 'kho_at'];
 const ARCHIVE_FIELDS = ['flow', 'flow_name', 'archived_at', 'email', 'password', 'recovery', 'secret', 'extras', 'status', 'status_at', 'note'];
 const same = (a, b) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
 const unchanged = (a, b, fields) => fields.every(f => same(a[f], b[f]));
@@ -323,6 +325,11 @@ export async function trialUnlock(password) {
   session(await call('unlock', { password }));
   await run(reopen).catch(error => { if (error?.locked) lock(); else { status = 'failed'; message = error.message; emit('failed', message); } throw error; });
   channel?.postMessage('opened');
+}
+// Đưa về Kho (0.39.0): ✓ accounts become Families with their sign-in info in the Kho (see trialToKho in vault.js).
+export async function trialToKho(payload) {
+  try { return await call('trial/to-kho', payload); }
+  catch (error) { if (error?.locked) lock(); throw error; }
 }
 // Khóa Kho from Nháp trial: saves what is waiting first, then locks the Kho for every page and tab.
 export async function trialLock() {
