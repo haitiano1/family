@@ -1,9 +1,5 @@
-**Xem trước khi thêm vào Nháp trial:** trong **Dán danh sách**, gõ xong rồi bấm **Thêm chữ đã gõ vào bảng**, web mở hộp thoại **Xem trước: N tài khoản** thay vì thêm ngay.
+**Nút Xóa trong Family cần xử lý:** mỗi Family trong **Tổng quan → Family cần xử lý** có thêm nút **Xóa**, ở mọi nhóm: cần xử lý hôm nay, quá hạn, đang hold, sắp đến hạn. Nút nằm đầu hàng nút, xa nút Gia hạn để tránh bấm nhầm.
 
-- Bảng xem trước liệt kê từng tài khoản: Gmail, mật khẩu, mail khôi phục, 2FA (chỉ hiện cột có dữ liệu), để kiểm tra web tách cột đúng chưa.
-- Các dòng không thêm cũng được liệt kê kèm lý do: không có Gmail, đã có trong bảng, đã có trong Thống kê (✓ Xong / ✗ Lỗi), trùng dòng phía trên.
-- Bấm **Thêm N tài khoản** mới thêm vào bảng và xóa chữ trong ô. Bấm **Hủy** thì không thêm gì, chữ trong ô giữ nguyên để sửa.
-
-Dán bằng Ctrl+V và kéo thả file .txt vẫn thêm ngay như trước.
+Bấm Xóa sẽ hiện hộp thoại xác nhận ghi tên Family, mail chủ, ngày trial và số khách trong nhóm. Bấm **Xóa Family** thì Family và khách trong nhóm chuyển vào lưu trữ, giống «Xóa hồ sơ» ở danh sách Family. Dữ liệu và lịch sử được giữ, khôi phục được trong **Khách lưu trữ**. Trang vẫn ở Tổng quan và danh sách cập nhật ngay.
 
 Dùng Cập nhật một chạm. Dữ liệu cũ giữ nguyên.
