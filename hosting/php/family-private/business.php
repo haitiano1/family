@@ -17,6 +17,23 @@ function transferMember(PDO $db,int $id,array $d): array {
         return ['ok'=>true,'member_id'=>$m['id'],'family_id'=>$f['id'],'family_name'=>$f['name'],'manager_email'=>$f['email'],'removed_cases'=>$removed];
     });
 }
+// Chuyển Family from the Family page (0.41.0), as transfer.many in transfer.js: several customers of one Family to
+// another in one step; each is checked and moved as a single transfer, all in one transaction (all move or none does).
+function transferMembers(PDO $db,array $d): array {
+    if(!is_array($d['members']??null)||!array_is_list($d['members'])||!$d['members']||count($d['members'])>50)fail('Chọn từ 1 đến 50 khách để chuyển.');
+    if(!is_int($d['source_family_id']??null)||$d['source_family_id']<=0)fail('Thiếu thông tin khách để chuyển Family.');
+    return transaction($db,function()use($db,$d){
+        $ids=[];$moved=[];$removed=0;$result=null;
+        foreach($d['members'] as $item){
+            if(!is_array($item)||!is_int($item['id']??null)||!is_int($item['revision']??null)||!is_string($item['expected_email']??null))fail('Thiếu thông tin khách để chuyển Family.');
+            if(isset($ids[$item['id']]))fail('Mỗi khách chỉ chọn một lần.');$ids[$item['id']]=true;
+            try{$result=transferMember($db,$item['id'],['family_id'=>$d['family_id']??null,'expected_manager_email'=>$d['expected_manager_email']??'','expected_family_id'=>$d['source_family_id'],'revision'=>$item['revision'],'expected_email'=>$item['expected_email']]);}
+            catch(FamilyError $e){if(count($d['members'])>1&&$e->status<500)throw new FamilyError($item['expected_email'].': '.$e->getMessage(),$e->status);throw $e;}
+            $moved[]=$item['expected_email'];$removed+=$result['removed_cases'];
+        }
+        return ['ok'=>true,'family_id'=>$result['family_id'],'family_name'=>$result['family_name'],'manager_email'=>$result['manager_email'],'moved'=>$moved,'removed_cases'=>$removed];
+    });
+}
 function pendingPayment(array $m): bool {return !in_array($m['renewal_status'],['paid','declined'],true)&&(in_array($m['renewal_status'],['awaiting_payment','partial'],true)||$m['expiry_status']==='expired');}
 function recordNewPurchase(PDO $db,int $id): void {
     q($db,"INSERT INTO new_purchase_history(member_id,email,customer_name,contact,family_name,joined_at,expires_at,plan_months,payment_status,amount,note,created_at) SELECT m.id,m.email,m.customer_name,m.contact,f.name,m.joined_at,m.expires_at,m.plan_months,m.payment_status,m.amount,m.note,? FROM members m JOIN families f ON f.id=m.family_id WHERE m.id=? AND m.membership_status='new' AND NOT EXISTS(SELECT 1 FROM new_purchase_history h WHERE h.member_id=m.id)",[stamp(),$id]);

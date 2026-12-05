@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { transferFamilyMatches } from '../domain.js';
+import { execFileSync } from 'node:child_process';
+import path from 'node:path';
 
 // Made-up Families only.
 const families = [
@@ -27,4 +29,8 @@ test('Chuyển Family finds a Family from part of its mail, not only the full ad
   assert.equal(transferFamilyMatches(families, 'nguon.demo', 1).count, 0);
   assert.equal(transferFamilyMatches(families, '', 1).matches.length, 5);
   assert.equal(pick(''), null);
+});
+
+test('PHP Chuyển Family moves several customers of one Family in one step, or none of them', () => {
+  assert.equal(execFileSync('php', [path.join(import.meta.dirname, 'transfer-family-sqlite.php')], { encoding: 'utf8' }).trim(), 'ok');
 });

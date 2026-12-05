@@ -194,6 +194,7 @@ async function handle(req, res) {
     if (['PATCH','DELETE'].includes(req.method) && /^\/api\/renewal-history\/\d+$/.test(url.pathname)) { const id = Number(url.pathname.split('/').pop()); return send(res,200,req.method==='PATCH'?historyEdits.editRenewal(id,await body(req)):historyEdits.deleteRenewal(id)); }
     if (['PATCH','DELETE'].includes(req.method) && /^\/api\/new-purchases\/\d+$/.test(url.pathname)) { const id = Number(url.pathname.split('/').pop()); return send(res,200,req.method==='PATCH'?historyEdits.editPurchase(id,await body(req)):historyEdits.deletePurchase(id)); }
     if (req.method === 'POST' && /^\/api\/members\/\d+\/payment$/.test(url.pathname)) return send(res,200,historyEdits.recordPayment(Number(url.pathname.split('/')[3]),await body(req)));
+    if(req.method==='POST'&&url.pathname==='/api/members/transfer'){const result=transferMember.many(await body(req));lookup.autoAssign(result.family_id);return send(res,200,result);}
     if(req.method==='POST'&&/^\/api\/members\/\d+\/transfer$/.test(url.pathname)){const id=Number(url.pathname.split('/')[3]),result=transferMember(id,await body(req)),moved=db.prepare('SELECT family_id FROM members WHERE id=?').get(id);if(moved)lookup.autoAssign(moved.family_id);return send(res,200,result);}
     if (req.method === 'GET' && /^\/api\/members\/\d+\/renewal-history$/.test(url.pathname)) {
       const id = Number(url.pathname.split('/')[3]);

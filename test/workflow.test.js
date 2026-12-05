@@ -641,6 +641,47 @@ test('Node transfers roll back member/case writes and serialize competing moves 
  }finally{await f.close();}
 });
 
+test('Node Chuyển Family from the Family page moves several customers in one journal entry, or none of them',async()=>{
+ const f=await fixture();try{const a=f.admin;
+
+ const source=await transferFamily(a,{name:'Nguồn',manager_email:'nguon@example.com'}),target=await transferFamily(a,{name:'Nhận',manager_email:'nhan@example.com'});
+ const add=async(family,email,extra={})=>(await a('members','POST',{family_id:family.id,email,...extra},201)).id;
+ const k1=await add(source,'khach1@example.com'),k2=await add(source,'khach2@example.com'),k3=await add(source,'khach3@example.com',{membership_status:'invited'}),stays=await add(source,'o-lai@example.com'),dup=await add(source,'trung@example.com');
+ for(const n of [1,2,3])await add(target,`co-san${n}@example.com`);await add(target,'trung@example.com');
+ const familyCase=await a('issues','POST',{family_id:source.id,title:'Lỗi của nhóm'},201);await a('issues/'+familyCase.id,'PATCH',{status:'done',revision:0,resolution:'keep'});const memberCase=await a('issues','POST',{family_id:source.id,target_type:'member',target_id:k1,title:'Lỗi của khách 1'},201);
+ let state=await a('state');const pick=id=>{const m=state.members.find(m=>m.id===id);return {id:m.id,revision:m.renewal_revision,expected_email:m.email};};
+ const payload=(list,extra={})=>({family_id:target.id,expected_manager_email:target.manager_email,source_family_id:source.id,members:list,...extra});
+ const unchanged=async count=>{const now=await a('state');assert.equal(now.members.filter(m=>m.family_id===source.id).length,5);assert.equal(now.members.filter(m=>m.family_id===target.id).length,4);assert.ok(now.issues.some(i=>i.id===memberCase.id));assert.equal((await a('journal')).total,count);};
+ let count=(await a('journal')).total;
+
+ // Bad requests are refused before anything moves.
+ assert.match((await a('members/transfer','POST',payload([]),400)).error,/1 đến 50/);
+ await a('members/transfer','POST',payload(Array.from({length:51},(_,i)=>({id:i+1,revision:0,expected_email:`x${i}@example.com`}))),400);
+ assert.match((await a('members/transfer','POST',payload([pick(k1),pick(k1)]),400)).error,/một lần/);
+ await a('members/transfer','POST',{...payload([pick(k1)]),source_family_id:'1'},400);await a('members/transfer','POST',payload([{id:k1,expected_email:'khach1@example.com'}]),400);
+ assert.match((await a('members/transfer','POST',payload([pick(k1)],{family_id:source.id,expected_manager_email:source.manager_email}),400)).error,/đã ở Family này/);await a('members/transfer','POST',payload([pick(k1)],{expected_manager_email:'cu@example.com'}),409);
+ await unchanged(count);
+ // One stale customer (edited while the dialog was open) or one mail already in the receiving Family: the whole step is
+ // refused, the customers checked before it included, and the message names that customer.
+ assert.match((await a('members/transfer','POST',payload([pick(k1),{...pick(k2),revision:99}]),409)).error,/^khach2@example\.com: Hồ sơ khách đã thay đổi/);
+ assert.match((await a('members/transfer','POST',payload([pick(k1),pick(k2),pick(dup)]),409)).error,/^trung@example\.com: Email khách đã có trong Family nhận khách/);
+ assert.match((await a('members/transfer','POST',payload([pick(stays)],{source_family_id:target.id}),409)).error,/^Hồ sơ khách đã thay đổi/);
+ await unchanged(count);
+
+ // Success: three customers move together (above five is accepted, like a single move); the customer case goes, the Family case stays.
+ const guards=[k1,k2,k3].map(pick),result=await a('members/transfer','POST',payload(guards));
+ assert.equal(result.family_id,target.id);assert.equal(result.family_name,'Nhận');assert.deepEqual(result.moved,['khach1@example.com','khach2@example.com','khach3@example.com']);assert.equal(result.removed_cases,1);
+ state=await a('state');assert.deepEqual(state.members.filter(m=>m.family_id===source.id).map(m=>m.id).sort((x,y)=>x-y),[stays,dup]);assert.equal(state.members.filter(m=>m.family_id===target.id).length,7);
+ assert.equal(state.members.find(m=>m.id===k3).membership_status,'invited');assert.equal(state.issues.some(i=>i.id===memberCase.id),false);assert.equal(state.issues.find(i=>i.id===familyCase.id).family_id,source.id);
+ const journal=await a('journal?category=transfer');assert.equal((await a('journal')).total,count+1);const event=journal.entries[0];assert.equal(event.action,'Chuyển Family');
+ for(const mail of result.moved)assert.match(event.message,new RegExp(mail.replace(/[.]/g,'\\.')+' từ Nguồn \\(nguon@example\\.com\\) sang Nhận \\(nhan@example\\.com\\)'));
+ const details=await a('journal/audit/'+event.id);assert.equal(details.changes.filter(c=>c.table==='members').length,3);assert.ok(details.changes.some(c=>c.table==='issues'&&c.id===memberCase.id&&c.after===null));
+ // The same dialog sent again is stale.
+ await a('members/transfer','POST',payload(guards),409);assert.equal((await a('journal')).total,count+1);
+
+ }finally{await f.close();}
+});
+
 async function vaultTestClient(baseGetter,websitePassword){
  const cookies=new Map();
  const request=async(endpoint,method='GET',data,status=200,extra={})=>{
