@@ -1,3 +1,7 @@
+# 0.44.0 — Nút Xóa trong Family cần xử lý
+
+Dùng **Cập nhật một chạm**. Không đổi cấu trúc dữ liệu. Mỗi Family trong **Tổng quan → Family cần xử lý** có nút **Xóa**: sau khi xác nhận, Family và khách trong nhóm chuyển vào lưu trữ (khôi phục được), giống «Xóa hồ sơ» ở danh sách Family.
+
 # 0.43.0 — Xem trước khi thêm tài khoản vào Nháp trial
 
 Dùng **Cập nhật một chạm**. Không đổi cấu trúc dữ liệu. Nút **Thêm chữ đã gõ vào bảng** (Nháp trial → Dán danh sách) mở hộp thoại xem trước: số tài khoản sẽ thêm, danh sách theo cột và các dòng bị bỏ qua kèm lý do. Bấm **Thêm N tài khoản** mới thêm vào bảng.
