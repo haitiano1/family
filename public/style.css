@@ -83,6 +83,14 @@ header, .app-header { min-height: 78px; padding: 15px 32px; background: rgb(255 
 .header-more > summary::-webkit-details-marker, .header-tools > summary::-webkit-details-marker { display: none; }
 .header-more-list, .header-tools-list { position: absolute; top: calc(100% + 8px); right: 0; z-index: 50; display: grid; gap: 6px; min-width: 215px; padding: 10px; border: 1px solid var(--border); border-radius: 13px; background: white; box-shadow: 0 12px 35px rgb(24 48 87 / 13%); }
 .header-more-list button, .header-tools-list button { text-align: left; }
+/* Chế độ tối (0.42.0): the switch in the header; theme.js sets aria-checked and the tooltip. */
+.theme-switch { flex-shrink: 0; display: inline-flex; align-items: center; gap: 8px; min-height: 40px; padding: 6px 8px 6px 11px; border: 1px solid var(--border); border-radius: 999px; background: var(--surface); color: var(--ink); font-size: 12px; font-weight: 650; cursor: pointer; }
+.theme-switch:hover { border-color: var(--border-strong); }
+.theme-switch svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linejoin: round; }
+.theme-switch-track { position: relative; width: 34px; height: 20px; border-radius: 999px; background: #c5d1e2; transition: background .18s ease; }
+.theme-switch-thumb { position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgb(16 36 66 / 30%); transition: transform .18s ease; }
+.theme-switch[aria-checked="true"] .theme-switch-track { background: var(--blue); }
+.theme-switch[aria-checked="true"] .theme-switch-thumb { transform: translateX(14px); }
 .runtime { display: flex; align-items: center; gap: 8px; }
 .runtime i { width: 7px; height: 7px; border-radius: 50%; background: #1d9f72; box-shadow: 0 0 0 3px #e7f7ef; }
 .session { display: flex; align-items: center; gap: 12px; }
