@@ -1,3 +1,7 @@
+# 0.39.0 — Nháp trial: Đưa về Kho
+
+Dùng **Cập nhật một chạm**. Không đổi cấu trúc dữ liệu. Trong Nháp trial, các dòng đã ✓ có nút **Đưa về Kho**; chọn nhiều dòng thì dùng nút **Đưa về Kho (N)** trên bảng. Mỗi tài khoản thành một Family mới (mail chủ là Gmail, ngày trial là ngày ✓), kèm mật khẩu, 2FA, mail khôi phục và ghi chú trong Kho tài khoản. Mỗi lần đưa có một dòng trong Nhật ký.
+
 # 0.38.0 — Nháp trial dùng chung máy tính và điện thoại, khóa bằng mật khẩu Kho
 
 Dùng **Cập nhật một chạm**. Thêm bảng `vault_trial` (tự tạo khi mở web lần đầu sau cập nhật, không đổi dữ liệu cũ) và file `public_html/trial-store.js`. Nháp trial được mã hóa bằng khóa của Kho tài khoản nên cần đã có mật khẩu Kho. Sau khi cập nhật, mở Nháp trial **trên máy tính đang có dữ liệu** và nhập mật khẩu Kho: dữ liệu trình duyệt đó đang giữ được đưa vào Kho một lần rồi mới xóa khỏi trình duyệt. Sao lưu có thêm Nháp trial (mã hóa); file sao lưu cũ vẫn khôi phục được.

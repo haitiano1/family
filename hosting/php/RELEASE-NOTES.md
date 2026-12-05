@@ -1,7 +1,7 @@
-**Nháp trial** giờ lưu trong **Kho**, mã hóa bằng mật khẩu Kho (mật khẩu của Kho tài khoản), không còn nằm riêng trên từng trình duyệt. Máy tính và điện thoại mở Kho là thấy cùng các luồng, bảng, Thống kê theo ngày và Mail trial lưu trữ; thay đổi ở máy này hiện ở máy kia sau vài giây, hoặc ngay khi quay lại tab.
+Trong **Nháp trial**, các tài khoản đã ✓ giờ **Đưa về Kho** được: mỗi dòng có nút riêng ngay cạnh ✓/✗; chọn nhiều dòng thì dùng nút **Đưa về Kho (N)** trên bảng.
 
-Lần đầu mở Nháp trial trên máy tính đang có dữ liệu: nhập mật khẩu Kho, dữ liệu trình duyệt đó đang giữ được đưa vào Kho một lần (Gmail đã có thì bỏ qua) rồi mới xóa khỏi trình duyệt. Hai máy sửa cùng lúc thì được gộp lại, không mất dòng nào.
+Mỗi tài khoản thành một **Family mới**: mail chủ là Gmail, ngày trial là ngày ✓, tên «Family + Gmail» (đổi được ở mục Family), dịch vụ chọn trong hộp thoại (web nhớ lựa chọn cho từng luồng). Mật khẩu, 2FA, mail khôi phục và ghi chú lưu vào **Kho tài khoản**; các cột khác, mail khôi phục sai dạng hay khóa 2FA không đọc được thì chuyển vào ghi chú, không mất gì.
 
-Mỗi máy mở Kho một lần là dùng được; Kho tự khóa sau 30 phút như Kho tài khoản (mở ở Nháp trial hay ở Kho tài khoản đều được). Dưới tên luồng có dòng **Đã lưu trong Kho · Kho tự khóa lúc …** và nút **Khóa Kho**. Sao lưu có thêm Nháp trial (dạng mã hóa).
+Gmail đã có Family thì không tạo thêm, chỉ lưu thông tin vào Kho; thông tin Kho đã có thì giữ nguyên. Dòng đã đưa hiện **Đã vào Kho**, bấm vào là mở đúng tài khoản đó trong Kho.
 
 Dùng Cập nhật một chạm. Dữ liệu cũ giữ nguyên.
