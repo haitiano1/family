@@ -1,3 +1,7 @@
+# 0.42.1 — Hold tính 3 ngày từ ngày đến hạn
+
+Dùng **Cập nhật một chạm**. Không đổi cấu trúc dữ liệu. Trong **Tổng quan → Family cần xử lý**, Hold giữ đến 3 ngày sau ngày đến hạn (1 tháng sau ngày trial), không tính từ ngày bấm nữa: trial 02/11 → đến hạn 02/12 → hold đến 05/12. Các lượt hold đã bấm trước đó cũng được tính lại theo cách này.
+
 # 0.42.0 — Chế độ tối từ 22:00 đến 7:00
 
 Dùng **Cập nhật một chạm**. Không đổi cấu trúc dữ liệu. Thêm hai file giao diện `public_html/dark.css` và `public_html/theme.js` (có sẵn trong gói cập nhật). Từ 22:00 đến 7:00 trang quản lý tự chuyển nền tối; công tắc **Tối** cạnh **Tiện ích** để tắt hoặc bật tay. Trang tra cứu của khách và CTV giữ giao diện sáng.
