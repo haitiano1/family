@@ -441,6 +441,14 @@
 :where(html[data-theme="dark"]) .trial-pick-list li + li, :where(html[data-theme="dark"]) .pick-list li + li { border-top: 1px solid #23334b; }
 :where(html[data-theme="dark"]) .trial-pick-item:hover, :where(html[data-theme="dark"]) .pick-item:hover { background: #19212e; }
 :where(html[data-theme="dark"]) .trial-pick-meta, :where(html[data-theme="dark"]) .pick-meta { color: #8e9fb7; }
+:where(html[data-theme="dark"]) .trial-preview-wrap { border: 1px solid #27364f; }
+:where(html[data-theme="dark"]) .trial-preview th { color: #a9bad1; background: #19212e; border-bottom: 1px solid #27364f; }
+:where(html[data-theme="dark"]) .trial-preview td { border-bottom: 1px solid #23334b; color: var(--ink); }
+:where(html[data-theme="dark"]) .trial-preview tr:last-child td { border-bottom: 0; }
+:where(html[data-theme="dark"]) .trial-preview .trial-preview-no { color: #94a3b8; }
+:where(html[data-theme="dark"]) .trial-preview .trial-preview-empty { color: #b6c2d2; }
+:where(html[data-theme="dark"]) .trial-preview-skip { border: 1px solid #423820; background: #18202e; }
+:where(html[data-theme="dark"]) .trial-preview-skip ul { color: #c2af85; }
 :where(html[data-theme="dark"]) #transfer-family-preview.is-over { border-color: #443a23; color: #db9e5d; background: #29200c; }
 :where(html[data-theme="dark"]) .trial-mini.trial-kho { color: #8badf3; border-color: #2a3a62; background: #1a2230; }
 :where(html[data-theme="dark"]) .trial-mini.trial-kho:hover { border-color: #324774; background: #1d2637; }

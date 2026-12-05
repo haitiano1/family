@@ -1,3 +1,7 @@
+# 0.43.0 — Xem trước khi thêm tài khoản vào Nháp trial
+
+Dùng **Cập nhật một chạm**. Không đổi cấu trúc dữ liệu. Nút **Thêm chữ đã gõ vào bảng** (Nháp trial → Dán danh sách) mở hộp thoại xem trước: số tài khoản sẽ thêm, danh sách theo cột và các dòng bị bỏ qua kèm lý do. Bấm **Thêm N tài khoản** mới thêm vào bảng.
+
 # 0.42.1 — Hold tính 3 ngày từ ngày đến hạn
 
 Dùng **Cập nhật một chạm**. Không đổi cấu trúc dữ liệu. Trong **Tổng quan → Family cần xử lý**, Hold giữ đến 3 ngày sau ngày đến hạn (1 tháng sau ngày trial), không tính từ ngày bấm nữa: trial 02/11 → đến hạn 02/12 → hold đến 05/12. Các lượt hold đã bấm trước đó cũng được tính lại theo cách này.

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { randomBytes } from 'node:crypto';
-import { parseTrialText, secretKey, totpCode, trialDays, trialGroupText, trialDay, trialMoveRows, trialFlowsFrom, trialSlug, trialKhoItem, TRIAL_CUSTOM_MAX } from '../public/trial.js';
+import { parseTrialText, trialImportPlan, secretKey, totpCode, trialDays, trialGroupText, trialDay, trialMoveRows, trialFlowsFrom, trialSlug, trialKhoItem, TRIAL_CUSTOM_MAX } from '../public/trial.js';
 import { trialRows } from '../public/trial-store.js';
 import { normalizeTotp } from '../vault-crypto.js';
 import { totp } from '../vault-crypto.js';
@@ -39,6 +39,27 @@ test('Nháp trial reads every account line into the right columns', () => {
   assert.equal(secretKey('ggrk d3av cynm 5y7c jo4r fojw ppnn ieun'), 'GGRKD3AVCYNM5Y7CJO4RFOJWPPNNIEUN');
   assert.equal(secretKey('karlborij3881'), '', 'a password is not a key');
   assert.equal(secretKey('123456'), '', 'a 6-digit code is not a key');
+});
+
+test('Thêm chữ đã gõ vào bảng: the preview lists what will be added and why each other line is left out', () => {
+  const existing = [
+    { id: 1, email: 'co.san@gmail.com', status: '', status_at: '' },
+    { id: 2, email: 'Da.Xong@gmail.com', status: 'done', status_at: '2026-12-04T03:00:00.000Z' },
+    { id: 3, email: 'loi@gmail.com', status: 'error', status_at: '2026-12-05T16:30:00.000Z' }
+  ];
+  const text = ['moi1@gmail.com matkhau1 khoiphuc1@gmail.com', '', 'không có mail ở dòng này', 'CO.SAN@gmail.com mk', 'da.xong@gmail.com|mk', 'loi@gmail.com mk',
+    'moi2@gmail.com|mk2|GGRKD3AVCYNM5Y7CJO4RFOJWPPNNIEUN', 'Moi1@gmail.com khac', 'moi3@gmail.com', 'moi4@gmail.com'].join('\r\n');
+  const plan = trialImportPlan(text, existing, 5);
+  assert.deepEqual(plan.add.map(r => r.email), ['moi1@gmail.com', 'moi2@gmail.com'], 'two fit under the limit of 5 rows');
+  assert.deepEqual(plan.add.map(r => [r.password, r.recovery, r.secret]), [['matkhau1', 'khoiphuc1@gmail.com', ''], ['mk2', '', 'GGRKD3AVCYNM5Y7CJO4RFOJWPPNNIEUN']]);
+  assert.deepEqual(plan.skip.map(x => [x.email || x.line, x.reason]), [
+    ['không có mail ở dòng này', 'no-email'], ['CO.SAN@gmail.com', 'sheet'], ['da.xong@gmail.com', 'stats'], ['loi@gmail.com', 'stats'],
+    ['Moi1@gmail.com', 'repeat'], ['moi3@gmail.com', 'over'], ['moi4@gmail.com', 'over']
+  ]);
+  assert.deepEqual(plan.skip.filter(x => x.reason === 'stats').map(x => x.status), ['done', 'error']);
+  // The same rows as the parser reads; nothing to add from an empty text.
+  assert.deepEqual(trialImportPlan(text, []).add, parseTrialText(text).rows.filter((r, i, all) => all.findIndex(x => x.email.toLowerCase() === r.email.toLowerCase()) === i));
+  assert.deepEqual(trialImportPlan(' \n\n', existing), { add: [], skip: [] });
 });
 
 test('Nháp trial 2FA codes match RFC 6238 and the account vault', () => {

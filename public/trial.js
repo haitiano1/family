@@ -143,15 +143,34 @@ export function parseTrialLine(line) {
   if (row.extras.length > MAX_EXTRAS) row.extras = [...row.extras.slice(0, MAX_EXTRAS - 1), row.extras.slice(MAX_EXTRAS - 1).join(' ')];
   return row.email ? row : null;
 }
+const cleanLine = raw => raw.replace(/[   ]/g, ' ').replace(/[​-‍﻿]/g, '').trim();
 export function parseTrialText(text) {
   const rows = []; let skipped = 0;
   for (const raw of String(text ?? '').split(/\r\n|\r|\n/)) {
-    const line = raw.replace(/[   ]/g, ' ').replace(/[​-‍﻿]/g, '').trim();
+    const line = cleanLine(raw);
     if (!line) continue;
     const row = parseTrialLine(line);
     if (row) rows.push(row); else skipped++;
   }
   return { rows, skipped };
+}
+// What a text would add to a sheet that has these rows (0.43.0): the new rows, and every line left out with why —
+// no-email (no Gmail on the line), sheet / stats (the Gmail is already in the sheet, or in Thống kê with a ✓/✗),
+// repeat (twice in the text) or over (past TRIAL_MAX_ROWS). Used by the preview and by adding itself.
+export function trialImportPlan(text, existing = [], max = TRIAL_MAX_ROWS) {
+  const known = new Map(existing.map(r => [String(r.email).toLowerCase(), r])), taken = new Set(), add = [], skip = [];
+  let count = existing.length;
+  for (const raw of String(text ?? '').split(/\r\n|\r|\n/)) {
+    const line = cleanLine(raw); if (!line) continue;
+    const row = parseTrialLine(line);
+    if (!row) { skip.push({ line, email: '', reason: 'no-email' }); continue; }
+    const key = row.email.toLowerCase(), old = known.get(key);
+    if (old) skip.push({ line, email: row.email, reason: old.status ? 'stats' : 'sheet', status: old.status || '', status_at: old.status_at || '' });
+    else if (taken.has(key)) skip.push({ line, email: row.email, reason: 'repeat' });
+    else if (count >= max) skip.push({ line, email: row.email, reason: 'over' });
+    else { taken.add(key); add.push(row); count++; }
+  }
+  return { add, skip };
 }
 
 // ---------- Live 2FA codes (TOTP, SHA-1, 30 seconds, 6 digits) ----------
@@ -605,15 +624,11 @@ function tick(view) {
   }
 }
 function addRows(view, text, source = 'dán') {
-  const { rows, skipped } = parseTrialText(text);
-  if (!rows.length) { view.ctx.toast(skipped ? `Không thấy Gmail trong ${skipped} dòng vừa ${source}. Mỗi dòng cần có một địa chỉ mail.` : 'Không có gì để thêm.', 7000); return false; }
-  const seen = new Set(view.rows.map(r => r.email.toLowerCase())), added = [];
-  let duplicate = 0, over = 0, next = Math.max(0, ...view.rows.map(r => r.id)) + 1;
-  for (const row of rows) {
-    if (seen.has(row.email.toLowerCase())) { duplicate++; continue; }
-    if (view.rows.length >= TRIAL_MAX_ROWS) { over++; continue; }
-    const fresh = { id: next++, ...row, status: '', status_at: '', note: '', hidden: false }; view.rows.push(fresh); added.push(fresh); seen.add(row.email.toLowerCase());
-  }
+  const plan = trialImportPlan(text, view.rows), why = reason => plan.skip.filter(x => x.reason === reason).length;
+  const skipped = why('no-email'), duplicate = why('sheet') + why('stats') + why('repeat'), over = why('over'), added = [];
+  if (!plan.add.length && !duplicate && !over) { view.ctx.toast(skipped ? `Không thấy Gmail trong ${skipped} dòng vừa ${source}. Mỗi dòng cần có một địa chỉ mail.` : 'Không có gì để thêm.', 7000); return false; }
+  let next = Math.max(0, ...view.rows.map(r => r.id)) + 1;
+  for (const row of plan.add) { const fresh = { id: next++, ...row, status: '', status_at: '', note: '', hidden: false }; view.rows.push(fresh); added.push(fresh); }
   writeRows(view);
   if (added.length) { view.filter = 'all'; view.search = ''; const search = view.container.querySelector('#trial-search'); if (search) search.value = ''; }
   renderArea(view);
@@ -628,6 +643,32 @@ function addRows(view, text, source = 'dán') {
     setTimeout(() => view.container.querySelectorAll('.trial-new').forEach(tr => tr.classList.remove('trial-new')), 2500);
   }
   return added.length > 0;
+}
+// Thêm chữ đã gõ vào bảng (0.43.0): first a preview of what will be added and what is left out; nothing changes
+// until Thêm N tài khoản. Pasting (Ctrl+V) and dropping a .txt still add at once.
+const reasonText = item => ({ 'no-email': 'không có Gmail', sheet: 'đã có trong bảng', repeat: 'trùng dòng phía trên', over: `vượt giới hạn ${TRIAL_MAX_ROWS} tài khoản` })[item.reason]
+  || `đã có trong Thống kê (${item.status === 'error' ? '✗ Lỗi' : '✓ Xong'}${item.status_at ? ' ngày ' + trialDay(item.status_at).split('-').reverse().join('/') : ''})`;
+function previewRows(view) {
+  const box = view.container.querySelector('#trial-paste'), text = box?.value || '';
+  if (!text.trim()) { view.ctx.toast('Ô đang trống. Gõ danh sách vào ô (mỗi dòng một tài khoản) rồi bấm lại.', 6000); box?.focus(); return; }
+  const plan = trialImportPlan(text, view.rows), n = plan.add.length, has = key => plan.add.some(r => key === 'extras' ? r.extras.length : r[key]);
+  const cols = [['password', 'Mật khẩu'], ['recovery', 'Mail khôi phục'], ['secret', '2FA'], ['extras', 'Khác']].filter(([key]) => has(key));
+  const cell = (row, key) => { const value = key === 'extras' ? row.extras.join(' · ') : row[key]; return value ? `<td class="${key === 'secret' ? 'mono' : ''}">${escape(value)}</td>` : '<td class="trial-preview-empty">—</td>'; };
+  const count = key => plan.add.filter(r => key === 'extras' ? r.extras.length : r[key]).length;
+  const found = [['mật khẩu', count('password')], ['mail khôi phục', count('recovery')], ['2FA', count('secret')]].filter(([, k]) => k).map(([label, k]) => `${k} có ${label}`);
+  const table = n ? `<div class="trial-preview-wrap"><table class="trial-preview"><thead><tr><th>#</th><th>Gmail</th>${cols.map(([, label]) => `<th>${label}</th>`).join('')}</tr></thead><tbody>`
+    + plan.add.map((row, i) => `<tr><td class="trial-preview-no">${i + 1}</td><td class="trial-preview-mail">${escape(row.email)}</td>${cols.map(([key]) => cell(row, key)).join('')}</tr>`).join('') + '</tbody></table></div>' : '';
+  const skipped = plan.skip.length ? `<div class="trial-preview-skip"><p><strong>Bỏ qua ${plan.skip.length} dòng</strong> (không thêm vào bảng):</p><ul>`
+    + plan.skip.map(item => `<li><span class="mono">${escape(item.email || (item.line.length > 80 ? item.line.slice(0, 80) + '…' : item.line))}</span> — ${escape(reasonText(item))}</li>`).join('') + '</ul></div>' : '';
+  const intro = n ? `<p>Sẽ thêm <strong>${n} tài khoản</strong> vào bảng <strong>${escape(trialFlowName(view.flow))}</strong>${found.length ? ` (${found.join(', ')})` : ''}. Kiểm tra các cột rồi bấm <strong>Thêm ${n} tài khoản</strong>; bấm Hủy để sửa lại chữ trong ô.</p>`
+    : '<p>Không có tài khoản mới để thêm. Chữ trong ô vẫn giữ nguyên để bạn sửa.</p>';
+  view.ctx.modal(n ? `Xem trước: ${n} tài khoản` : 'Không có tài khoản mới', intro + table + skipped, () => {
+    if (!n) return;
+    // Added as the text reads now, against the sheet as it is now (another device may have added some meanwhile).
+    if (addRows(view, text, 'gõ') && box.isConnected && box.value === text) box.value = '';
+  }, n ? `Thêm ${n} tài khoản` : 'Đóng');
+  const dialog = document.getElementById('modal');
+  if (dialog && n) { dialog.classList.add('lookup-wide'); dialog.addEventListener('close', () => dialog.classList.remove('lookup-wide'), { once: true }); }
 }
 async function addFile(view, file) {
   if (!file) return;
@@ -856,7 +897,7 @@ export function mountTrial(container, ctx, flow = '') {
     const act = event.target.closest('[data-trial-act]')?.dataset.trialAct;
     if (act === 'file') container.querySelector('#trial-file').click();
     else if (act === 'export') exportRows(view);
-    else if (act === 'add') { const box = container.querySelector('#trial-paste'); if (addRows(view, box.value)) box.value = ''; }
+    else if (act === 'add') previewRows(view);
     else if (act === 'clear') clearSheet(view);
   });
   // <details> toggle does not bubble: listen in the capture phase to remember which days are open.
