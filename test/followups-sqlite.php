@@ -22,12 +22,14 @@ $trial=$day(-40);$f=$family('Family 05','owner05@example.com',$trial);q($db,'UPD
 check(lookupRenewalNote('','2026-12-04T10:30')==='Đã gia hạn lúc 10h30 ngày 04/12/2026'&&lookupRenewalNote("Khách VIP\nĐã gia hạn lúc 09h00 ngày 01/11/2026",'2026-12-04T10:30')==="Đã gia hạn lúc 10h30 ngày 04/12/2026\nKhách VIP"&&lookupRenewalNote("GH team\nchủ: Lan",'2026-12-04T10:30')==="Đã gia hạn lúc 10h30 ngày 04/12/2026\nGH team\nchủ: Lan"&&mb_strlen(lookupRenewalNote(str_repeat('x',1000),'2026-12-04T10:30'))===1000,'renewal note rule');
 q($db,"INSERT INTO members(family_id,email,customer_name,expires_at,plan_months,membership_status) VALUES (?,?,?,?,1,'active')",[$f,'khach1@example.com','Khách 1',$day(30)]);
 
-// Hold: 3 days, once per due date; only a Family that is due.
+// Hold: until 3 days after the due date (not after the click), once per due date; only a Family that is due.
+$plus3=fn(string $d)=>(new DateTimeImmutable($d,new DateTimeZone('UTC')))->modify('+3 days')->format('Y-m-d');
 fails(fn()=>lookupHoldFamily($db,['family_id'=>$f,'expected_trial_date'=>$day(-41)]),409,'stale ngày trial');
 $held=lookupHoldFamily($db,['family_id'=>$f,'expected_trial_date'=>$trial]);
-check($held===['ok'=>true,'due_on'=>lookupFamilyDue($trial),'until_on'=>$day(3)],'hold for 3 days');
+check($held===['ok'=>true,'due_on'=>lookupFamilyDue($trial),'until_on'=>$plus3(lookupFamilyDue($trial))],'hold until 3 days after the due date');
 fails(fn()=>lookupHoldFamily($db,['family_id'=>$f,'expected_trial_date'=>$trial]),409,'one hold per due date');
-$hold=lookupFollowupList($db)[0];check($hold['action']==='hold'&&$hold['family_id']===$f&&$hold['until_on']===$day(3),'hold listed');
+$hold=lookupFollowupList($db)[0];check($hold['action']==='hold'&&$hold['family_id']===$f&&$hold['until_on']===$plus3(lookupFamilyDue($trial)),'hold listed');
+check(lookupFamilyDue('2026-11-02')==='2026-12-02'&&$plus3(lookupFamilyDue('2026-11-02'))==='2026-12-05','trial 02/11 → back on 05/12');
 check(lookupUnholdFamily($db,$hold['id'])===['ok'=>true]&&lookupFollowupList($db)===[],'Bỏ hold');
 fails(fn()=>lookupUnholdFamily($db,$hold['id']),404,'Bỏ hold twice');
 $fresh=$family('Family 06','owner06@example.com',$day(-2));

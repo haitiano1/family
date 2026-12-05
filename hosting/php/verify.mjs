@@ -975,9 +975,12 @@ test('PHP Family cần xử lý on MySQL: Hold, Bỏ hold, Gia hạn, Đổi Fam
  const shift=n=>{const d=new Date(vn+'T00:00:00Z');d.setUTCDate(d.getUTCDate()+n);return d.toISOString().slice(0,10);};
  const trial=shift(-40),family=await a('families','POST',{name:'Family 81',manager_email:'owner81@example.com',trial_date:trial,note:'FAM GH 14h57\nKhách VIP'},201);
  await a('members','POST',{family_id:family.id,email:'khach81@example.com',customer_name:'Khách 81',expires_at:shift(30),membership_status:'active'},201);
- const held=await a('family-followups','POST',{family_id:family.id,expected_trial_date:trial},201);assert.equal(held.until_on,shift(3));
+ const held=await a('family-followups','POST',{family_id:family.id,expected_trial_date:trial},201);
+ // Until 3 days after the due date (0.42.1), not 3 days after the click.
+ const plus=(d,n)=>{const x=new Date(d+'T00:00:00Z');x.setUTCDate(x.getUTCDate()+n);return x.toISOString().slice(0,10);};
+ assert.ok(held.due_on>=plus(trial,28)&&held.due_on<=plus(trial,31));assert.equal(held.until_on,plus(held.due_on,3));
  await a('family-followups','POST',{family_id:family.id,expected_trial_date:trial},409);
- let state=await a('state');const hold=state.family_followups.find(r=>r.action==='hold');assert.ok(Number.isInteger(hold.id)&&hold.family_id===family.id&&hold.until_on===shift(3));
+ let state=await a('state');const hold=state.family_followups.find(r=>r.action==='hold');assert.ok(Number.isInteger(hold.id)&&hold.family_id===family.id&&hold.until_on===held.until_on);
  assert.deepEqual(await a('family-followups/'+hold.id,'DELETE'),{ok:true});await a('family-followups/'+hold.id,'DELETE',undefined,404);
  await a(`families/${family.id}/renew`,'POST',{at:shift(1)+'T09:00',expected_trial_date:trial},400);
  await a(`families/${family.id}/renew`,'POST',{at:vn+'T09:05',expected_trial_date:shift(-41)},409);

@@ -5,7 +5,7 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { once } from 'node:events';
-import { today, familyDue, familyFollowups, familyRenewalNote, vnNow } from '../domain.js';
+import { today, familyDue, familyFollowups, familyRenewalNote, holdUntil, vnNow } from '../domain.js';
 
 // Family cần xử lý on Tổng quan: a Family is due one month after its ngày trial; Hold, Gia hạn, Đổi Family.
 const day = offset => { const d = new Date(today() + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() + offset); return d.toISOString().slice(0, 10); };
@@ -49,6 +49,14 @@ test('Gia hạn writes when it happened on the first line of the Family note', (
   assert.equal(familyRenewalNote('x'.repeat(1000), at).length, 1000);
 });
 
+test('Hold lasts until 3 days after the due date', () => {
+  assert.equal(holdUntil(familyDue('2026-11-02')), '2026-12-05', 'trial 02/11 → due 02/12 → back on 05/12');
+  assert.equal(holdUntil('2026-11-29'), '2026-12-02');
+  assert.equal(holdUntil('2026-12-30'), '2027-01-02');
+  assert.equal(holdUntil('2028-02-27'), '2028-03-01');
+  assert.equal(holdUntil(''), '');
+});
+
 test('Family cần xử lý groups Families by what is left to do', () => {
   const at = '2026-12-01T00:00:00.000Z';
   const state = { today: '2026-12-07', families: [
@@ -63,19 +71,25 @@ test('Family cần xử lý groups Families by what is left to do', () => {
     { id: 9, name: 'Family 09', trial_date: '2026-11-07' },
     { id: 11, name: 'Family 11', trial_date: '2026-11-03' },
     { id: 12, name: 'Family 01', trial_date: '2026-11-03' },
-    { id: 13, name: 'Family 13', trial_date: '2026-11-02' }
+    { id: 13, name: 'Family 13', trial_date: '2026-11-02' },
+    { id: 14, name: 'Family 14', trial_date: '2026-11-02' },
+    { id: 15, name: 'Family 15', trial_date: '2026-11-05' }
   ], family_followups: [
     { id: 1, family_id: 2, due_on: '2026-12-04', action: 'hold', until_on: '2026-12-07', acted_at: at, note: '', created_at: at },
     { id: 2, family_id: 3, due_on: '2026-12-06', action: 'hold', until_on: '2026-12-09', acted_at: at, note: '', created_at: at },
     { id: 3, family_id: 1, due_on: '2026-11-07', action: 'hold', until_on: '2026-11-10', acted_at: at, note: '', created_at: at },
     { id: 4, family_id: 8, due_on: '2026-12-07', action: 'renew', until_on: '', acted_at: '2026-12-07T10:13', note: '', created_at: at },
-    { id: 5, family_id: 9, due_on: '2026-11-07', action: 'switch', until_on: '', acted_at: '2026-10-07T21:50', note: '', created_at: at }
+    { id: 5, family_id: 9, due_on: '2026-11-07', action: 'switch', until_on: '', acted_at: '2026-10-07T21:50', note: '', created_at: at },
+    // Held on 05/12 and 07/12 before 0.42.1, which counted 3 days from the click (stored 08/12 and 10/12): read from the due date.
+    { id: 6, family_id: 14, due_on: '2026-12-02', action: 'hold', until_on: '2026-12-08', acted_at: '2026-12-05T10:00:00.000Z', note: '', created_at: at },
+    { id: 7, family_id: 15, due_on: '2026-12-05', action: 'hold', until_on: '2026-12-10', acted_at: '2026-12-07T10:00:00.000Z', note: '', created_at: at }
   ] };
   const g = familyFollowups(state), ids = list => list.map(i => i.family.id);
-  assert.deepEqual(ids(g.due), [2, 9, 1], 'oldest due date first (back from Hold, due 04/12), then today by name');
-  assert.equal(g.due[0].hold.id, 1);
-  assert.equal(g.due[2].hold, null, 'a Hold of an earlier due date does not count');
-  assert.deepEqual(ids(g.held), [3], 'still on hold until 09/12');
+  assert.deepEqual(ids(g.due), [14, 2, 9, 1], 'oldest due date first (back from Hold: due 02/12 and 04/12), then today by name');
+  assert.deepEqual([g.due[0].until, g.due[1].hold.id], ['2026-12-05', 1], 'due 02/12: hold ended 05/12, not 08/12');
+  assert.equal(g.due[3].hold, null, 'a Hold of an earlier due date does not count');
+  assert.deepEqual(ids(g.held), [15, 3], 'on hold until 08/12 (due 05/12), then 09/12 (due 06/12)');
+  assert.deepEqual(g.held.map(i => i.until), ['2026-12-08', '2026-12-09']);
   assert.deepEqual(ids(g.late), [4, 13, 12, 11], 'oldest first: 01/12, 02/12, then 03/12 by name');
   assert.deepEqual(ids(g.soon), [5]);
   assert.equal(g.due[1].at, '', 'the switch was for an older ngày trial');
@@ -86,17 +100,23 @@ test('Hold, Bỏ hold, Gia hạn and Đổi Family on the Node server', async ()
   try {
     const trial = day(-40), fam = await a('families', 'POST', { name: 'Family 05', manager_email: 'owner05@example.com', trial_date: trial, note: 'FAM GH 14h57\nKhách VIP' }, 201);
     await a('members', 'POST', { family_id: fam.id, email: 'khach1@example.com', customer_name: 'Khách 1', expires_at: day(30), membership_status: 'active' }, 201);
-    // Hold: 3 days, once per due date; a Family not due yet cannot be held.
+    // Hold: until 3 days after the due date (here already past), once per due date; a Family not due yet cannot be held.
     await a('family-followups', 'POST', { family_id: fam.id, expected_trial_date: day(-41) }, 409);
     const held = await a('family-followups', 'POST', { family_id: fam.id, expected_trial_date: trial }, 201);
-    assert.deepEqual(held, { ok: true, due_on: familyDue(trial), until_on: day(3) });
+    assert.deepEqual(held, { ok: true, due_on: familyDue(trial), until_on: holdUntil(familyDue(trial)) });
+    assert.ok(held.until_on < today(), 'due 10 days ago: the hold is over at once');
     await a('family-followups', 'POST', { family_id: fam.id, expected_trial_date: trial }, 409);
     let state = await a('state');
     const hold = state.family_followups.find(r => r.family_id === fam.id && r.action === 'hold');
-    assert.equal(hold.until_on, day(3));
+    assert.equal(hold.until_on, holdUntil(familyDue(trial)));
+    // Due today: back in 3 days.
+    const dueToday = [-28, -29, -30, -31].map(day).find(d => familyDue(d) === today());
+    const todays = await a('families', 'POST', { name: 'Family 07', manager_email: 'owner07@example.com', trial_date: dueToday }, 201);
+    assert.equal((await a('family-followups', 'POST', { family_id: todays.id, expected_trial_date: dueToday }, 201)).until_on, day(3));
+    await a('family-followups/' + (await a('state')).family_followups.find(r => r.family_id === todays.id).id, 'DELETE');
     await a('family-followups/' + hold.id, 'DELETE');
     await a('family-followups/' + hold.id, 'DELETE', undefined, 404);
-    assert.equal((await a('state')).family_followups.some(r => r.action === 'hold'), false, 'Bỏ hold');
+    assert.equal((await a('state')).family_followups.some(r => r.action === 'hold' && r.family_id === fam.id), false, 'Bỏ hold');
     const fresh = await a('families', 'POST', { name: 'Family 06', manager_email: 'owner06@example.com', trial_date: day(-2) }, 201);
     await a('family-followups', 'POST', { family_id: fresh.id, expected_trial_date: day(-2) }, 409);
     // Gia hạn: ngày trial = the day picked, the time is kept; never after today.

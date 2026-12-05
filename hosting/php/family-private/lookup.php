@@ -1098,7 +1098,8 @@ function lookupHoldFamily(PDO $db,array $d): array {
     $f=lookupFollowupFamily($db,$d['family_id']??null,$d);$due=lookupFamilyDue($f['trial_date']);$current=today();
     if($due===''||$due>$current)fail('Family chưa đến hạn.',409);
     if(one($db,"SELECT id FROM family_followups WHERE family_id=? AND due_on=? AND action='hold'",[$f['id'],$due]))fail('Family này đã hold cho lần đến hạn này.',409);
-    $until=(new DateTimeImmutable($current,new DateTimeZone('UTC')))->modify('+3 days')->format('Y-m-d');$time=lookupNow();
+    // Until 3 days after the due date, whatever day Hold is pressed (holdUntil in domain.js, 0.42.1).
+    $until=(new DateTimeImmutable($due,new DateTimeZone('UTC')))->modify('+3 days')->format('Y-m-d');$time=lookupNow();
     q($db,"INSERT INTO family_followups(family_id,due_on,action,until_on,acted_at,note,created_at) VALUES (?,?,'hold',?,?,'',?)",[$f['id'],$due,$until,$time,$time]);
     logEntry($db,"Cá nhân: hold {$f['name']} (đến hạn ".lookupDmy($due).'), hiện lại ngày '.lookupDmy($until));
     return ['ok'=>true,'due_on'=>$due,'until_on'=>$until];
