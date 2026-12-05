@@ -33,7 +33,7 @@ export const trialArchiveRows = list => Array.isArray(list) ? list.filter(r => r
 
 // ---------- Merging what two devices did (pure) ----------
 const ROW_FIELDS = ['email', 'password', 'recovery', 'secret', 'extras', 'status', 'status_at', 'note', 'hidden', 'family_id', 'kho_at'];
-const ARCHIVE_FIELDS = ['flow', 'flow_name', 'archived_at', 'email', 'password', 'recovery', 'secret', 'extras', 'status', 'status_at', 'note'];
+const ARCHIVE_FIELDS = ['flow', 'flow_name', 'archived_at', 'email', 'password', 'recovery', 'secret', 'extras', 'status', 'status_at', 'note', 'family_id', 'kho_at'];
 const same = (a, b) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
 const unchanged = (a, b, fields) => fields.every(f => same(a[f], b[f]));
 const mail = r => String(r?.email ?? '').toLowerCase();

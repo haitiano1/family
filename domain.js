@@ -26,6 +26,15 @@ export function renewalReceiptDate(member,status,current=today()) {
 export function sortCustomers(members) {
   return [...members].sort((a,b)=>(a.expires_at||'9999-99-99').localeCompare(b.expires_at||'9999-99-99') || a.id-b.id);
 }
+// Chuyển Family: the Families whose mail chủ or name contains what was typed (accents and case ignored), and the one
+// picked by itself: the mail typed in full, a mail whose part before @ was typed in full, or the only Family that fits.
+// The customer's own Family is listed but never picked. count = how many other Families fit.
+export function transferFamilyMatches(families, query, source) {
+  const fold = value => String(value ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D').toLocaleLowerCase().trim();
+  const q = fold(query), matches = q ? families.filter(f => fold(`${f.manager_email} ${f.name}`).includes(q)) : families, others = matches.filter(f => f.id !== source), mail = f => fold(f.manager_email);
+  const pick = q ? others.find(f => mail(f) === q) || others.find(f => mail(f).split('@')[0] === q) || (others.length === 1 ? others[0] : null) : null;
+  return { matches, pick, count: others.length };
+}
 export function familyOccupancy(members, familyId) {
   const rows=familyId===undefined?members:members.filter(member=>member.family_id===familyId);
   const pending=rows.filter(member=>member.membership_status==='invited').length;

@@ -1,3 +1,7 @@
+# 0.40.0 — Xóa tài khoản ✓ Xong trong Thống kê; tìm Family theo một phần mail
+
+Dùng **Cập nhật một chạm**. Không đổi cấu trúc dữ liệu, chỉ đổi giao diện.
+
 # 0.39.0 — Nháp trial: Đưa về Kho
 
 Dùng **Cập nhật một chạm**. Không đổi cấu trúc dữ liệu. Trong Nháp trial, các dòng đã ✓ có nút **Đưa về Kho**; chọn nhiều dòng thì dùng nút **Đưa về Kho (N)** trên bảng. Mỗi tài khoản thành một Family mới (mail chủ là Gmail, ngày trial là ngày ✓), kèm mật khẩu, 2FA, mail khôi phục và ghi chú trong Kho tài khoản. Mỗi lần đưa có một dòng trong Nhật ký.

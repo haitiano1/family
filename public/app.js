@@ -1,7 +1,7 @@
 import {startUpdater} from './updater.js';
 import {openProductImport} from './product-import.js';
 import {startSheetSync,queueSheetSync} from './sheets.js';
-import { renewalDates, trialUsageDays, isPendingPayment, sortCustomers, sortFamilies, purchaseExpiry, familyOccupancy, renewalReceiptDate, today as localToday } from './domain.js';
+import { renewalDates, trialUsageDays, isPendingPayment, sortCustomers, sortFamilies, purchaseExpiry, familyOccupancy, renewalReceiptDate, transferFamilyMatches, today as localToday } from './domain.js';
 import { prepareSheet, suggestMapping, importFields } from './csv.js';
 import { contactParts } from './contacts.js';
 import {mountVault,unmountVault} from './vault.js';
@@ -479,15 +479,16 @@ document.addEventListener('input',updatePurchaseExpiry);
 document.addEventListener('change',updatePurchaseExpiry);
 
 function updateTransferFamilies(){
-  const form=$('#transfer-family-fields');if(!form)return;const field=form.querySelector('[name=family_id]'),source=Number(form.dataset.sourceFamily),q=form.querySelector('[name=transfer_search]').value.trim().toLocaleLowerCase(),previous=field.value;
-  const matches=state.families.filter(f=>`${f.manager_email} ${f.name}`.toLocaleLowerCase().includes(q)),exact=matches.find(f=>f.manager_email.toLocaleLowerCase()===q&&f.id!==source);
+  // Part of a mail is enough (e.g. the part before @gmail.com): the only Family that fits is picked by itself.
+  const form=$('#transfer-family-fields');if(!form)return;const field=form.querySelector('[name=family_id]'),source=Number(form.dataset.sourceFamily),typed=form.querySelector('[name=transfer_search]').value,previous=field.value;
+  const {matches,pick,count}=transferFamilyMatches(state.families,typed,source);
   field.innerHTML='<option value="">Chọn Family nhận khách…</option>'+matches.map(f=>`<option value="${f.id}" ${f.id===source?'disabled':''}>${escape(f.manager_email)} · ${escape(f.name)} · ${familyOccupancy(state.members,f.id).label}${f.id===source?' (Family hiện tại)':''}</option>`).join('');
-  field.value=exact?String(exact.id):matches.some(f=>String(f.id)===previous&&f.id!==source)?previous:'';
-  updateTransferPreview(matches.length===0);
+  field.value=pick?String(pick.id):matches.some(f=>String(f.id)===previous&&f.id!==source)?previous:'';
+  updateTransferPreview(!!typed.trim()&&!count,count);
 }
-function updateTransferPreview(noMatches=false){
+function updateTransferPreview(noMatches=false,count=0){
   const field=$('#transfer-family-fields [name=family_id]');if(!field)return;const family=state.families.find(f=>f.id===Number(field.value));
-  $('#transfer-family-preview').textContent=family?`${family.name} · ${family.manager_email} · ${familyOccupancy(state.members,family.id).label} khách đang ghi nhận`:noMatches?'Không tìm thấy Family phù hợp.':'Nhập mail chủ Family hoặc mở danh sách để chọn nhóm nhận khách.';
+  $('#transfer-family-preview').textContent=family?`${family.name} · ${family.manager_email} · ${familyOccupancy(state.members,family.id).label} khách đang ghi nhận`:noMatches?'Không tìm thấy Family khác phù hợp.':count>1?`${count} Family khớp: mở danh sách «Family nhận khách» để chọn, hoặc gõ thêm.`:'Nhập mail chủ Family hoặc mở danh sách để chọn nhóm nhận khách.';
 }
 document.addEventListener('input',event=>{if(event.target.name==='transfer_search')updateTransferFamilies();});
 document.addEventListener('change',event=>{if(event.target.closest('#transfer-family-fields')&&event.target.name==='family_id')updateTransferPreview();});
