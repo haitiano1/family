@@ -5,7 +5,7 @@
 // lives in the Kho, encrypted with the Kho key (trial-store.js): the computer and the phone see the same data once
 // the Kho is open (same password as Kho tài khoản), and backups carry it encrypted. Before, it stayed in one browser.
 import { trialDoc, trialWrite, trialFlowDoc, trialRows, trialArchiveRows, trialStatus, trialMessage, trialOnChange, trialCheck, trialUnlock, trialLock,
-  trialTouch, trialExpires, trialPending, trialLegacy, trialLegacyCount, TRIAL_MAX_EXTRAS, TRIAL_NOTE_MAX, TRIAL_ARCHIVE_MAX, TRIAL_DOC_MAX } from './trial-store.js';
+  trialTouch, trialExpires, trialPending, trialLegacy, trialLegacyCount, trialToKho, TRIAL_MAX_EXTRAS, TRIAL_NOTE_MAX, TRIAL_ARCHIVE_MAX, TRIAL_DOC_MAX } from './trial-store.js';
 export const TRIAL_FLOWS = { mine: { name: 'Bên tôi', hint: 'Tài khoản trial tôi tự làm cho mình.' }, others: { name: 'Làm cho người khác', hint: 'Tài khoản người khác gửi nhờ làm.' } };
 const NAME_MAX = 40, HINT_MAX = 120;
 const LOCKED_SAVE = 'Kho đã khóa nên chưa lưu được. Mở khóa Kho rồi làm lại.';
@@ -347,7 +347,7 @@ function rowHtml(view, row, n, cols, now) {
     + (cols.recovery ? `<td class="trial-recovery">${copyCell(row.recovery, 'mail khôi phục')}</td>` : '')
     + (cols.secret ? `<td class="trial-key">${copyCell(row.secret, 'khóa 2FA', ' mono', keyShown(row.secret))}</td><td class="trial-code-cell">${code ? `<button type="button" class="trial-code" data-action="copy-info" data-copy="${escape(JSON.stringify(code))}" data-copy-label="mã 2FA" data-code-row="${row.id}" title="Bấm để sao chép mã 2FA">${codeText(code)}</button>` : '<span class="trial-empty">—</span>'}</td>` : '')
     + Array.from({ length: cols.extras }, (_, i) => `<td class="trial-extra">${copyCell(row.extras[i] || '', 'thông tin')}</td>`).join('')
-    + `<td class="trial-state"><div><button type="button" class="trial-ok" data-trial-status="done" data-id="${row.id}" aria-pressed="${row.status === 'done'}" title="Đánh dấu xong" aria-label="Xong: ${escape(row.email)}">✓</button><button type="button" class="trial-bad" data-trial-status="error" data-id="${row.id}" aria-pressed="${row.status === 'error'}" title="Đánh dấu lỗi" aria-label="Lỗi: ${escape(row.email)}">✗</button></div></td>`
+    + `<td class="trial-state"><div><button type="button" class="trial-ok" data-trial-status="done" data-id="${row.id}" aria-pressed="${row.status === 'done'}" title="Đánh dấu xong" aria-label="Xong: ${escape(row.email)}">✓</button><button type="button" class="trial-bad" data-trial-status="error" data-id="${row.id}" aria-pressed="${row.status === 'error'}" title="Đánh dấu lỗi" aria-label="Lỗi: ${escape(row.email)}">✗</button><span class="trial-kho-slot">${khoHtml(row)}</span></div></td>`
     + `<td class="trial-note-cell"><input class="trial-note" data-id="${row.id}" value="${escape(row.note)}" maxlength="${NOTE_MAX}" placeholder="Ghi chú…" autocomplete="off" aria-label="Ghi chú: ${escape(row.email)}"></td>`
     + `<td class="trial-actions"><div><button type="button" class="trial-mini" data-trial-edit="${row.id}" title="Sửa dòng" aria-label="Sửa dòng ${n}">✎</button><button type="button" class="trial-mini trial-delete" data-trial-delete="${row.id}" title="Xóa dòng">×</button></div></td></tr>`;
 }
@@ -416,8 +416,9 @@ function dropErrors(view, key) {
 // ---------- Chọn dòng: one or many rows, then act on all of them ----------
 function bulkHtml(view) {
   const n = view.selected.size; if (!n) return '';
-  const others = Object.entries(trialFlows()).filter(([key]) => key !== view.flow);
+  const others = Object.entries(trialFlows()).filter(([key]) => key !== view.flow), kho = pickedRows(view).filter(khoReady).length;
   return `<strong class="trial-bulk-count">Đã chọn ${n}</strong><div class="trial-bulk-actions">`
+    + (kho ? `<button type="button" class="primary tiny trial-bulk-kho" data-trial-bulk="kho" title="Mỗi tài khoản ✓ thành một Family mới, thông tin lưu vào Kho tài khoản">Đưa về Kho (${kho})</button>` : '')
     + (others.length > 1
       ? `<select class="trial-move" data-trial-move aria-label="Chuyển các dòng đã chọn sang luồng khác"><option value="">Chuyển sang luồng…</option>${others.map(([key, f]) => `<option value="${key}">${escape(f.name)}</option>`).join('')}</select>`
       : others.map(([key, f]) => `<button type="button" class="primary tiny" data-trial-bulk="move" data-to="${key}">Chuyển sang «${escape(f.name)}»</button>`).join(''))
@@ -442,6 +443,7 @@ const pickedRows = view => sheetRows(view).filter(r => view.selected.has(r.id));
 function bulk(view, action, button) {
   const rows = pickedRows(view); if (!rows.length) return;
   if (action === 'none') { view.selected.clear(); syncPicks(view); return; }
+  if (action === 'kho') return toKho(view, rows);
   if (action === 'copy' || action === 'copy-mail') {
     const cols = columnsOf(rows), withNote = rows.some(r => r.note.trim());
     copyText(view, action === 'copy' ? rows.map(r => lineOf(r, cols, withNote)).join('\n') : rows.map(r => r.email).join('\n'), `Đã copy ${rows.length} ${action === 'copy' ? 'dòng' : 'Gmail'}.`);
@@ -470,6 +472,63 @@ function bulk(view, action, button) {
       const drop = new Set(rows.map(r => r.id)); view.rows = view.rows.filter(r => !drop.has(r.id)); view.selected.clear(); writeRows(view); renderArea(view); view.ctx.toast(`Đã xóa ${rows.length} tài khoản, nằm trong Mail trial lưu trữ.`, 5000);
     }, 'Xóa');
   }
+}
+
+// ---------- Đưa về Kho (0.39.0) ----------
+// A ✓ account becomes a new Family (mail chủ = Gmail, ngày trial = the day of ✓, name "Family <Gmail>", the service
+// chosen) and its password, 2FA, mail khôi phục and note go into Kho tài khoản (trialToKho in vault.js). What the Kho
+// cannot take as it is (a recovery that is not an email, a 2FA key it cannot read) and the extra columns go into
+// the note, so nothing typed here is lost. The row then links to the Family in the Kho.
+const PRODUCTS = { youtube: 'YouTube Premium', google_one: 'Google One', google_ai: 'Google AI', other: 'Khác' };
+const khoReady = row => row.status === 'done' && !row.family_id;
+const dateText = key => key ? key.split('-').reverse().join('/') : 'không rõ ngày';
+function khoHtml(row) {
+  if (row.family_id) return `<a class="trial-kho-done" href="#vault/${row.family_id}" title="Đã đưa về Kho: mở trong Kho tài khoản">Đã vào Kho</a>`;
+  return row.status === 'done' ? `<button type="button" class="trial-mini trial-kho" data-trial-kho="${row.id}" title="Đưa về Kho tài khoản (tạo Family với Gmail này)" aria-label="Đưa ${escape(row.email)} về Kho">Đưa về Kho</button>` : '';
+}
+// The Kho reads a 2FA key strictly (whole bytes, nothing left over), like Kho tài khoản does.
+function khoSecret(raw) {
+  if (/^otpauth:/i.test(raw)) return raw;
+  const key = secretKey(raw); if (!key) return '';
+  let bits = 0, acc = 0, bytes = 0;
+  for (const c of key) { acc = (acc << 5) | 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567'.indexOf(c); bits += 5; if (bits >= 8) { bits -= 8; bytes++; acc &= (1 << bits) - 1; } }
+  return acc === 0 && bits <= 4 && bytes >= 10 && bytes <= 160 ? key : '';
+}
+export function trialKhoItem(row) {
+  const recovery = row.recovery.trim(), raw = row.secret.trim(), totp = khoSecret(raw), mailOk = !recovery || EMAIL.test(recovery);
+  const note = [row.note.trim(), ...row.extras.map(e => String(e).trim()), !mailOk && `Khôi phục: ${recovery}`, raw && !totp && `2FA: ${raw}`].filter(Boolean).join(' · ').slice(0, 1000);
+  return { email: row.email.trim(), password: row.password, totp, recovery_email: mailOk ? recovery : '', note, trial_date: trialDay(row.status_at) };
+}
+function khoText(result) {
+  const live = result.existing.filter(e => !e.archived), done = [...result.created, ...live], kept = done.filter(e => e.kept).length, archived = result.existing.length - live.length;
+  return [result.created.length && `Đã tạo ${result.created.length} Family mới.`, live.length && `${live.length} Gmail đã có Family nên không tạo thêm.`,
+    done.length > kept && `Đã lưu thông tin của ${done.length - kept} tài khoản vào Kho tài khoản.`, kept && `${kept} Gmail đã có thông tin trong Kho nên giữ thông tin cũ.`,
+    archived && `${archived} Gmail thuộc Family đã lưu trữ: khôi phục Family đó trước.`,
+    result.invalid.length && `${result.invalid.length} tài khoản chưa đưa được: ${result.invalid.slice(0, 2).map(i => `${i.email} (${i.error})`).join('; ')}${result.invalid.length > 2 ? '…' : ''}`]
+    .filter(Boolean).join(' ') || 'Không có tài khoản nào được đưa về Kho.';
+}
+function toKho(view, picked) {
+  const rows = picked.filter(khoReady), skipped = picked.length - rows.length, remember = 'fam-kho-service:' + view.flow;
+  if (!rows.length) { view.ctx.toast('Chỉ đưa được tài khoản đã ✓ xong và chưa vào Kho.', 6000); return; }
+  let last = 'youtube'; try { last = localStorage.getItem(remember) || last; } catch { /* default */ } if (!PRODUCTS[last]) last = 'youtube';
+  const list = rows.slice(0, 6).map(r => `<li><strong>${escape(r.email)}</strong> <span class="trial-kho-day">· trial ${escape(dateText(trialDay(r.status_at)))}</span></li>`).join('') + (rows.length > 6 ? `<li class="trial-kho-day">… và ${rows.length - 6} tài khoản nữa</li>` : '');
+  view.ctx.modal(rows.length > 1 ? `Đưa ${rows.length} tài khoản về Kho?` : 'Đưa tài khoản về Kho?',
+    `<p>Mỗi tài khoản thành một <strong>Family mới</strong>: mail chủ là Gmail, ngày trial là ngày ✓, tên «Family + Gmail» (đổi được ở mục Family). Mật khẩu, 2FA, mail khôi phục và ghi chú lưu vào <strong>Kho tài khoản</strong>.</p>`
+    + `<div class="form-field"><label for="field-kho-service">Dịch vụ của Family</label><select id="field-kho-service" name="service">${Object.entries(PRODUCTS).map(([key, label]) => `<option value="${key}"${key === last ? ' selected' : ''}>${label}</option>`).join('')}</select></div>`
+    + `<ul class="trial-kho-list">${list}</ul>${skipped ? `<p class="subtext">${skipped} dòng đã chọn chưa ✓ hoặc đã vào Kho nên bỏ qua.</p>` : ''}`,
+    async data => {
+      const service = PRODUCTS[data.service] ? data.service : 'youtube';
+      try { localStorage.setItem(remember, service); } catch { /* only the default next time */ }
+      const result = await trialToKho({ service, items: rows.map(trialKhoItem) });
+      // Mark the rows as they are now (another device may have changed the sheet meanwhile).
+      const families = new Map([...result.created, ...result.existing.filter(e => !e.archived)].map(e => [e.email, e.family_id])), at = new Date().toISOString();
+      let marked = 0;
+      for (const row of view.rows) { const id = families.get(row.email.trim().toLowerCase()); if (id && !row.family_id) { row.family_id = id; row.kho_at = at; marked++; } }
+      if (marked) writeRows(view);
+      view.selected.clear(); renderArea(view);
+      view.ctx.sheetSync?.(); document.dispatchEvent(new CustomEvent('family-vault-state', { detail: { unlocked: true } }));
+      view.ctx.toast(khoText(result), 12000);
+    }, 'Đưa về Kho');
 }
 
 function renderArea(view) {
@@ -566,7 +625,9 @@ function setStatus(view, id, status) {
   if (tr) {
     tr.classList.remove('is-done', 'is-error'); if (row.status) tr.classList.add('is-' + row.status);
     tr.querySelectorAll('[data-trial-status]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.trialStatus === row.status)));
+    const slot = tr.querySelector('.trial-kho-slot'); if (slot) slot.innerHTML = khoHtml(row);
   }
+  if (view.selected.has(id)) syncPicks(view);
   view.container.querySelector('.trial-filters').innerHTML = filtersHtml(view);
   if (row.status) view.openDays?.add(trialDay(row.status_at));
   renderSummary(view);
@@ -747,6 +808,7 @@ export function mountTrial(container, ctx, flow = '') {
     const action = event.target.closest('[data-trial-bulk]'); if (action) return bulk(view, action.dataset.trialBulk, action);
     const status = event.target.closest('[data-trial-status]'); if (status) return setStatus(view, Number(status.dataset.id), status.dataset.trialStatus);
     if (event.target.closest('[data-trial-lock]')) return lockNow(ctx);
+    const kho = event.target.closest('[data-trial-kho]'); if (kho) { const row = view.rows.find(r => r.id === Number(kho.dataset.trialKho)); if (row) toKho(view, [row]); return; }
     if (event.target.closest('[data-trial-rename]')) return renameFlow(ctx, flow, () => render(view));
     if (event.target.closest('[data-trial-add-flow]')) return addFlow(ctx);
     if (event.target.closest('[data-trial-remove-flow]')) return removeFlow(ctx, flow, () => ({ route: 'trial' }));

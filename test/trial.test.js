@@ -1,7 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { randomBytes } from 'node:crypto';
-import { parseTrialText, secretKey, totpCode, trialDays, trialGroupText, trialDay, trialMoveRows, trialFlowsFrom, trialSlug, TRIAL_CUSTOM_MAX } from '../public/trial.js';
+import { parseTrialText, secretKey, totpCode, trialDays, trialGroupText, trialDay, trialMoveRows, trialFlowsFrom, trialSlug, trialKhoItem, TRIAL_CUSTOM_MAX } from '../public/trial.js';
+import { trialRows } from '../public/trial-store.js';
+import { normalizeTotp } from '../vault-crypto.js';
 import { totp } from '../vault-crypto.js';
 
 // Made-up accounts in the shapes sellers send: spaces and tabs mixed, keys in groups of 4 or compact.
@@ -106,4 +108,21 @@ test('Nháp trial names export files after the flow', () => {
   assert.equal(trialSlug('Làm cho người khác'), 'lam-cho-nguoi-khac');
   assert.equal(trialSlug('Đơn CTV #2 — tháng 12'), 'don-ctv-2-thang-12');
   assert.equal(trialSlug('***'), '');
+});
+
+test('Đưa về Kho sends what the Kho can take and keeps the rest in the note', () => {
+  // Made-up accounts only.
+  const row = (extra = {}) => ({ id: 1, email: ' Demo.Kho@gmail.com ', password: ' pass with spaces ', recovery: 'khoiphuc@gmail.com', secret: 'ggrk d3av cynm 5y7c jo4r fojw ppnn ieun', extras: ['+84 900 000 000'], status: 'done', status_at: '2026-12-04T18:30:00.000Z', note: 'xong sáng', hidden: false, ...extra });
+  const item = trialKhoItem(row());
+  assert.deepEqual(item, { email: 'Demo.Kho@gmail.com', password: ' pass with spaces ', totp: 'GGRKD3AVCYNM5Y7CJO4RFOJWPPNNIEUN', recovery_email: 'khoiphuc@gmail.com', note: 'xong sáng · +84 900 000 000', trial_date: '2026-12-05' });
+  assert.equal(normalizeTotp(item.totp).secret, item.totp, 'the Kho accepts the key as sent');
+  // A recovery that is not an email and a key the Kho cannot read go into the note instead of failing the row.
+  const odd = trialKhoItem(row({ recovery: 'so dien thoai 0900', secret: 'ABCDEFGHIJKLMNOPQ', note: '', extras: [] }));
+  assert.equal(odd.recovery_email, ''); assert.equal(odd.totp, ''); assert.equal(odd.note, 'Khôi phục: so dien thoai 0900 · 2FA: ABCDEFGHIJKLMNOPQ');
+  assert.throws(() => normalizeTotp('ABCDEFGHIJKLMNOPQ'), 'that key is one the Kho refuses');
+  assert.equal(trialKhoItem(row({ secret: 'otpauth://totp/x?secret=GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ&period=60' })).totp, 'otpauth://totp/x?secret=GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ&period=60');
+  assert.equal(trialKhoItem(row({ status_at: '' })).trial_date, '');
+  assert.equal(trialKhoItem(row({ note: 'x'.repeat(500), extras: ['y'.repeat(600)] })).note.length, 1000);
+  // A row that went to the Kho keeps its Family link through saves and merges; other rows stay as they were.
+  assert.deepEqual(trialRows([{ ...row(), id: 2, family_id: 7, kho_at: '2026-12-05T03:00:00.000Z' }, { ...row(), id: 3, family_id: 0, kho_at: 'x' }]).map(r => [r.id, r.family_id, r.kho_at]), [[2, 7, '2026-12-05T03:00:00.000Z'], [3, undefined, undefined]]);
 });
