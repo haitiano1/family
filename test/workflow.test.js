@@ -69,7 +69,7 @@ test('Customer CRUD, dates/payments, persistence and Family capacity', async () 
     await request('accounts/' + account.id, 'DELETE', undefined, 400);
     await request('members/' + member.id, 'DELETE'); await request('families/' + family.id, 'DELETE'); assert.equal((await request('state')).members.length, 0);
     await request('accounts/' + account.id, 'DELETE', undefined, 400);state=await request('state');assert.equal(state.archives.length,5);assert.equal(state.archived_families[0].manager_email,'newmanager@example.com');
-    for (const asset of ['/', '/app.js', '/trial.js', '/trial-store.js', '/vault-columns.js', '/followups.js', '/statistics.js', '/sheets.js', '/style.css', '/contacts.js', '/domain.js']) assert.equal((await fetch(f.base + asset)).status, 200);
+    for (const asset of ['/', '/app.js', '/theme.js', '/dark.css', '/trial.js', '/trial-store.js', '/vault-columns.js', '/followups.js', '/statistics.js', '/sheets.js', '/style.css', '/contacts.js', '/domain.js']) assert.equal((await fetch(f.base + asset)).status, 200);
     assert.equal((await fetch(f.base + '/../../server.js')).status, 404);
   } finally { await f.close(); }
 });

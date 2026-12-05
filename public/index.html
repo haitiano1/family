@@ -11,6 +11,8 @@
   <title>Hải Premium — Quản lý khách</title>
   <link rel="stylesheet" href="/style.css">
   <link rel="stylesheet" href="/sync-status.css">
+  <link rel="stylesheet" href="/dark.css">
+  <script src="/theme.js"></script>
   <script type="module" src="/app.js"></script>
 </head>
 <body>
@@ -46,7 +48,7 @@
     <div class="aside-footer"><span class="status-dot" aria-hidden="true"></span><div><strong>Không gian của bạn</strong><small>Dữ liệu tự làm mới mỗi 10 giây</small></div></div>
   </aside>
   <div class="workspace">
-    <header class="app-header"><div class="header-title"><span id="breadcrumb">Tổng quan</span><span id="header-date" class="header-date"></span></div><div class="header-tools-group"><div id="sheet-health-slot"></div><div id="header-actions"></div></div></header>
+    <header class="app-header"><div class="header-title"><span id="breadcrumb">Tổng quan</span><span id="header-date" class="header-date"></span></div><div class="header-tools-group"><button type="button" id="theme-switch" class="theme-switch" role="switch" aria-checked="false" aria-label="Chế độ tối" data-action="toggle-theme"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.5 14.2A8.5 8.5 0 0 1 9.8 3.5a8.5 8.5 0 1 0 10.7 10.7z"/></svg><span class="theme-switch-text">Tối</span><span class="theme-switch-track" aria-hidden="true"><span class="theme-switch-thumb"></span></span></button><div id="sheet-health-slot"></div><div id="header-actions"></div></div></header>
     <main id="main" tabindex="-1"><div class="loading-state" role="status"><span class="loading-spinner" aria-hidden="true"></span>Đang mở không gian làm việc…</div></main>
   </div>
   <dialog id="modal" aria-labelledby="modal-title"><form id="modal-form"><div class="dialog-heading"><h2 id="modal-title"></h2><button type="button" id="close-modal" class="icon-button" aria-label="Đóng">×</button></div><div id="modal-fields"></div><p id="form-error" role="alert"></p><div class="dialog-footer"><button type="button" id="cancel-modal" class="secondary">Hủy</button><button type="submit" class="primary">Lưu</button></div></form></dialog>
