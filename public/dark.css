@@ -43,6 +43,9 @@
 :where(html[data-theme="dark"]) .theme-switch-track { background: #2a394f; }
 :where(html[data-theme="dark"]) .theme-switch-thumb { background: #fff; box-shadow: 0 1px 3px rgb(16 36 66 / 30%); }
 :where(html[data-theme="dark"]) .theme-switch[aria-checked="true"] .theme-switch-track { background: var(--blue); }
+:where(html[data-theme="dark"]) .skin-switch { border: 1px solid var(--border); background: var(--surface); color: var(--ink); }
+:where(html[data-theme="dark"]) .skin-switch:hover { border-color: var(--border-strong); }
+:where(html[data-theme="dark"]) .skin-switch[aria-checked="true"] .theme-switch-track { background: var(--blue); }
 :where(html[data-theme="dark"]) .runtime i { background: #1d9f72; box-shadow: 0 0 0 3px #1d2532; }
 :where(html[data-theme="dark"]) .card { background: var(--surface); border: 1px solid var(--border); box-shadow: var(--shadow); }
 :where(html[data-theme="dark"]) .hero { background: linear-gradient(110deg, #161e2b 55%, #19212e); }

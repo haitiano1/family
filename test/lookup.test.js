@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync, rmSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { once } from 'node:events';
@@ -288,6 +288,9 @@ test('hosted mode keeps admin APIs behind the access password while the lookup p
     const video = await fetch(f.base + '/api/lookup/guide-video'); assert.equal(video.status, 200); assert.equal(video.headers.get('content-type'), 'video/mp4'); assert.ok((await video.arrayBuffer()).byteLength > 100000);
     const part = await fetch(f.base + '/api/lookup/guide-video', { headers: { Range: 'bytes=0-1' } }); assert.equal(part.status, 206); assert.match(part.headers.get('content-range'), /^bytes 0-1\/\d+$/); assert.equal((await part.arrayBuffer()).byteLength, 2);
     for (const image of ['/huong-dan-roi-nhom.png', '/huong-dan-khong-co-nhom.png']) { const r = await fetch(f.base + image); assert.equal(r.status, 200); assert.match(r.headers.get('content-type'), /^image\/png/); }
+    // 0.46.0: the fonts of style.css load before sign-in (the access page uses them too); other names stay private.
+    for (const font of ['inter-400', 'inter-600', 'inter-display-500']) { const r = await fetch(f.base + '/api/font/' + font + '.woff'); assert.equal(r.status, 200); assert.equal(r.headers.get('content-type'), 'font/woff'); assert.deepEqual(Buffer.from(await r.arrayBuffer()), readFileSync(path.join(import.meta.dirname, '..', 'public', 'fonts', font + '.woff'))); }
+    assert.equal((await fetch(f.base + '/api/font/server.woff')).status, 401);
     const c = f.customer();
     assert.ok((await c('info')).shop);
     const sellerPage = await fetch(f.base + '/kiem-tra.html'); assert.equal(sellerPage.status, 200); const sellerHtml = await sellerPage.text();

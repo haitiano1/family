@@ -23,6 +23,7 @@ try {
         accessCookie($c);reply(['ok'=>true]);
     }
     if(isset(LOOKUP_GUIDE_VIDEOS[$route])&&in_array($method,['GET','HEAD'],true))lookupGuideVideo(LOOKUP_GUIDE_VIDEOS[$route]);
+    if(preg_match('~^/api/font/([a-z0-9-]+)\.woff$~D',$route,$fontMatch)&&in_array($method,['GET','HEAD'],true))familyFont($fontMatch[1]);
     if(preg_match('~^/api/lookup/media/([a-f0-9]{32})$~D',$route,$mediaMatch)&&in_array($method,['GET','HEAD'],true))lookupServeMedia($mediaMatch[1]);
     if(str_starts_with($route,'/api/lookup/'))lookupRequest(db($c),$c,$route,$method);
     if(!authorized($c))fail('Nhập mật khẩu truy cập để mở dữ liệu.',401);
