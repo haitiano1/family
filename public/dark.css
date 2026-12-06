@@ -518,13 +518,11 @@
 :where(html[data-theme="dark"]) .followup-toggle { color: #9abdeb; background: #1b2431; }
 :where(html[data-theme="dark"]) .followup-toggle::before { border-right: 2px solid currentColor; border-bottom: 2px solid currentColor; }
 :where(html[data-theme="dark"]) .followup-hint { color: var(--muted); }
+:where(html[data-theme="dark"]) .followup-kho-open { border: 0; background: none; box-shadow: none; color: var(--blue-dark); text-decoration: underline; }
+:where(html[data-theme="dark"]) .followup-kho-open:hover { color: var(--blue-fg); }
 :where(html[data-theme="dark"]) .followup-item { border-bottom: 1px solid #23334b; }
 :where(html[data-theme="dark"]) .followup-list:last-child > .followup-item:last-child { border-bottom: 0; }
-:where(html[data-theme="dark"]) .followup-note { border: 0; background: none; color: #c2b081; box-shadow: none; }
-:where(html[data-theme="dark"]) .followup-note:hover, :where(html[data-theme="dark"]) .followup-note:focus-visible { background: #2c2102; color: #d9c79d; }
-:where(html[data-theme="dark"]) .followup-note-add { color: #94a3b8; }
-:where(html[data-theme="dark"]) .followup-note-add:hover, :where(html[data-theme="dark"]) .followup-note-add:focus-visible { background: #1b2431; color: var(--blue-dark); }
-:where(html[data-theme="dark"]) .followup-note-hint { color: var(--muted); }
+:where(html[data-theme="dark"]) .followup-note { color: #c2b081; }
 :where(html[data-theme="dark"]) .followup-name { color: var(--ink-strong); text-decoration: none; }
 :where(html[data-theme="dark"]) .followup-name:hover { color: var(--blue-dark); text-decoration: underline; }
 :where(html[data-theme="dark"]) .followup-mail { color: #bbcce5; }

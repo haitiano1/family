@@ -1406,16 +1406,15 @@ td[data-column="family"] .plan-text { font-weight: 650; color: var(--ink-strong)
 .followup-none { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 12px; padding: 16px 24px; }
 .followup-none h2 { margin: 0; }
 .followup-hint { margin: 0 0 4px; color: var(--muted); font-size: 13px; }
+/* Mở Kho in the hint of Family cần xử lý (0.45.0): a link-like button. */
+.followup-kho-open { display: inline; min-height: 0; padding: 0; border: 0; border-radius: 4px; background: none; box-shadow: none; color: var(--blue-dark); font: inherit; font-weight: 700; text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
+.followup-kho-open:hover { color: var(--blue); }
 .followup-list { list-style: none; margin: 4px 0 0; padding: 0; }
 .followup-item { display: grid; grid-template-columns: minmax(140px, 1fr) minmax(200px, 1.5fr) minmax(150px, 1fr) auto; align-items: center; gap: 4px 14px; padding: 8px 2px; border-bottom: 1px solid #eef2f7; }
 .followup-list:last-child > .followup-item:last-child { border-bottom: 0; }
 .followup-title { display: grid; gap: 2px; min-width: 0; }
 .followup-name-row { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 8px; min-width: 0; }
-.followup-note { justify-self: start; max-width: 100%; min-width: 0; min-height: 0; margin: 0; padding: 1px 4px; border: 0; border-radius: 6px; background: none; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: left; color: #6b5a2e; font: inherit; font-size: 12.5px; font-weight: 500; line-height: 1.45; cursor: pointer; box-shadow: none; margin-left: -4px; }
-.followup-note:hover, .followup-note:focus-visible { background: #fff6e0; color: #4f4019; }
-.followup-note-add { color: #94a3b8; }
-.followup-note-add:hover, .followup-note-add:focus-visible { background: #f1f5f9; color: var(--blue-dark); }
-.followup-note-hint { margin: 6px 0 0; color: var(--muted); font-size: 12.5px; }
+.followup-note { margin: 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #6b5a2e; font-size: 12.5px; }
 .followup-name { color: var(--ink-strong); font-size: 14.5px; font-weight: 750; text-decoration: none; }
 .followup-name:hover { color: var(--blue-dark); text-decoration: underline; }
 .followup-title .badge { padding: 2px 8px; font-size: 11px; }

@@ -1,7 +1,7 @@
-**Ghi chú ngay trong Family cần xử lý:** dưới tên mỗi Family (ở mọi nhóm: hôm nay, quá hạn, đang hold, sắp đến hạn) giờ hiện ghi chú của Family, hoặc **+ Ghi chú** nếu Family chưa có ghi chú.
+**Note trong Kho hiện ngay trong Family cần xử lý:** dưới tên mỗi Family (ở mọi nhóm: hôm nay, quá hạn, đang hold, sắp đến hạn) giờ hiện **Note** của tài khoản Family trong Kho, tức cột NOTE ở Kho tài khoản (ví dụ «trial 11h54»).
 
-- Bấm vào ghi chú hoặc «+ Ghi chú» sẽ mở hộp thoại nhỏ. Gõ xong nhấn **Enter** để lưu, **Shift+Enter** để xuống dòng. Xóa hết chữ rồi lưu thì Family không còn ghi chú.
-- Đây là cùng một ghi chú với ô Ghi chú trong **Sửa Family**. Nhiều dòng được nối bằng dấu «·»; dòng dài thì rê chuột để xem đủ.
-- Chỉ ghi chú được lưu: tên Family, mail chủ, ngày trial giữ nguyên. Nếu ghi chú vừa được sửa trên máy khác, web báo để bạn tải lại thay vì ghi đè. Nhật ký ghi «Sửa ghi chú Family».
+- Nếu Family có cả Ghi chú riêng (ví dụ «FAM GH 22h28»), ghi chú đó hiện tiếp sau Note, cùng một dòng. Rê chuột lên dòng để xem đủ cả hai.
+- Chỉ để xem: sửa Note vẫn làm ở Kho tài khoản như trước.
+- Note trong Kho được mã hóa, nên chỉ hiện khi Kho đang mở trên trình duyệt này. Khi Kho khóa (tự khóa sau 30 phút), dòng gợi ý của thẻ có nút **Mở Kho**: nhập mật khẩu Kho ngay tại Tổng quan là Note hiện lại.
 
 Dùng Cập nhật một chạm. Dữ liệu cũ giữ nguyên.

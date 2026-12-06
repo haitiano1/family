@@ -455,6 +455,24 @@ async function vaultTestClient(baseGetter,websitePassword){
  return {request,cookie:()=>[...cookies].map(([k,v])=>k+'='+v).join('; ')};
 }
 
+test('PHP Kho notes for Family cần xử lý on MySQL: only while the Kho is open, only Families\' accounts',async()=>{
+ const f=await fixture();await f.login();const a=f.req;
+ const client=await vaultTestClient(()=>f.base,password),v=client.request;
+ // Family cần xử lý reads the Note of each Family's account in the Kho, only while the Kho is open (0.45.0).
+ assert.deepEqual(await v('vault/family-notes'),{configured:false,unlocked:false,notes:[]});
+ const kho='Kho-note-password';await v('vault/setup','POST',{password:kho,confirm_password:kho});
+ const linked=await a('families','POST',{name:'Family 05',manager_email:'chu05@example.com',trial_date:'2026-11-04',note:'FAM GH 22h28'},201),plain=await a('families','POST',{name:'Family 10',manager_email:'chu10@example.com',trial_date:'2026-11-04'},201);
+ await v('vault/items','POST',{email:'chu05@example.com',label:'',note:'  trial 11h54\nkhách quen ',password:'',totp:'',recovery_email:''});
+ await v('vault/items','POST',{email:'chu10@example.com',label:'',note:'',password:'',totp:'',recovery_email:''});
+ await v('vault/items','POST',{email:'le@example.com',label:'',note:'không thuộc Family nào',password:'',totp:'',recovery_email:''});
+ const before=(await v('vault/status')).session_expires,notes=await v('vault/family-notes');
+ assert.deepEqual({...notes,session_expires:0,server_time:0},{configured:true,unlocked:true,notes:[{family_id:linked.id,note:'trial 11h54\nkhách quen'}],session_expires:0,server_time:0});
+ assert.equal(notes.session_expires,before,'reading the notes does not keep the Kho open longer');
+ assert.ok(!JSON.stringify(await a('state')).includes('trial 11h54'),'Kho notes stay out of the state');
+ assert.ok(plain.id>0);
+ await v('vault/lock','POST',{});assert.deepEqual(await v('vault/family-notes'),{configured:true,unlocked:false,notes:[]});
+});
+
 test('PHP vault enforces separate access, encrypts credentials and backups, revokes locks/expiry and restores keys',async()=>{
  const f=await fixture();await f.login();const a=f.req;
 
@@ -994,20 +1012,6 @@ test('PHP Family cần xử lý on MySQL: Hold, Bỏ hold, Gia hạn, Đổi Fam
  const actions=(await a('journal')).entries.map(e=>e.action);for(const x of ['Hold Family','Bỏ hold Family','Gia hạn Family','Đổi Family'])assert.ok(actions.includes(x),x);
  assert.equal((await a('backup')).tables.family_followups.length,2);
 });
-test('PHP Ghi chú from Family cần xử lý on MySQL: only the note, checked against the note the dialog opened with',async()=>{
- const f=await fixture();await f.login();const a=f.req;
- const fam=await a('families','POST',{name:'Family 05',manager_email:'owner05@example.com',trial_date:'2026-11-02'},201);
- const family=async()=>(await a('state')).families.find(x=>x.id===fam.id);let before=(await a('journal')).total;
- assert.deepEqual(await a(`families/${fam.id}/note`,'PATCH',{note:' trial 22h07 ',expected_note:''}),{ok:true,note:'trial 22h07'});
- let row=await family();assert.deepEqual([row.note,row.name,row.manager_email,row.trial_date],['trial 22h07','Family 05','owner05@example.com','2026-11-02']);
- const journal=await a('journal');assert.equal(journal.total,before+1);assert.equal(journal.entries[0].action,'Sửa ghi chú Family');
- before=journal.total;
- assert.match((await a(`families/${fam.id}/note`,'PATCH',{note:'ghi đè',expected_note:''},409)).error,/vừa được sửa ở nơi khác/);await a(`families/${fam.id}/note`,'PATCH',{note:'ghi đè'},409);
- assert.equal((await family()).note,'trial 22h07');assert.equal((await a('journal')).total,before);
- assert.deepEqual(await a(`families/${fam.id}/note`,'PATCH',{note:'',expected_note:'trial 22h07'}),{ok:true,note:''});assert.equal((await family()).note,'');
- await a('families/999/note','PATCH',{note:'a',expected_note:''},404);
-});
-
 test('PHP Tiện ích · Gen mail mời on MySQL: addresses tied to no Family, notes, removal, journal and backup',async()=>{
  const f=await fixture();await f.login();const a=f.req;
  const family=await a('families','POST',{name:'Family 78',manager_email:'gen78@example.com'},201);

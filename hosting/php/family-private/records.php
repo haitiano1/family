@@ -10,18 +10,6 @@ $name=text($d['name']??'',200);if(!$name)fail('Tên không được để trốn
             q($db,'INSERT INTO families(name,manager_id,service,note,created_at,trial_date) VALUES (?,?,?,?,?,?)',[$name,$manager['id'],$service,$note,stamp(),$trial]);$new=(int)$db->lastInsertId();logEntry($db,"Cá nhân: tạo Family $name");return ['id'=>$new];
         });
 }
-// Ghi chú from Family cần xử lý (0.45.0), as PATCH /api/families/:id/note in server.js: only the note, refused when it
-// changed since the dialog opened.
-function saveFamilyNote(PDO $db,int $id,array $d): array {
-    $note=text($d['note']??'');$stale='Ghi chú của Family vừa được sửa ở nơi khác. Đóng hộp thoại, tải lại trang rồi thử lại.';
-    return transaction($db,function()use($db,$id,$d,$note,$stale){
-        $f=one($db,'SELECT * FROM families WHERE id=?',[$id]);if(!$f||$f['archived_at'])fail('Không tìm thấy Family đang hoạt động.',404);
-        if(!is_string($d['expected_note']??null)||trim($d['expected_note'])!==$f['note'])fail($stale,409);
-        // Compare-and-set: a note saved by another request in between is not overwritten.
-        if($note!==$f['note']){if(q($db,'UPDATE families SET note=? WHERE id=? AND note=?',[$note,$id,$f['note']])->rowCount()!==1)fail($stale,409);logEntry($db,'Cá nhân: sửa ghi chú Family '.$f['name']);}
-        return ['ok'=>true,'note'=>$note];
-    });
-}
 function saveMemberRecord(PDO $db,?int $id,array $d): array {
 $v=memberValues($d);if(!$id&&!$v[4]&&$v[3]&&$v[8])$v[4]=purchaseExpiry($v[3],$v[8]);$old=$id?one($db,'SELECT * FROM members WHERE id=?',[$id]):null;if($id&&!$old)fail('Không tìm thấy khách.',404);
         $family=one($db,'SELECT f.*,a.email FROM families f JOIN accounts a ON a.id=f.manager_id WHERE f.id=?',[$old['family_id']??(int)($d['family_id']??0)]);if(!$family||$family['archived_at'])fail('Không tìm thấy Family đang hoạt động.');if($v[0]===$family['email'])fail('Email khách trùng tài khoản quản lý.');

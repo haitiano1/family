@@ -233,16 +233,6 @@ async function handle(req, res) {
         run('UPDATE accounts SET email=?,note=? WHERE id=?', address, note, id); log(`${actor.username}: sửa tài khoản #${id}`); return send(res, 200, { ok: true });
       }
     }
-    // Ghi chú from Family cần xử lý (0.45.0): only the note, so a stale page cannot put back an old name or mail;
-    // refused when the note changed since the dialog opened (expected_note).
-    if (req.method === 'PATCH' && /^\/api\/families\/\d+\/note$/.test(url.pathname)) {
-      const id = Number(url.pathname.split('/')[3]), data = await body(req), f = one('SELECT * FROM families WHERE id=?', id);
-      if (!f || f.archived_at) fail('Không tìm thấy Family đang hoạt động.', 404);
-      const note = text(data.note);
-      if (typeof data.expected_note !== 'string' || data.expected_note.trim() !== f.note) fail('Ghi chú của Family vừa được sửa ở nơi khác. Đóng hộp thoại, tải lại trang rồi thử lại.', 409);
-      if (note !== f.note) { run('UPDATE families SET note=? WHERE id=?', note, id); log(`${actor.username}: sửa ghi chú Family ${f.name}`); }
-      return send(res, 200, { ok: true, note });
-    }
     if (['POST', 'PATCH'].includes(req.method) && /^\/api\/families(?:\/\d+)?$/.test(url.pathname)) {
       const data = await body(req); const name = label(data.name), product = service(data.service || 'youtube'), note = text(data.note);
       if (req.method === 'POST' && url.pathname === '/api/families') {

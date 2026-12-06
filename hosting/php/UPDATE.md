@@ -1,6 +1,6 @@
-# 0.45.0 — Ghi chú trong Family cần xử lý
+# 0.45.0 — Note trong Kho hiện trong Family cần xử lý
 
-Dùng **Cập nhật một chạm**. Không đổi cấu trúc dữ liệu. Dưới tên mỗi Family trong **Tổng quan → Family cần xử lý** có ghi chú của Family, hoặc **+ Ghi chú** nếu chưa có. Bấm vào để viết hoặc sửa ngay tại đó (Enter để lưu). Chỉ ghi chú được lưu; tên, mail chủ, ngày trial giữ nguyên.
+Dùng **Cập nhật một chạm**. Không đổi cấu trúc dữ liệu. Dưới tên mỗi Family trong **Tổng quan → Family cần xử lý** hiện Note của tài khoản Family trong Kho (cột NOTE), khi Kho đang mở. Kho khóa thì bấm **Mở Kho** ngay trong thẻ.
 
 # 0.44.0 — Nút Xóa trong Family cần xử lý
 

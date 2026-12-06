@@ -68,6 +68,14 @@ export function initVault(db,{fail,email,text,calendarDate,service,commonPasswor
   return async function route(req,res,path,data={}){
     const method=req.method,config=meta();
     if(method==='GET'&&path==='/api/vault/status'){const auth=authorize(req);return {configured:!!config,unlocked:!!auth,session_expires:auth?.expires||null};}
+    // Family cần xử lý (0.45.0): the Note of each Family's account in the Kho, shown under the Family name while the Kho
+    // is open in this browser. Locked or not set up: no notes, no error. Reading does not move the time the Kho locks.
+    if(method==='GET'&&path==='/api/vault/family-notes'){
+      const auth=authorize(req);if(!auth)return {configured:!!config,unlocked:false,notes:[]};
+      await bindLinks(auth.key);const notes=[];
+      for(const row of db.prepare('SELECT * FROM vault_items WHERE family_id IS NOT NULL ORDER BY id').all()){const note=String(read(row,auth.key).note||'').trim();if(note)notes.push({family_id:row.family_id,note});}
+      return {configured:true,unlocked:true,notes,session_expires:auth.expires,server_time:Date.now()};
+    }
     if(method==='POST'&&path==='/api/vault/setup'){
       if(config||one('SELECT id FROM vault_items LIMIT 1')||one('SELECT id FROM vault_trial LIMIT 1'))fail('Kho đã có mật khẩu. Chọn Mở kho.',409);validVaultPassword(data.password,commonPassword);if(data.confirm_password!==data.password)fail('Hai mật khẩu kho chưa giống nhau.');
       const key=randomBytes(32);try{return await mutate('Tạo mật khẩu kho',()=>{run("INSERT INTO vault_meta(name,value) VALUES ('config',?)",JSON.stringify(wrapMaster(data.password,key)));auditLog(db,'Cá nhân: tạo kho tài khoản đã mã hóa');return issueSession(req,res,key);});}finally{key.fill(0);}

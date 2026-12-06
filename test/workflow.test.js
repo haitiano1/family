@@ -693,6 +693,25 @@ async function vaultTestClient(baseGetter,websitePassword){
  return {request,cookie:()=>[...cookies].map(([k,v])=>k+'='+v).join('; ')};
 }
 
+test('Node Kho notes for Family cần xử lý: only while the Kho is open, only Families\' accounts',async()=>{
+ const f=await fixture();try{const a=f.admin;
+ const client=await vaultTestClient(()=>f.base,undefined),v=client.request;
+ // Family cần xử lý reads the Note of each Family's account in the Kho, only while the Kho is open (0.45.0).
+ assert.deepEqual(await v('vault/family-notes'),{configured:false,unlocked:false,notes:[]});
+ const kho='Kho-note-password';await v('vault/setup','POST',{password:kho,confirm_password:kho});
+ const linked=await a('families','POST',{name:'Family 05',manager_email:'chu05@example.com',trial_date:'2026-11-04',note:'FAM GH 22h28'},201),plain=await a('families','POST',{name:'Family 10',manager_email:'chu10@example.com',trial_date:'2026-11-04'},201);
+ await v('vault/items','POST',{email:'chu05@example.com',label:'',note:'  trial 11h54\nkhách quen ',password:'',totp:'',recovery_email:''});
+ await v('vault/items','POST',{email:'chu10@example.com',label:'',note:'',password:'',totp:'',recovery_email:''});
+ await v('vault/items','POST',{email:'le@example.com',label:'',note:'không thuộc Family nào',password:'',totp:'',recovery_email:''});
+ const before=(await v('vault/status')).session_expires,notes=await v('vault/family-notes');
+ assert.deepEqual({...notes,session_expires:0,server_time:0},{configured:true,unlocked:true,notes:[{family_id:linked.id,note:'trial 11h54\nkhách quen'}],session_expires:0,server_time:0});
+ assert.equal(notes.session_expires,before,'reading the notes does not keep the Kho open longer');
+ assert.ok(!JSON.stringify(await a('state')).includes('trial 11h54'),'Kho notes stay out of the state');
+ assert.ok(plain.id>0);
+ await v('vault/lock','POST',{});assert.deepEqual(await v('vault/family-notes'),{configured:true,unlocked:false,notes:[]});
+ }finally{await f.close();}
+});
+
 test('Node vault enforces separate access, encrypts credentials and backups, revokes locks/expiry and restores keys',async()=>{
  const f=await fixture();try{const a=f.admin;
 

@@ -134,6 +134,14 @@ function vaultRequest(PDO $db,array $c,string $route,string $method): never {
     if(!function_exists('openssl_encrypt')||!in_array('aes-256-gcm',openssl_get_cipher_methods(),true))fail('Kho cần extension OpenSSL. Bật OpenSSL trong PHP Configuration của website.',503);
     $meta=vaultMeta($db);
     if($method==='GET'&&$route==='/api/vault/status'){$auth=vaultAuthorize($db,$c);reply(['configured'=>$meta!=='','unlocked'=>(bool)$auth,'session_expires'=>$auth['expires']??null]);}
+    // Family cần xử lý (0.45.0), as GET /api/vault/family-notes in vault.js: the Kho Note of each Family's account while the
+    // Kho is open in this browser; locked or not set up, no notes and no error.
+    if($method==='GET'&&$route==='/api/vault/family-notes'){
+        $auth=vaultAuthorize($db,$c);if(!$auth)reply(['configured'=>$meta!=='','unlocked'=>false,'notes'=>[]]);
+        vaultBindLinks($db,$auth['key']);$notes=[];
+        foreach(all($db,'SELECT * FROM vault_items WHERE family_id IS NOT NULL ORDER BY id') as $row){$note=trim((string)(vaultRead($row,$auth['key'])['note']??''));if($note!=='')$notes[]=['family_id'=>(int)$row['family_id'],'note'=>$note];}
+        reply(['configured'=>true,'unlocked'=>true,'notes'=>$notes,'session_expires'=>$auth['expires'],'server_time'=>(int)floor(microtime(true)*1000)]);
+    }
     $d=in_array($method,['POST','PATCH','DELETE'],true)?body(str_starts_with($route,'/api/vault/import')?2000000:(str_starts_with($route,'/api/vault/trial/')?12000000:32768)):[];
     if($method==='POST'&&$route==='/api/vault/setup'){
         if($meta||one($db,'SELECT id FROM vault_items LIMIT 1')||one($db,'SELECT id FROM vault_trial LIMIT 1'))fail('Kho đã có mật khẩu. Chọn Mở kho.',409);$password=vaultPassword($d['password']??null,$c['access_password']);if(($d['confirm_password']??null)!==$password)fail('Hai mật khẩu kho chưa giống nhau.');$key=random_bytes(32);
