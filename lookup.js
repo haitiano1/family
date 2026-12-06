@@ -788,7 +788,7 @@ export function initLookup(db, { fail, email, text, calendarDate, log, mediaDir 
       invite_mails: all('SELECT id,family_id,email,created_at,auto_assign FROM invite_mails ORDER BY id'), invite_base_email: inviteMailInbox,
       // Open reports, and the ones handled in the last week for context.
       customer_reports: all("SELECT * FROM customer_reports WHERE handled_at='' OR handled_at>? ORDER BY id DESC LIMIT 300", new Date(Date.now() - 7 * 86400000).toISOString()),
-      problem_reasons: problemReasons, telegram: telegramState(), todos: todoList(), gen_mails: genMails(), family_followups: followupList()
+      problem_reasons: problemReasons, telegram: telegramState(), todos: todoList(), gen_mails: genMails(), family_followups: followupList(), followup_order: followupOrder()
     };
   }
 
@@ -967,6 +967,27 @@ export function initLookup(db, { fail, email, text, calendarDate, log, mediaDir 
     log(`Cá nhân: hold ${family.name} (đến hạn ${dmy(due)}), hiện lại ngày ${dmy(until)}`);
     return { ok: true, due_on: due, until_on: until };
   }
+  // Kéo thả (0.48.0): the shop's own order of Family cần xử lý, one row 'followup_order' in lookup_settings: Family
+  // ids, the last arranged first. Each list shows the Families placed here first, in this order, then the others by due
+  // date (familyFollowups in domain.js). The order sent is one list as it is now; reset ("Xếp theo ngày đến hạn", with
+  // the Families shown) forgets the whole order. Only active Families are kept, at most 150 (the PHP row holds 1000
+  // characters).
+  function followupOrder() {
+    const row = one("SELECT value FROM lookup_settings WHERE name='followup_order'");
+    return row ? String(row.value).split(',').map(Number).filter(id => Number.isSafeInteger(id) && id > 0) : [];
+  }
+  function orderFollowups(data) {
+    const ids = data?.order, reset = data?.reset ?? false;
+    if (!Array.isArray(ids) || !ids.length || ids.length > 500 || ids.some(id => !Number.isSafeInteger(id) || id <= 0) || new Set(ids).size !== ids.length || typeof reset !== 'boolean') fail('Thứ tự Family không hợp lệ.');
+    const active = new Set(all("SELECT id FROM families WHERE archived_at=''").map(row => row.id));
+    if (ids.some(id => !active.has(id))) fail('Danh sách Family đã thay đổi. Tải lại trang rồi sắp xếp lại.', 409);
+    const placed = new Set(ids), rest = followupOrder().filter(id => !placed.has(id) && active.has(id));
+    const next = reset ? [] : [...ids, ...rest].slice(0, 150); while (next.join(',').length > 1000) next.pop();
+    run("DELETE FROM lookup_settings WHERE name='followup_order'");
+    if (next.length) run("INSERT INTO lookup_settings(name,value) VALUES ('followup_order',?)", next.join(','));
+    log(reset ? `Cá nhân: xếp ${ids.length} Family cần xử lý về thứ tự ngày đến hạn` : `Cá nhân: sắp xếp ${ids.length} Family cần xử lý`);
+    return { ok: true, order: next };
+  }
   function unholdFamily(id) {
     const row = one("SELECT x.id,f.name FROM family_followups x JOIN families f ON f.id=x.family_id WHERE x.id=? AND x.action='hold'", id); if (!row) fail('Không tìm thấy lượt hold này.', 404);
     run('DELETE FROM family_followups WHERE id=?', row.id); log(`Cá nhân: bỏ hold ${row.name}`);
@@ -993,5 +1014,5 @@ export function initLookup(db, { fail, email, text, calendarDate, log, mediaDir 
     return { ok: true, trial_date: day, reused: done.reused, name: done.name, waiting_customers: handover.waiting, retired_links: handover.retired, ...(handover.invite_mails ? { invite_mails: handover.invite_mails } : {}) };
   }
 
-  return { mediaStart, mediaChunk, mediaFinish, mediaFile, deleteInvites, saveNotice, saveMessageTemplates, saveAmountPresets, setHolder, autoAssign, assignFamilyLinks, saveRecipients, todoList, saveTodo, deleteTodo, followupList, holdFamily, unholdFamily, renewFamily, switchFamily, adminState, settings, saveSettings, rotateCode, generateInviteMails, deleteInviteMails, generateGenMails, saveGenMailNote, deleteGenMail, markInviteSent, handOver, issueStatus, ownerReplaced, saveStatus, customerProblem, handleReport, connectTelegram, testTelegram, disconnectTelegram, saveInvite, deleteInvite, bulkMove, updateMove, result, verify, sessionEmail, logout, customerOpen, customerJoined, customerReport };
+  return { mediaStart, mediaChunk, mediaFinish, mediaFile, deleteInvites, saveNotice, saveMessageTemplates, saveAmountPresets, setHolder, autoAssign, assignFamilyLinks, saveRecipients, todoList, saveTodo, deleteTodo, followupList, holdFamily, unholdFamily, orderFollowups, renewFamily, switchFamily, adminState, settings, saveSettings, rotateCode, generateInviteMails, deleteInviteMails, generateGenMails, saveGenMailNote, deleteGenMail, markInviteSent, handOver, issueStatus, ownerReplaced, saveStatus, customerProblem, handleReport, connectTelegram, testTelegram, disconnectTelegram, saveInvite, deleteInvite, bulkMove, updateMove, result, verify, sessionEmail, logout, customerOpen, customerJoined, customerReport };
 }

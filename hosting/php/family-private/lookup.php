@@ -881,7 +881,7 @@ function lookupAdminState(PDO $db): array {
     return ['lookup_supported'=>true,'gmail_import'=>$gmail,'gmail_mailbox'=>$mailbox,'invite_base_email'=>LOOKUP_INVITE_MAIL_INBOX,'invite_mails'=>array_map(fn($r)=>[...$r,'id'=>(int)$r['id'],'family_id'=>(int)$r['family_id'],'auto_assign'=>(int)$r['auto_assign']],all($db,'SELECT id,family_id,email,created_at,auto_assign FROM invite_mails ORDER BY id')),'lookup_settings'=>lookupSettings($db),'family_statuses'=>all($db,'SELECT family_id,status,note,updated_at,revision,notice,notice_at,notice_video,notice_link,notice_link_note FROM family_statuses'),'media'=>array_map(fn($m)=>[...$m,'size'=>(int)$m['size']],all($db,'SELECT id,name,size FROM media WHERE ready=1')),'message_templates'=>lookupMessageTemplates($db),'invites'=>$invites,'moves'=>$moves,'lookup_codes'=>(object)$codes,
         // Open reports, and the ones handled in the last week for context.
         'customer_reports'=>array_map(fn($r)=>[...$r,'id'=>(int)$r['id'],'member_id'=>$r['member_id']===null?null:(int)$r['member_id'],'family_id'=>$r['family_id']===null?null:(int)$r['family_id'],'revision'=>(int)$r['revision']],all($db,"SELECT * FROM customer_reports WHERE handled_at='' OR handled_at>? ORDER BY id DESC LIMIT 300",[gmdate('Y-m-d\TH:i:s.000\Z',time()-604800)])),
-        'problem_reasons'=>LOOKUP_PROBLEM_REASONS,'telegram'=>lookupTelegramState($db),'todos'=>lookupTodoList($db),'amount_presets'=>lookupAmountPresets($db),'gen_mails'=>lookupGenMails($db),'family_followups'=>lookupFollowupList($db)];
+        'problem_reasons'=>LOOKUP_PROBLEM_REASONS,'telegram'=>lookupTelegramState($db),'todos'=>lookupTodoList($db),'amount_presets'=>lookupAmountPresets($db),'gen_mails'=>lookupGenMails($db),'family_followups'=>lookupFollowupList($db),'followup_order'=>lookupFollowupOrder($db)];
 }
 
 // ---- Public lookup (customer) ----
@@ -1114,6 +1114,27 @@ function lookupHoldFamily(PDO $db,array $d): array {
     logEntry($db,"Cá nhân: hold {$f['name']} (đến hạn ".lookupDmy($due).'), hiện lại ngày '.lookupDmy($until));
     return ['ok'=>true,'due_on'=>$due,'until_on'=>$until];
 }
+// Kéo thả (0.48.0), as orderFollowups in lookup.js: one row 'followup_order' in lookup_settings, Family ids, the last
+// arranged first; each list shows those first in this order, then the others by due date; reset forgets the whole order.
+// At most 150 ids, 1000 characters.
+function lookupFollowupOrder(PDO $db): array {
+    $row=one($db,"SELECT value FROM lookup_settings WHERE name='followup_order'");if(!$row)return [];
+    return array_values(array_filter(array_map('intval',explode(',',(string)$row['value'])),fn($n)=>$n>0));
+}
+function lookupOrderFollowups(PDO $db,array $d): array {
+    $ids=$d['order']??null;$reset=$d['reset']??false;
+    if(!is_array($ids)||!array_is_list($ids)||!$ids||count($ids)>500||!is_bool($reset))fail('Thứ tự Family không hợp lệ.');
+    foreach($ids as $id)if(!is_int($id)||$id<=0)fail('Thứ tự Family không hợp lệ.');
+    if(count(array_unique($ids))!==count($ids))fail('Thứ tự Family không hợp lệ.');
+    $active=array_flip(array_map('intval',array_column(all($db,"SELECT id FROM families WHERE archived_at=''"),'id')));
+    foreach($ids as $id)if(!isset($active[$id]))fail('Danh sách Family đã thay đổi. Tải lại trang rồi sắp xếp lại.',409);
+    $placed=array_flip($ids);$rest=array_values(array_filter(lookupFollowupOrder($db),fn($id)=>!isset($placed[$id])&&isset($active[$id])));
+    $next=$reset?[]:array_slice([...$ids,...$rest],0,150);while(strlen(implode(',',$next))>1000)array_pop($next);
+    q($db,"DELETE FROM lookup_settings WHERE name='followup_order'");
+    if($next)q($db,"INSERT INTO lookup_settings(name,value) VALUES ('followup_order',?)",[implode(',',$next)]);
+    logEntry($db,$reset?'Cá nhân: xếp '.count($ids).' Family cần xử lý về thứ tự ngày đến hạn':'Cá nhân: sắp xếp '.count($ids).' Family cần xử lý');
+    return ['ok'=>true,'order'=>$next];
+}
 function lookupUnholdFamily(PDO $db,int $id): array {
     $r=one($db,"SELECT x.id,f.name FROM family_followups x JOIN families f ON f.id=x.family_id WHERE x.id=? AND x.action='hold'",[$id]);if(!$r)fail('Không tìm thấy lượt hold này.',404);
     q($db,'DELETE FROM family_followups WHERE id=?',[$r['id']]);logEntry($db,"Cá nhân: bỏ hold {$r['name']}");
@@ -1140,6 +1161,7 @@ function lookupSwitchFamily(PDO $db,int $id,array $d): array {
 }
 function lookupAdminRequest(PDO $db,string $route,string $method): void {
     if($route==='/api/family-followups'&&$method==='POST')reply(lookupHoldFamily($db,body()),201);
+    if($route==='/api/family-followups/order'&&$method==='PATCH')reply(lookupOrderFollowups($db,body()));
     if(preg_match('~^/api/family-followups/(\d+)$~D',$route,$p)&&$method==='DELETE')reply(lookupUnholdFamily($db,(int)$p[1]));
     if(preg_match('~^/api/families/(\d+)/renew$~D',$route,$p)&&$method==='POST')reply(lookupRenewFamily($db,(int)$p[1],body()));
     if(preg_match('~^/api/families/(\d+)/switch$~D',$route,$p)&&$method==='POST')reply(lookupSwitchFamily($db,(int)$p[1],body()));
@@ -1175,6 +1197,7 @@ function lookupAdminRequest(PDO $db,string $route,string $method): void {
     if($route==='/api/telegram'&&$method==='DELETE')reply(lookupDisconnectTelegram($db));
 }
 function lookupAuditAction(string $method,string $route): string {
+    if($route==='/api/family-followups/order')return 'Sắp xếp Family cần xử lý';
     if($route==='/api/family-followups')return 'Hold Family';
     if(preg_match('~^/api/family-followups/\d+$~D',$route))return 'Bỏ hold Family';
     if(preg_match('~^/api/families/\d+/renew$~D',$route))return 'Gia hạn Family';

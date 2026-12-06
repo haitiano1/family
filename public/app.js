@@ -35,7 +35,7 @@ function toast(text,delay=6000) { $('#toast').textContent=text;$('#toast').style
 async function api(path,options={}) {
   const response=await fetch('/api/'+path,{...options,headers:{'Content-Type':'application/json','X-Fam-Request':'1'}});
   if (response.status===401) {location.replace('/access');throw new Error('Cần mở lại bằng mật khẩu truy cập.');}
-  const data=await response.json();if (!response.ok) throw new Error(data.error||'Không thể thực hiện yêu cầu.');if(options.method&&!['GET','HEAD'].includes(options.method)&&!path.startsWith('sheets/')&&!path.startsWith('vault/')&&!path.startsWith('media')&&path!=='issues/order'&&!path.endsWith('/import/preview'))queueSheetSync();return data;
+  const data=await response.json();if (!response.ok) throw new Error(data.error||'Không thể thực hiện yêu cầu.');if(options.method&&!['GET','HEAD'].includes(options.method)&&!path.startsWith('sheets/')&&!path.startsWith('vault/')&&!path.startsWith('media')&&path!=='issues/order'&&path!=='family-followups/order'&&!path.endsWith('/import/preview'))queueSheetSync();return data;
 }
 const post=(path,data)=>api(path,{method:'POST',body:JSON.stringify(data)});
 const patch=(path,data)=>api(path,{method:'PATCH',body:JSON.stringify(data)});
@@ -376,7 +376,7 @@ window.addEventListener('scroll',()=>scrollPositions.set(visibleRoute,window.scr
 window.addEventListener('hashchange',()=>{visibleRoute=location.hash;draw();window.scrollTo(0,scrollPositions.get(visibleRoute)||0);});
 window.addEventListener('pageshow',event=>{if(event.persisted)draw();});
 async function sync() {
-  if (document.querySelector('dialog[open],.more-actions[open],.header-more[open],.nav-more.open')||draggedIssue!==null) return;
+  if (document.querySelector('dialog[open],.more-actions[open],.header-more[open],.nav-more.open,.followup-busy')||draggedIssue!==null) return;
   try {await refresh(false);if (!['INPUT','SELECT','TEXTAREA'].includes(document.activeElement.tagName))draw();}
   catch(error){toast('Không thể cập nhật: '+error.message);}
 }

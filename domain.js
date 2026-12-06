@@ -112,12 +112,15 @@ export function familyFollowups(state) {
     else out.late.push(item);
   }
   const byName = (a, b) => a.family.name.localeCompare(b.family.name, 'vi', { numeric: true });
-  // Oldest due date first (01/11, then 02/11, then 03/11), then by name.
+  // The shop's own order first (Kéo thả, 0.48.0; state.followup_order, the last arranged first), then oldest due date
+  // first (01/11, then 02/11, then 03/11), then by name.
+  const rank = new Map((state.followup_order || []).map((id, index) => [id, index])), place = item => rank.get(item.family.id) ?? Infinity;
+  const mine = order => (a, b) => (place(a) - place(b)) || order(a, b); // two without a place: NaN, so the date decides
   const oldest = (a, b) => a.due.localeCompare(b.due) || byName(a, b);
-  out.due.sort(oldest);
-  out.late.sort(oldest);
-  out.held.sort((a, b) => a.until.localeCompare(b.until) || byName(a, b));
-  out.soon.sort(oldest);
+  out.due.sort(mine(oldest));
+  out.late.sort(mine(oldest));
+  out.held.sort(mine((a, b) => a.until.localeCompare(b.until) || byName(a, b)));
+  out.soon.sort(mine(oldest));
   return out;
 }
 export function purchaseExpiry(purchaseDate, months) {

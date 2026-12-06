@@ -1073,6 +1073,13 @@ test('PHP Family cần xử lý on MySQL: Hold, Bỏ hold, Gia hạn, Đổi Fam
  assert.deepEqual(state.family_followups.map(r=>r.action),['switch','renew']);assert.equal(state.family_followups[0].acted_at,shift(-1)+'T22:40');
  const actions=(await a('journal')).entries.map(e=>e.action);for(const x of ['Hold Family','Bỏ hold Family','Gia hạn Family','Đổi Family'])assert.ok(actions.includes(x),x);
  assert.equal((await a('backup')).tables.family_followups.length,2);
+ // Kéo thả (0.48.0): the saved order of Family cần xử lý (lookup_settings 'followup_order'), its journal label and backup.
+ for(const bad of [{},{order:[]},{order:[family.id,family.id]},{order:['1']},{order:[family.id],reset:'yes'}])await a('family-followups/order','PATCH',bad,400);
+ await a('family-followups/order','PATCH',{order:[family.id,99999]},409);
+ assert.deepEqual((await a('family-followups/order','PATCH',{order:[family.id]})).order,[family.id]);assert.deepEqual((await a('state')).followup_order,[family.id]);
+ assert.ok((await a('backup')).tables.lookup_settings.some(r=>r.name==='followup_order'&&r.value===String(family.id)));
+ assert.ok((await a('journal')).entries.some(e=>e.action==='Sắp xếp Family cần xử lý'));
+ assert.deepEqual((await a('family-followups/order','PATCH',{order:[family.id],reset:true})).order,[]);assert.deepEqual((await a('state')).followup_order,[]);
 });
 test('PHP Tiện ích · Gen mail mời on MySQL: addresses tied to no Family, notes, removal, journal and backup',async()=>{
  const f=await fixture();await f.login();const a=f.req;
