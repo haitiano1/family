@@ -1,8 +1,9 @@
-**Tên Family theo mail chủ mới:** đổi chủ xong, Family đặt tên theo mail chủ cũ sẽ mang tên mail mới.
+**Kéo thả sắp xếp Family cần xử lý:** xếp các Family theo thứ tự bạn muốn.
 
-- **Đổi Family** (Family cần xử lý) và **Fix lỗi → Đổi sang mail mới**: tên đang là mail chủ cũ (ví dụ «abc@gmail.com» hoặc «Family abc@gmail.com») thì mail cũ trong tên được thay bằng mail mới.
-- Tên tự đặt khác (ví dụ «Family Lan») giữ nguyên. Family lưu trữ «… · Mail cũ» giữ tên cũ.
-- Hộp thoại Đổi Family báo trước tên mới khi bạn nhập mail hoặc chọn từ Nháp trial; thông báo sau khi đổi cũng ghi tên mới.
-- Family đã đổi chủ trước bản này giữ tên hiện tại: sửa tên ở trang Family nếu cần.
+- Mỗi Family có biểu tượng **⋮⋮** bên trái. Giữ và kéo lên, xuống để đổi chỗ, bằng chuột hoặc ngón tay trên điện thoại (kéo gần mép màn hình thì trang tự cuộn). Bàn phím: chọn biểu tượng rồi bấm ↑ ↓.
+- Mỗi danh sách (cần xử lý hôm nay, quá hạn, đang hold, sắp đến hạn) xếp riêng. Thứ tự **lưu trên máy chủ**: máy tính và điện thoại giống nhau, tải lại trang vẫn giữ.
+- Family chưa kéo lần nào xếp sau các Family đã kéo, theo ngày đến hạn như cũ. Family đến hạn lại tháng sau giữ chỗ đã kéo.
+- Nút **Xếp theo ngày đến hạn** (hiện khi đã kéo) bỏ thứ tự đã kéo, về thứ tự cũ.
+- Mỗi lần sắp xếp ghi vào nhật ký «Sắp xếp Family cần xử lý».
 
 Dùng Cập nhật một chạm. Không đổi cấu trúc dữ liệu.
