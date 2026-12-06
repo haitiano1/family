@@ -6,6 +6,7 @@
 // password, 2FA, recovery mail and Note of the new owner are typed in the Kho later.
 // Xóa (0.44.0): the Family and its customers go to lưu trữ (restorable), as Xóa hồ sơ in the Family list, and the
 // list stays open.
+// Ghi chú (0.45.0): under each name, the Family's note or «+ Ghi chú»; a click edits it in a small dialog.
 import { familyDue, familyFollowups, familyOccupancy, familyRenewalNote, holdUntil, vnNow } from './domain.js';
 import { showInviteMails } from './moves.js';
 
@@ -30,9 +31,12 @@ function row(ctx, item, group) {
     + (group !== 'held' && group !== 'soon' && !item.hold ? btn('followup-hold', 'Hold', 'secondary tiny', `${id} title="Hold đến ${dmy(holdUntil(item.due))} (3 ngày sau hạn ${dmy(item.due)}), rồi hiện lại với tag Đã hold"`) : '')
     + btn('followup-switch', 'Đổi Family', 'secondary tiny', `${id} title="Đổi sang mail chủ mới, đặt ngày trial mới"`)
     + btn('followup-renew', 'Gia hạn', 'primary tiny', `${id} title="Gia hạn: ngày trial mới là thời gian bạn chọn"`);
-  // Ghi chú of the Family (e.g. "FAM GH 22h28") under its name, on one line; the whole note shows on hover.
+  // Ghi chú of the Family (e.g. "FAM GH 22h28") under its name, on one line; the whole note shows on hover. A click
+  // edits it; without a note, «+ Ghi chú» adds one.
   const note = String(f.note || '').trim(), noteLine = note.split(/\r?\n/).map(x => x.trim()).filter(Boolean).join(' · ');
-  return `<li class="followup-item" data-family="${f.id}"><div class="followup-title"><div class="followup-name-row"><a class="followup-name" href="#family/${f.id}">${escape(f.name)}</a>${tag(item, group, state.today)}</div>${noteLine ? `<p class="followup-note" title="${escape(note)}">${escape(noteLine)}</p>` : ''}</div>`
+  const noteButton = noteLine ? `<button type="button" class="followup-note" data-action="followup-note" ${id} title="${escape(note)}&#10;(Bấm để sửa ghi chú)">${escape(noteLine)}</button>`
+    : `<button type="button" class="followup-note followup-note-add" data-action="followup-note" ${id} title="Thêm ghi chú cho Family này">+ Ghi chú</button>`;
+  return `<li class="followup-item" data-family="${f.id}"><div class="followup-title"><div class="followup-name-row"><a class="followup-name" href="#family/${f.id}">${escape(f.name)}</a>${tag(item, group, state.today)}</div>${noteButton}</div>`
     + `<div class="followup-mail"><a class="followup-mail-link" href="#vault/${f.id}" title="Mở thông tin tài khoản trong Kho (mật khẩu, 2FA)">${escape(f.manager_email)}</a>${copyButton(f.manager_email, 'mail Family')}</div>`
     + `<p class="followup-meta">Trial ${dmy(f.trial_date)}${item.at ? ` lúc ${item.at.slice(11, 16)}` : ''} · ${people.label} khách</p>`
     + `<div class="followup-actions">${actions}</div></li>`;
@@ -119,6 +123,23 @@ export async function followupAction(ctx, action, button) {
   if (action === 'followup-renew') return renew(ctx, f);
   if (action === 'followup-switch') return change(ctx, f);
   if (action === 'followup-delete') return remove(ctx, f);
+  if (action === 'followup-note') return editNote(ctx, f);
+}
+// Saved alone (PATCH families/:id/note), checked against the note the dialog opened with. Enter saves, Shift+Enter
+// starts a new line.
+function editNote(ctx, f) {
+  const { escape } = ctx, before = String(f.note || '');
+  ctx.modal(`Ghi chú · ${f.name}`, `<p class="subtext">${escape(f.manager_email)}${f.trial_date ? ` · Trial ${dmy(f.trial_date)}` : ''}</p>`
+    + `<div class="form-field"><label for="followup-note-text">Ghi chú</label><textarea id="followup-note-text" name="note" maxlength="1000" rows="3" placeholder="Ví dụ: trial 22h07, khách hẹn gia hạn tối mai">${escape(before)}</textarea></div>`
+    + '<p class="followup-note-hint">Enter để lưu · Shift+Enter để xuống dòng. Ghi chú hiện dưới tên Family ở đây và trong Sửa Family. Xóa hết chữ rồi lưu để bỏ ghi chú.</p>',
+  async data => {
+    const result = await ctx.patch(`families/${f.id}/note`, { note: data.note || '', expected_note: before });
+    ctx.toast(result.note === before.trim() ? 'Ghi chú không đổi.' : result.note ? `Đã lưu ghi chú cho ${f.name}.` : `Đã bỏ ghi chú của ${f.name}.`, 3000);
+  }, 'Lưu ghi chú');
+  const box = document.getElementById('followup-note-text');
+  if (!box) return;
+  box.focus(); box.setSelectionRange(box.value.length, box.value.length);
+  box.addEventListener('keydown', event => { if (event.key === 'Enter' && !event.shiftKey && !event.isComposing) { event.preventDefault(); box.form.requestSubmit(box.form.querySelector('button[type=submit]')); } });
 }
 function remove(ctx, f) {
   const { state, escape } = ctx, customers = (state.members || []).filter(m => m.family_id === f.id).length;

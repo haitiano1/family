@@ -77,6 +77,7 @@ try {
         if($method==='POST'&&!$id){q($db,'INSERT INTO accounts(email,note,created_at) VALUES (?,?,?)',[$address,$note,stamp()]);$id=(int)$db->lastInsertId();logEntry($db,"Cá nhân: thêm email quản lý $address");reply(['id'=>$id],201);}
         if($method==='PATCH'&&$id){if(!one($db,'SELECT id FROM accounts WHERE id=?',[$id]))fail('Không tìm thấy tài khoản.',404);if(one($db,'SELECT m.id FROM members m JOIN families f ON f.id=m.family_id WHERE f.manager_id=? AND m.email=?',[$id,$address]))fail('Email trùng thành viên của Family.');q($db,'UPDATE accounts SET email=?,note=? WHERE id=?',[$address,$note,$id]);reply(['ok'=>true]);}
     }
+    if(preg_match('~^/api/families/(\d+)/note$~D',$route,$p)&&$method==='PATCH')reply(saveFamilyNote($db,(int)$p[1],body()));
     if(preg_match('~^/api/families(?:/(\d+))?$~D',$route,$p)&&in_array($method,['POST','PATCH'],true)){
         $id=isset($p[1])?(int)$p[1]:null;if(($method==='POST'&&$id)||($method==='PATCH'&&!$id))fail('Không tìm thấy.',404);reply(saveFamilyRecord($db,$id,body()),$id?200:201);
     }

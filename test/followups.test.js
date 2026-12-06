@@ -162,6 +162,39 @@ test('Hold, Bỏ hold, Gia hạn and Đổi Family on the Node server', async ()
   } finally { await s.close(); }
 });
 
+test('Ghi chú from Family cần xử lý saves only the note, checked against the note the dialog opened with', async () => {
+  const s = await server(), a = s.admin;
+  try {
+    const fam = await a('families', 'POST', { name: 'Family 05', manager_email: 'owner05@example.com', trial_date: day(-30) }, 201);
+    const family = async () => (await a('state')).families.find(f => f.id === fam.id);
+    const count = async () => (await a('journal')).total;
+    let before = await count();
+    assert.deepEqual(await a(`families/${fam.id}/note`, 'PATCH', { note: '  trial 22h07\nKhách hẹn tối mai ', expected_note: '' }), { ok: true, note: 'trial 22h07\nKhách hẹn tối mai' });
+    let f = await family();
+    assert.deepEqual([f.note, f.name, f.manager_email, f.trial_date], ['trial 22h07\nKhách hẹn tối mai', 'Family 05', 'owner05@example.com', day(-30)]);
+    const journal = await a('journal');
+    assert.equal(journal.total, before + 1);
+    assert.equal(journal.entries[0].action, 'Sửa ghi chú Family');
+    assert.match(journal.entries[0].message, /sửa ghi chú Family Family 05/);
+    // A dialog opened before that edit (or on another device) is refused; nothing changes.
+    before = await count();
+    assert.match((await a(`families/${fam.id}/note`, 'PATCH', { note: 'ghi đè', expected_note: '' }, 409)).error, /vừa được sửa ở nơi khác/);
+    await a(`families/${fam.id}/note`, 'PATCH', { note: 'ghi đè' }, 409);
+    assert.equal((await family()).note, 'trial 22h07\nKhách hẹn tối mai');
+    assert.equal(await count(), before);
+    // The same note again changes nothing; an empty note removes it; too long is refused.
+    await a(`families/${fam.id}/note`, 'PATCH', { note: 'trial 22h07\nKhách hẹn tối mai', expected_note: 'trial 22h07\nKhách hẹn tối mai' });
+    assert.equal(await count(), before);
+    await a(`families/${fam.id}/note`, 'PATCH', { note: 'x'.repeat(1001), expected_note: 'trial 22h07\nKhách hẹn tối mai' }, 400);
+    assert.deepEqual(await a(`families/${fam.id}/note`, 'PATCH', { note: '   ', expected_note: 'trial 22h07\nKhách hẹn tối mai' }), { ok: true, note: '' });
+    assert.equal((await family()).note, '');
+    // Archived or unknown Families.
+    await a('families/' + fam.id, 'DELETE');
+    await a(`families/${fam.id}/note`, 'PATCH', { note: 'a', expected_note: '' }, 404);
+    await a('families/999/note', 'PATCH', { note: 'a', expected_note: '' }, 404);
+  } finally { await s.close(); }
+});
+
 test('Family cần xử lý follows the same rules in PHP', () => {
   assert.equal(execFileSync('php', [path.join(import.meta.dirname, 'followups-sqlite.php')], { encoding: 'utf8' }).trim(), 'ok');
 });

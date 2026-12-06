@@ -3,7 +3,7 @@ declare(strict_types=1);
 // Logic check for Family cần xử lý (lookup.php + issues.php) on SQLite, run by test/followups.test.js.
 // The MySQL/HTTP path is covered by hosting/php/verify.mjs; this keeps PHP and Node rules in step without Docker.
 $root=dirname(__DIR__).'/hosting/php/family-private';
-require $root.'/core.php';require $root.'/business.php';require $root.'/issues.php';require $root.'/lookup.php';
+require $root.'/core.php';require $root.'/business.php';require $root.'/issues.php';require $root.'/lookup.php';require $root.'/records.php';require $root.'/audit.php';
 function check(bool $ok,string $message): void {if(!$ok){fwrite(STDERR,"FAIL: $message\n");exit(1);}}
 function fails(callable $f,int $status,string $message): void {try{$f();}catch(FamilyError $e){check($e->status===$status,"$message (status {$e->status}: {$e->getMessage()})");return;}check(false,"$message (no error)");}
 function sqlite(string $sql): string {
@@ -65,4 +65,14 @@ fails(fn()=>lookupSwitchFamily($db,$fresh,['replacement_email'=>'owner06b@exampl
 check(array_column(lookupFollowupList($db),'action')===['switch','renew'],'newest first');
 check(in_array('family_followups',BACKUP_TABLES,true)&&in_array('family_followups',LOOKUP_BACKUP_TABLES,true),'in backups');
 check(lookupAuditAction('POST','/api/families/3/switch')==='Đổi Family'&&lookupAuditAction('POST','/api/families/3/renew')==='Gia hạn Family'&&lookupAuditAction('POST','/api/family-followups')==='Hold Family'&&lookupAuditAction('DELETE','/api/family-followups/4')==='Bỏ hold Family','audit labels');
+// Ghi chú from Family cần xử lý: only the note, checked against the note the dialog opened with.
+$noted=(int)one($db,"SELECT id FROM families WHERE name='Family 05'")['id'];$keep=one($db,'SELECT name,manager_id,trial_date,note FROM families WHERE id=?',[$noted]);
+check(saveFamilyNote($db,$noted,['note'=>'  trial 22h07 ','expected_note'=>$keep['note']])===['ok'=>true,'note'=>'trial 22h07'],'note saved');
+check(one($db,'SELECT name,manager_id,trial_date,note FROM families WHERE id=?',[$noted])===[...$keep,'note'=>'trial 22h07'],'only the note changes');
+fails(fn()=>saveFamilyNote($db,$noted,['note'=>'ghi đè','expected_note'=>$keep['note']]),409,'stale note');
+fails(fn()=>saveFamilyNote($db,$noted,['note'=>'ghi đè']),409,'no expected note');
+fails(fn()=>saveFamilyNote($db,$noted,['note'=>str_repeat('x',1001),'expected_note'=>'trial 22h07']),400,'too long');
+fails(fn()=>saveFamilyNote($db,999,['note'=>'a','expected_note'=>'']),404,'unknown Family');
+check(saveFamilyNote($db,$noted,['note'=>'','expected_note'=>'trial 22h07'])['note']===''&&one($db,'SELECT note FROM families WHERE id=?',[$noted])['note']==='','note removed');
+check(auditAction('PATCH','/api/families/3/note')==='Sửa ghi chú Family'&&auditAction('PATCH','/api/families/3')==='Sửa Family','journal labels');
 echo "ok\n";
