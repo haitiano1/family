@@ -865,6 +865,11 @@ test('Node Đổi Family từ Nháp trial: the ✓ account, its Kho info and its
  const change=state.family_followups.find(r=>r.family_id===fam.id&&r.action==='switch');assert.deepEqual([change.acted_at,change.note],[day(-1)+'T21:07','owner05@example.com → trial.new@example.com']);
  const log=await a('journal');assert.equal(log.total,journal+1);assert.equal(log.entries[0].action,'Đổi Family');assert.match(log.entries[0].message,/từ Nháp trial/);
  for(const secret of ['Trial-pass-9','rec9@example.com','ghi chú phụ',key,'Old-owner-pass'])assert.equal(JSON.stringify(log).includes(secret),false);
+ // Named after its owner Gmail (0.47.1): the name follows the new Gmail; the old mail's archived Family keeps the old name.
+ const named=await a('families','POST',{name:'owner07@example.com',manager_email:'owner07@example.com',service:'youtube',trial_date:trial},201);
+ const seven=await v('vault/trial/switch','POST',{family_id:named.id,at:day(-1)+'T08:00',invite_count:0,expected_manager_email:'owner07@example.com',expected_trial_date:trial,item:{...item,email:'Trial.Seven@Example.com',trial_date:day(-1)}});
+ const renamed=await a('state');assert.equal(seven.name,'trial.seven@example.com');assert.equal(done.name,'Family 05');
+ assert.deepEqual([renamed.families.find(x=>x.id===named.id).name,renamed.archived_families.find(x=>x.manager_email==='owner07@example.com').name],['trial.seven@example.com','owner07@example.com · Mail cũ']);
  // The account now owns a Family with customers: it cannot take a second one.
  const other=await a('families','POST',{name:'Family 06',manager_email:'owner06@example.com',trial_date:trial},201);
  await v('vault/trial/switch','POST',{family_id:other.id,at:day(0)+'T08:00',invite_count:0,expected_manager_email:'owner06@example.com',expected_trial_date:trial,item},409);

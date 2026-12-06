@@ -79,4 +79,10 @@ check($reused['reused']===true&&one($db,'SELECT note FROM families WHERE id=?',[
 $old=one($db,'SELECT f.name,f.note,f.archived_at,a.email FROM families f JOIN accounts a ON a.id=f.manager_id WHERE f.id=?',[$prep]);
 check($old['email']==='owner05b@example.com'&&$old['name']==='Family 05 · Mail cũ'&&$old['note']===$current['note']&&$old['archived_at']!=='','the old mail keeps its note');
 check((int)one($db,'SELECT family_id FROM vault_items WHERE id=?',[$prepItem])['family_id']===$f,'the Kho info moves');
+// A Family named after its owner Gmail takes the new Gmail in its name (0.47.1); other names stay.
+check(issueNameForOwner('Pom.Old@gmail.com','pom.old@gmail.com','New.One@gmail.com')==='new.one@gmail.com'&&issueNameForOwner('Family a@b.co','A@B.co','c@d.co')==='Family c@d.co','name follows the owner mail');
+check(issueNameForOwner('xa@b.co','a@b.co','c@d.co')==='xa@b.co'&&issueNameForOwner('a@b.co.vn','a@b.co','c@d.co')==='a@b.co.vn'&&issueNameForOwner('Family Lan','lan@gmail.com','c@d.co')==='Family Lan','only the whole address');
+$named=$family('owner09@example.com','owner09@example.com',$day(-31));
+$r=lookupSwitchFamily($db,$named,['replacement_email'=>'Owner09B@Example.com','at'=>$day(-1).'T08:00','invite_count'=>0,'expected_manager_email'=>'owner09@example.com','expected_trial_date'=>$day(-31)]);
+check($r['name']==='owner09b@example.com'&&one($db,'SELECT name FROM families WHERE id=?',[$named])['name']==='owner09b@example.com','renamed with the new owner');
 echo "ok\n";

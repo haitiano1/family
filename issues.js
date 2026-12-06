@@ -1,5 +1,5 @@
 import {randomBytes,createHash} from 'node:crypto';
-import {today,trialUsageDays,familyOwnerNote} from './domain.js';
+import {today,trialUsageDays,familyOwnerNote,familyNameForOwner} from './domain.js';
 export function initIssues(db,{fail,text,email,log,familyStatus=()=>{},ownerReplaced=()=>null}) {
   const one=(sql,...args)=>db.prepare(sql).get(...args),run=(sql,...args)=>db.prepare(sql).run(...args);
   // Display preferences stay separate from business rows and vault metadata.
@@ -53,14 +53,18 @@ export function initIssues(db,{fail,text,email,log,familyStatus=()=>{},ownerRepl
   // Đổi mail chủ: the Family keeps its name and customers; the owner Gmail and ngày trial change and the old owner's
   // Kho details are dropped for the new owner's to be typed in, unless the new Gmail was prepared as a Family of its
   // own with Kho details (those move here, with its note). Customers re-join through the new owner's links.
+  // A Family named after the old Gmail takes the new one in its name (0.47.1, familyNameForOwner); the archived
+  // "… · Mail cũ" Family of a prepared mail keeps the old name.
   // Used by Fix lỗi → Đã fix → Đổi sang mail mới and by Family cần xử lý → Đổi Family (trial: the day picked there).
   function replaceManager(f,replacement,{now,since,inviteCount=0,trial=''}){
     if(!Number.isInteger(inviteCount)||inviteCount<0||inviteCount>5)fail('Chọn từ 0 đến 5 mail mời.');
     if(one('SELECT id FROM members WHERE family_id=? AND email=?',f.id,replacement))fail('Mail mới trùng khách trong Family.',409);
+    const oldEmail=f.manager_email??one('SELECT email FROM accounts WHERE id=?',f.manager_id)?.email??'',name=familyNameForOwner(f.name,oldEmail,replacement);
     const prepared=reusePreparedOwner(f,replacement,now);let newTrial;
     if(prepared){newTrial=trial||prepared.trial;if(trial)run('UPDATE families SET trial_date=? WHERE id=?',trial,f.id);}
     else{newTrial=trial||today(new Date(now));run('UPDATE accounts SET email=? WHERE id=?',replacement,f.manager_id);run('UPDATE families SET trial_date=? WHERE id=?',newTrial,f.id);run('DELETE FROM vault_items WHERE family_id=?',f.id);}
-    return {trial:newTrial,reused:!!prepared,handover:ownerReplaced(f.id,{since,donorId:prepared?.donor??null,count:inviteCount})};
+    if(name!==f.name)run('UPDATE families SET name=? WHERE id=?',name,f.id);
+    return {trial:newTrial,reused:!!prepared,name,handover:ownerReplaced(f.id,{since,donorId:prepared?.donor??null,count:inviteCount})};
   }
   function save(id,data){
     const old=id?one('SELECT * FROM issues WHERE id=?',id):null;if(id&&!old)fail('Không tìm thấy lỗi.',404);

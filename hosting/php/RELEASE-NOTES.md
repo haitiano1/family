@@ -1,11 +1,8 @@
-**Đổi Family lấy từ Nháp trial:** tài khoản trial bạn tự làm dùng thẳng để đổi Family cần xử lý.
+**Tên Family theo mail chủ mới:** đổi chủ xong, Family đặt tên theo mail chủ cũ sẽ mang tên mail mới.
 
-- **Family cần xử lý → Đổi Family** có ô **Lấy từ Nháp trial**: tài khoản ✓ của luồng **Bên tôi** trong 31 ngày gần đây, mới nhất trước (bỏ qua mail đang là chủ Family có khách). Chọn là tự điền mail chủ mới và giờ ✓ (sửa được); chọn «Không lấy» để tự nhập như cũ.
-- Bấm **Đổi Family**: tài khoản vào Kho và thành chủ Family trong một bước, mang theo mật khẩu, 2FA, mail khôi phục và Note. Mail cũ cùng thông tin Kho và ghi chú cũ được giữ trong Family lưu trữ «… · Mail cũ».
-- **Ghi chú Family:** ghi chú của tài khoản mới đứng đầu; dòng giờ của chủ cũ (trial …, FAM GH …, Đã gia hạn lúc …) bỏ đi, các dòng khác giữ nguyên. Gõ tay mail đã Đưa về Kho cũng vậy.
-- Tài khoản đã **Đưa về Kho** trước đó vẫn chọn được, không để lại Family trống thừa.
-- Kho đang khóa: nhập mật khẩu Kho ngay trong hộp thoại để hiện danh sách.
-- **Đưa về Kho:** ghi chú ở Nháp trial cũng thành ghi chú của Family (hiện sau Ngày trial ở trang Family). Family đã có ghi chú thì giữ nguyên.
-- Điện thoại: hộp thoại không còn trượt ngang nhẹ.
+- **Đổi Family** (Family cần xử lý) và **Fix lỗi → Đổi sang mail mới**: tên đang là mail chủ cũ (ví dụ «abc@gmail.com» hoặc «Family abc@gmail.com») thì mail cũ trong tên được thay bằng mail mới.
+- Tên tự đặt khác (ví dụ «Family Lan») giữ nguyên. Family lưu trữ «… · Mail cũ» giữ tên cũ.
+- Hộp thoại Đổi Family báo trước tên mới khi bạn nhập mail hoặc chọn từ Nháp trial; thông báo sau khi đổi cũng ghi tên mới.
+- Family đã đổi chủ trước bản này giữ tên hiện tại: sửa tên ở trang Family nếu cần.
 
 Dùng Cập nhật một chạm. Không đổi cấu trúc dữ liệu.
