@@ -1,3 +1,7 @@
+# 0.46.2 — Giao diện điện thoại gọn hơn
+
+Dùng **Cập nhật một chạm**. Không đổi cấu trúc dữ liệu. Chỉ đổi `public_html/style.css` và `public_html/dark.css`: trên điện thoại chữ và tiêu đề nhỏ lại, thanh đầu trang thấp hơn, thanh menu dưới gọn hơn. Máy tính giữ nguyên. Sau khi cập nhật, trên điện thoại tải lại trang nếu còn thấy chữ to.
+
 # 0.46.1 — Giao diện xanh hiện đại, bỏ công tắc Giao diện mới
 
 Dùng **Cập nhật một chạm**. Không đổi cấu trúc dữ liệu. Trang quản lý đổi từ đen – trắng ngà sang xanh hiện đại: giữ màu xanh cũ (thanh bên xanh navy, nút xanh), làm mới hình dáng (font Inter, tiêu đề lớn, nút bo tròn, thẻ bo góc lớn, ô Quá hạn màu xanh). Bỏ công tắc **Giao diện mới** trong Tiện ích. File `public_html/ao-moi.css` của bản 0.46.0 không còn dùng; để nguyên hay xóa đều được. Sau khi cập nhật, nhấn **Ctrl+F5** (điện thoại: tải lại trang) nếu còn thấy màu cũ.

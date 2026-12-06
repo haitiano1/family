@@ -1,11 +1,10 @@
-**Giao diện xanh hiện đại thay cho đen – trắng ngà:** trang quản lý giữ màu xanh quen thuộc, chỉ làm mới hình dáng. Bố cục, nút và chức năng giữ nguyên chỗ cũ.
+**Giao diện điện thoại gọn hơn:** một thang cỡ chữ cho mọi trang, dễ nhìn và đỡ chiếm chỗ. Máy tính giữ nguyên.
 
-- **Màu:** như trước bản 0.46.0: thanh bên xanh navy, nút xanh, chữ xám xanh; chế độ tối dùng bộ màu tối cũ.
-- **Chữ:** font Inter cho toàn trang, tiêu đề trang lớn bằng Inter Display, có nhãn nhỏ chấm xanh phía trên.
-- **Nút và thẻ:** nút bo tròn hẳn, thẻ bo góc lớn hơn, bảng có tiêu đề cột gọn.
-- **Tổng quan:** số đếm to; ô **Quá hạn** là thẻ xanh nổi bật.
-- **Điện thoại:** mục đang mở ở thanh menu dưới là viên xanh.
-- **Bỏ công tắc Giao diện mới** trong Tiện ích: chỉ còn một giao diện.
-- Trang tra cứu của khách và trang kiểm tra của CTV giữ nguyên.
+- **Tiêu đề trang** nhỏ lại (24px thay 34px), dòng mô tả và chữ nội dung nhỏ hơn; bỏ nhãn chữ in hoa phía trên tiêu đề trên điện thoại.
+- **Đầu trang** thấp hơn: dải tên shop, tên trang, công tắc Tối và Tiện ích gọn lại.
+- **Tổng quan:** ô số đếm nhỏ gọn hơn, tiêu đề các mục và nhãn đều một cỡ.
+- **Family cần xử lý:** tên Family và nhãn trên một dòng, ngày trial ngay bên dưới, không còn nhãn bị xuống dòng.
+- **Thanh menu dưới:** trang đang mở có nền xanh nhạt sau biểu tượng và chữ xanh, thay cho khối xanh lớn.
+- **Kho tài khoản, Nháp trial, danh sách khách và Family:** chữ nhỏ lại, vùng bấm giữ nguyên.
 
-Dùng Cập nhật một chạm. Không đổi dữ liệu. Nếu còn thấy màu cũ, nhấn Ctrl+F5 (điện thoại: tải lại trang).
+Dùng Cập nhật một chạm. Không đổi dữ liệu. Nếu điện thoại còn hiện chữ to, tải lại trang.
