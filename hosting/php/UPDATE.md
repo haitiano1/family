@@ -1,3 +1,7 @@
+# 0.48.0 — Kéo thả sắp xếp Family cần xử lý
+
+Dùng **Cập nhật một chạm**. Không đổi cấu trúc dữ liệu: thứ tự lưu thành một dòng `followup_order` trong bảng `lookup_settings` (có trong file sao lưu). Đổi `family-private/lookup.php` (thêm `PATCH /api/family-followups/order`) và các file giao diện trong `public_html`. Sau khi cập nhật, tải lại trang.
+
 # 0.47.1 — Tên Family theo mail chủ mới
 
 Dùng **Cập nhật một chạm**. Không đổi cấu trúc dữ liệu. Đổi `family-private/issues.php`, `family-private/lookup.php` và `public_html/followups.js`, `public_html/domain.js`. Family đã đổi chủ trước bản này giữ tên hiện tại; sửa tên ở trang Family nếu cần.

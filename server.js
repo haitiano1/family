@@ -156,6 +156,7 @@ async function handle(req, res) {
     if(req.method==='POST'&&url.pathname==='/api/todos')return send(res,201,lookup.saveTodo(null,await body(req)));
     // Family cần xử lý: Hold, Bỏ hold, Gia hạn, Đổi Family.
     if(req.method==='POST'&&url.pathname==='/api/family-followups')return send(res,201,lookup.holdFamily(await body(req)));
+    if(req.method==='PATCH'&&url.pathname==='/api/family-followups/order')return send(res,200,lookup.orderFollowups(await body(req)));
     if(req.method==='DELETE'&&/^\/api\/family-followups\/\d+$/.test(url.pathname))return send(res,200,lookup.unholdFamily(Number(url.pathname.split('/')[3])));
     if(req.method==='POST'&&/^\/api\/families\/\d+\/renew$/.test(url.pathname))return send(res,200,lookup.renewFamily(Number(url.pathname.split('/')[3]),await body(req)));
     if(req.method==='POST'&&/^\/api\/families\/\d+\/switch$/.test(url.pathname))return send(res,200,lookup.switchFamily(Number(url.pathname.split('/')[3]),await body(req)));

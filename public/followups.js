@@ -8,6 +8,8 @@
 // list stays open.
 // Note (0.45.0): under each name, the Note of the Family's account in the Kho (as in the Kho's NOTE column; kho_note,
 // readable while the Kho is locked), then the Family's own Ghi chú.
+// Kéo thả (0.48.0): the grip ⋮⋮ on the left of a Family moves it within its list (mouse, finger, or ↑ ↓ on the grip);
+// the order is saved for every device (orderFollowups in lookup.js) and kept until "Xếp theo ngày đến hạn".
 // Đổi Family → Lấy từ Nháp trial (0.47.0): a ✓ account of Nháp trial (Bên tôi) becomes the new owner, with its Kho info
 // and note.
 import { familyDue, familyFollowups, familyOccupancy, familyRenewalNote, familyNamedAfter, familyNameForOwner, holdUntil, vnNow } from './domain.js';
@@ -28,8 +30,10 @@ function tag(item, group, today) {
   const late = gap(item.due, today);
   return (item.hold ? '<span class="badge amber">Đã hold</span>' : '') + (late ? `<span class="badge red">Quá hạn ${late} ngày</span>` : '');
 }
-// One line per Family on a computer: name, owner mail (copy), trial and customers, buttons.
-function row(ctx, item, group) {
+// One line per Family on a computer: name, owner mail (copy), trial and customers, buttons; the grip in a list of two
+// or more.
+const GRIP = '<svg viewBox="0 0 10 16" aria-hidden="true" focusable="false"><g fill="currentColor"><circle cx="2" cy="2" r="1.6"/><circle cx="8" cy="2" r="1.6"/><circle cx="2" cy="8" r="1.6"/><circle cx="8" cy="8" r="1.6"/><circle cx="2" cy="14" r="1.6"/><circle cx="8" cy="14" r="1.6"/></g></svg>';
+function row(ctx, item, group, movable = false) {
   const { state, escape, btn, copyButton } = ctx, f = item.family, id = `data-id="${f.id}"`;
   const people = familyOccupancy(state.members || [], f.id);
   const actions = btn('followup-delete', 'Xóa', 'danger tiny', `${id} title="Chuyển Family này và khách trong nhóm vào lưu trữ (khôi phục được)"`)
@@ -42,24 +46,28 @@ function row(ctx, item, group) {
   const khoNote = String(f.kho_note || '').trim(), note = String(f.note || '').trim();
   const noteLine = [...new Set([khoNote, note].flatMap(text => text.split(/\r?\n| · /).map(x => x.trim()).filter(Boolean)))].join(' · ');
   const noteTitle = [khoNote && `Note trong Kho: ${khoNote}`, note && `Ghi chú Family: ${note}`].filter(Boolean).join('\n');
-  return `<li class="followup-item" data-family="${f.id}"><div class="followup-title"><div class="followup-name-row"><a class="followup-name" href="#family/${f.id}">${escape(f.name)}</a>${tag(item, group, state.today)}</div>${noteLine ? `<p class="followup-note" title="${escape(noteTitle)}">${escape(noteLine)}</p>` : ''}</div>`
+  const grip = movable ? `<button type="button" class="followup-grip" data-followup-grip="${f.id}" aria-label="Đổi thứ tự ${escape(f.name)}: kéo, hoặc bấm phím mũi tên lên, xuống" title="Kéo để đổi thứ tự">${GRIP}</button>` : '';
+  return `<li class="followup-item${movable ? ' has-grip' : ''}" data-family="${f.id}">${grip}<div class="followup-title"><div class="followup-name-row"><a class="followup-name" href="#family/${f.id}">${escape(f.name)}</a>${tag(item, group, state.today)}</div>${noteLine ? `<p class="followup-note" title="${escape(noteTitle)}">${escape(noteLine)}</p>` : ''}</div>`
     + `<div class="followup-mail"><a class="followup-mail-link" href="#vault/${f.id}" title="Mở thông tin tài khoản trong Kho (mật khẩu, 2FA)">${escape(f.manager_email)}</a>${copyButton(f.manager_email, 'mail Family')}</div>`
     + `<p class="followup-meta">Trial ${dmy(f.trial_date)}${item.at ? ` lúc ${item.at.slice(11, 16)}` : ''} · ${people.label} khách</p>`
     + `<div class="followup-actions">${actions}</div></li>`;
 }
 function group(ctx, key, title, items, tone) {
   if (!items.length) return '';
-  return `<details class="followup-group" data-followup-group="${key}"${openGroups.has(key) ? ' open' : ''}><summary>${title} <span class="badge ${tone}">${items.length}</span></summary><ul class="followup-list">${items.map(i => row(ctx, i, key)).join('')}</ul></details>`;
+  return `<details class="followup-group" data-followup-group="${key}"${openGroups.has(key) ? ' open' : ''}><summary>${title} <span class="badge ${tone}">${items.length}</span></summary><ul class="followup-list" data-followup-list="${key}">${items.map(i => row(ctx, i, key, items.length > 1)).join('')}</ul></details>`;
 }
 // Folded by default (one line with the counts); a click opens the list. Stays open while the page is open.
 let cardOpen = false;
+let cardCtx = null; // for Kéo thả, which starts outside followupAction
 export function followupCard(ctx) {
+  cardCtx = ctx;
   const lists = familyFollowups(ctx.state), main = lists.due;
+  const placed = new Set(ctx.state.followup_order || []), arranged = [main, lists.late, lists.held, lists.soon].some(list => list.length > 1 && list.some(i => placed.has(i.family.id)));
   const counts = [[main.length, 'cần xử lý hôm nay', 'blue'], [lists.late.length, 'quá hạn', 'red'], [lists.held.length, 'đang hold', 'amber'], [lists.soon.length, 'sắp đến hạn', '']].filter(([n]) => n);
   if (!counts.length) return '<section class="card followup-card followup-none"><h2>Family cần xử lý</h2><span class="followup-hint">Hôm nay không có Family đến hạn.</span></section>';
   return `<details class="card followup-card" data-followup-card${cardOpen ? ' open' : ''}><summary class="followup-head"><span class="followup-head-text"><h2>Family cần xử lý</h2><span class="followup-chips">${counts.map(([n, text, tone]) => `<span class="badge ${tone}">${n} ${text}</span>`).join('')}</span></span><span class="followup-toggle" aria-hidden="true"></span></summary>`
-    + `<div class="followup-body"><p class="followup-hint">Đến hạn sau 1 tháng kể từ ngày trial. Hold giữ đến 3 ngày sau ngày đến hạn.</p>`
-    + (main.length ? `<ul class="followup-list">${main.map(i => row(ctx, i, 'due')).join('')}</ul>` : '<p class="followup-empty">Hôm nay không có Family đến hạn.</p>')
+    + `<div class="followup-body"><p class="followup-hint">Đến hạn sau 1 tháng kể từ ngày trial. Hold giữ đến 3 ngày sau ngày đến hạn. Kéo <span class="followup-grip-icon">${GRIP}</span> để đổi thứ tự.${arranged ? ' <button type="button" class="link-button followup-order-reset" data-action="followup-order-reset" title="Bỏ thứ tự đã kéo, xếp lại theo ngày đến hạn">Xếp theo ngày đến hạn</button>' : ''}</p>`
+    + (main.length ? `<ul class="followup-list" data-followup-list="due">${main.map(i => row(ctx, i, 'due', main.length > 1)).join('')}</ul>` : '<p class="followup-empty">Hôm nay không có Family đến hạn.</p>')
     + group(ctx, 'late', 'Quá hạn chưa xử lý', lists.late, 'red') + group(ctx, 'held', 'Đang hold', lists.held, 'amber') + group(ctx, 'soon', 'Sắp đến hạn', lists.soon, 'blue')
     + '</div></details>';
 }
@@ -208,6 +216,11 @@ export function trialTime(state, family) {
 // Returns after handling every followup-* button.
 export async function followupAction(ctx, action, button) {
   const { state } = ctx, f = (state.families || []).find(x => x.id === Number(button.dataset.id));
+  if (action === 'followup-order-reset') {
+    const ids = [...document.querySelectorAll('[data-followup-card] .followup-item')].map(li => Number(li.dataset.family));
+    if (ids.length) await saveOrder(ctx, ids, { reset: true });
+    return;
+  }
   if (action === 'followup-unhold') {
     await ctx.api('family-followups/' + Number(button.dataset.hold), { method: 'DELETE' });
     ctx.toast('Đã bỏ hold. Family hiện lại trong danh sách.', 3000); await ctx.refresh(); return;
@@ -238,3 +251,81 @@ function remove(ctx, f) {
     ctx.toast(`Đã xóa ${f.name}${result.customers ? ` và ${result.customers} khách` : ''}: đã chuyển vào lưu trữ.`, 5000);
   }, 'Xóa Family');
 }
+
+// ---------- Kéo thả (0.48.0) ----------
+// Pointer events, so a mouse and a finger both work: the grip does not scroll the page (touch-action: none), the row
+// follows the pointer and the others make room as it passes their middle; near the top or bottom of the screen the
+// page scrolls along. Dropped in a new place, the list's order is saved (the 10-second refresh waits meanwhile:
+// .followup-busy). On the grip, ↑ and ↓ move the Family one place.
+let drag = null;
+const listIds = list => [...list.children].filter(li => li.matches('.followup-item')).map(li => Number(li.dataset.family));
+async function saveOrder(ctx, ids, { reset = false, focus = 0 } = {}) {
+  const state = ctx.state, old = state.followup_order || [], card = document.querySelector('[data-followup-card]');
+  // Shown at once (a redraw meanwhile keeps it), then saved for every device.
+  state.followup_order = reset ? [] : [...ids, ...old.filter(id => !ids.includes(id))];
+  card?.classList.add('followup-busy');
+  try { await ctx.patch('family-followups/order', { order: ids, reset }); ctx.toast(reset ? 'Đã xếp lại theo ngày đến hạn.' : 'Đã lưu thứ tự.', 1800); }
+  catch (error) { ctx.toast(error.message, 5000); }
+  finally {
+    document.querySelector('[data-followup-card]')?.classList.remove('followup-busy');
+    await ctx.refresh();
+    if (focus) document.querySelector(`[data-followup-grip="${focus}"]`)?.focus();
+  }
+}
+function dragFrame() {
+  if (!drag) return;
+  if (!drag.item.isConnected) { dragStop(); return; } // redrawn meanwhile: nothing to save
+  const edge = 70, y = drag.y, speed = y < edge ? -Math.ceil((edge - y) / 5) : y > innerHeight - edge ? Math.ceil((y - innerHeight + edge) / 5) : 0;
+  if (speed) scrollBy(0, speed);
+  const { item, list } = drag, top = y - drag.grab, middle = top + item.offsetHeight / 2;
+  for (let step = 0; step < 50; step++) {
+    const before = item.previousElementSibling, after = item.nextElementSibling;
+    const mid = el => { const r = el.getBoundingClientRect(); return r.top + r.height / 2; };
+    if (before && middle < mid(before)) list.insertBefore(item, before);
+    else if (after && middle > mid(after)) list.insertBefore(item, after.nextElementSibling);
+    else break;
+  }
+  drag.shift = top - (item.getBoundingClientRect().top - drag.shift);
+  item.style.transform = `translateY(${drag.shift}px)`;
+  drag.frame = requestAnimationFrame(dragFrame);
+}
+function dragStop() {
+  const d = drag; if (!d) return null;
+  drag = null; cancelAnimationFrame(d.frame);
+  d.item.style.transform = ''; d.item.classList.remove('is-dragging'); document.documentElement.classList.remove('followup-dragging');
+  try { d.grip.releasePointerCapture(d.pointer); } catch { /* released already */ }
+  return d;
+}
+async function dragEnd(event) {
+  if (!drag || event.pointerId !== drag.pointer) return;
+  const d = dragStop(), after = listIds(d.list);
+  if (event.type === 'pointercancel' || after.join() === d.before.join()) {
+    if (event.type === 'pointercancel' && after.join() !== d.before.join()) await d.ctx.refresh(); // put it back
+    document.querySelector('[data-followup-card]')?.classList.remove('followup-busy');
+    return;
+  }
+  await saveOrder(d.ctx, after);
+}
+document.addEventListener('pointerdown', event => {
+  const grip = event.target.closest?.('[data-followup-grip]');
+  if (!grip || drag || !cardCtx || !event.isPrimary || (event.pointerType === 'mouse' && event.button !== 0)) return;
+  const item = grip.closest('.followup-item'), list = item?.parentElement, card = grip.closest('[data-followup-card]');
+  if (!item || !list || card?.classList.contains('followup-busy')) return;
+  event.preventDefault();
+  drag = { ctx: cardCtx, grip, item, list, pointer: event.pointerId, y: event.clientY, grab: event.clientY - item.getBoundingClientRect().top, shift: 0, before: listIds(list), frame: 0 };
+  try { grip.setPointerCapture(event.pointerId); } catch { /* the window still gets the moves */ }
+  card?.classList.add('followup-busy'); item.classList.add('is-dragging'); document.documentElement.classList.add('followup-dragging');
+  drag.frame = requestAnimationFrame(dragFrame);
+});
+document.addEventListener('pointermove', event => { if (drag && event.pointerId === drag.pointer) { drag.y = event.clientY; event.preventDefault(); } }, { passive: false });
+document.addEventListener('pointerup', dragEnd);
+document.addEventListener('pointercancel', dragEnd);
+document.addEventListener('keydown', event => {
+  const grip = event.target.closest?.('[data-followup-grip]');
+  if (!grip || drag || !cardCtx || !['ArrowUp', 'ArrowDown'].includes(event.key) || event.altKey || event.ctrlKey || event.metaKey) return;
+  event.preventDefault();
+  const item = grip.closest('.followup-item'), list = item?.parentElement, other = event.key === 'ArrowUp' ? item?.previousElementSibling : item?.nextElementSibling;
+  if (!item || !other || grip.closest('[data-followup-card]')?.classList.contains('followup-busy')) return;
+  list.insertBefore(item, event.key === 'ArrowUp' ? other : other.nextElementSibling); grip.focus();
+  saveOrder(cardCtx, listIds(list), { focus: Number(item.dataset.family) });
+});

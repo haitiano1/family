@@ -114,6 +114,9 @@ test('Family cần xử lý groups Families by what is left to do', () => {
   assert.deepEqual(ids(g.late), [4, 13, 12, 11], 'oldest first: 01/12, 02/12, then 03/12 by name');
   assert.deepEqual(ids(g.soon), [5]);
   assert.equal(g.due[1].at, '', 'the switch was for an older ngày trial');
+  // Kéo thả (0.48.0): the Families placed by the shop first, in that order, then the others by date as above.
+  const mine = familyFollowups({ ...state, followup_order: [1, 9, 99, 11, 4, 15] });
+  assert.deepEqual([ids(mine.due), ids(mine.late), ids(mine.held), ids(mine.soon)], [[1, 9, 14, 2], [11, 4, 13, 12], [15, 3], [5]]);
 });
 
 test('Hold, Bỏ hold, Gia hạn and Đổi Family on the Node server', async () => {
@@ -169,6 +172,15 @@ test('Hold, Bỏ hold, Gia hạn and Đổi Family on the Node server', async ()
     const renamed = await a(`families/${named.id}/switch`, 'POST', { replacement_email: 'Owner08B@Example.com', at: day(-1) + 'T08:00', invite_count: 0, expected_manager_email: 'owner08@example.com', expected_trial_date: trial });
     assert.equal(renamed.name, 'owner08b@example.com'); assert.equal(switched.name, 'Family 05');
     assert.equal((await a('state')).families.find(f => f.id === named.id).name, 'owner08b@example.com');
+    // Kéo thả (0.48.0): one list's order goes first in the saved order; unknown, archived or repeated Families are refused.
+    const order = (body, status = 200) => a('family-followups/order', 'PATCH', body, status);
+    for (const bad of [{}, { order: [] }, { order: [fam.id, fam.id] }, { order: [0] }, { order: ['1'] }, { order: [fam.id], reset: 'yes' }]) await order(bad, 400);
+    await order({ order: [fam.id, 99999] }, 409);
+    assert.deepEqual((await order({ order: [todays.id, fam.id] })).order, [todays.id, fam.id]);
+    assert.deepEqual((await order({ order: [named.id] })).order, [named.id, todays.id, fam.id], 'the last arranged first, the others kept');
+    assert.deepEqual((await a('state')).followup_order, [named.id, todays.id, fam.id]);
+    assert.deepEqual((await order({ order: [fam.id], reset: true })).order, [], 'Xếp theo ngày đến hạn forgets the order');
+    assert.ok((await a('journal')).entries.some(e => e.action === 'Sắp xếp Family cần xử lý'), 'journal label');
     // A Family with an open Fix lỗi case changes owner there.
     await a('issues', 'POST', { family_id: fresh.id, target_type: 'manager', title: 'Bị quét' }, 201);
     await a(`families/${fresh.id}/switch`, 'POST', { replacement_email: 'owner06b@example.com', at: today() + 'T08:00', expected_manager_email: 'owner06@example.com', expected_trial_date: day(-2) }, 409);

@@ -1440,6 +1440,19 @@ td[data-column="family"] .plan-text { font-weight: 650; color: var(--ink-strong)
 .followup-trial .subtext > button { margin-left: 6px; vertical-align: baseline; }
 .followup-trial .trial-unlock-row button { min-width: 96px; }
 #modal-fields input[readonly] { color: var(--muted); background: var(--surface-soft); }
+/* Kéo thả (0.48.0): the grip on the left of each Family in a list of two or more; the row lifts while it moves. */
+.followup-item.has-grip { position: relative; padding-left: 32px; }
+button.followup-grip { position: absolute; left: -2px; top: 0; bottom: 0; margin: auto 0; display: grid; place-items: center; width: 30px; height: 44px; min-height: 0; padding: 0; border: 0; border-radius: 10px; color: #9aa8bb; background: transparent; box-shadow: none; cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+button.followup-grip svg { width: 10px; height: 16px; }
+.followup-grip-icon { display: inline-flex; color: #9aa8bb; vertical-align: -2px; }
+.followup-grip-icon svg { width: 8px; height: 13px; }
+.followup-item > button.followup-grip { grid-column: auto; grid-row: auto; } /* out of the grid: the row's left edge, its middle */
+button.followup-grip:hover, button.followup-grip:focus-visible { color: var(--blue); background: var(--blue-soft); }
+button.followup-grip:not(:disabled):active { transform: none; }
+.followup-item.is-dragging { z-index: 3; background: var(--surface); border-radius: 14px; border-bottom-color: transparent; box-shadow: 0 12px 30px rgb(13 36 73 / 16%), 0 0 0 1px var(--border); }
+.followup-item.is-dragging button.followup-grip { color: var(--blue); cursor: grabbing; }
+html.followup-dragging, html.followup-dragging * { cursor: grabbing !important; user-select: none !important; -webkit-user-select: none !important; }
+.followup-order-reset { padding: 0; border: 0; background: none; color: var(--blue); font-size: inherit; font-weight: 600; text-decoration: underline; text-underline-offset: 2px; }
 /* Narrower screens: name, mail and trial stack on the left, buttons on the right; phones put the buttons below. */
 @media (max-width: 1180px) {
   .followup-item { grid-template-columns: minmax(0, 1fr) auto; gap: 2px 14px; }
