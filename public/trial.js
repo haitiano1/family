@@ -650,7 +650,7 @@ function render(view) {
   view.container.innerHTML = `<div class="trial-page">${heroHtml(view)}`
     // Dán danh sách folds away (open by itself only while the sheet is empty); Ctrl+V works either way.
     + `<details class="card trial-input"${view.pasteOpen ? ' open' : ''}><summary><span class="trial-input-title">Dán danh sách</span><span class="subtext">Bấm để ${view.pasteOpen ? 'thu gọn' : 'mở'} · hoặc bấm Ctrl+V ở bất kỳ đâu trên trang</span></summary>`
-    + `<div class="trial-input-body"><p class="subtext">Mỗi dòng một tài khoản; cột cách nhau bằng khoảng trắng, tab, | hoặc ;</p><textarea id="trial-paste" rows="3" spellcheck="false" autocomplete="off" aria-label="Dán danh sách tài khoản" placeholder="Dán vào đây là tự thêm vào bảng, ví dụ:&#10;abc@gmail.com matkhau123 ggrk d3av cynm 5y7c jo4r fojw ppnn ieun&#10;abc@gmail.com|matkhau123|khoiphuc@gmail.com|GGRKD3AVCYNM5Y7CJO4RFOJWPPNNIEUN"></textarea>`
+    + `<div class="trial-input-body"><p class="subtext">Mỗi dòng một tài khoản; cột cách nhau bằng khoảng trắng, tab, | hoặc ;</p><textarea id="trial-paste" rows="3" spellcheck="false" autocomplete="off" aria-label="Dán danh sách tài khoản" placeholder="Dán vào đây, xem trước rồi bấm Thêm, ví dụ:&#10;abc@gmail.com matkhau123 ggrk d3av cynm 5y7c jo4r fojw ppnn ieun&#10;abc@gmail.com|matkhau123|khoiphuc@gmail.com|GGRKD3AVCYNM5Y7CJO4RFOJWPPNNIEUN"></textarea>`
     + `<div class="trial-input-foot"><button type="button" class="secondary tiny" data-trial-act="add">Thêm chữ đã gõ vào bảng</button><span class="subtext">Có thể kéo thả file .txt vào đây. Gmail đã có trong bảng hoặc thống kê sẽ được bỏ qua. Dữ liệu lưu trong Kho, mã hóa bằng mật khẩu Kho: máy tính và điện thoại thấy giống nhau, có trong Sao lưu.</span></div></div></details>`
     + `<section class="card trial-board"><div class="trial-bar"><div class="trial-filters" role="group" aria-label="Lọc theo trạng thái"></div><span class="trial-count subtext"></span><input id="trial-search" type="search" placeholder="Tìm Gmail, ghi chú…" autocomplete="off" value="${escape(view.search)}" aria-label="Tìm trong bảng"></div><div class="trial-bulk" role="region" aria-label="Thao tác với dòng đã chọn" hidden></div><div class="trial-area"></div></section>`
     + `<section class="card trial-summary" aria-label="Thống kê theo ngày" hidden></section></div>`;
@@ -692,12 +692,14 @@ function addRows(view, text, source = 'dán') {
   }
   return added.length > 0;
 }
-// Thêm chữ đã gõ vào bảng (0.43.0): first a preview of what will be added and what is left out; nothing changes
-// until Thêm N tài khoản. Pasting (Ctrl+V) and dropping a .txt still add at once.
+// Xem trước (0.43.0 for typed text; 0.48.1 for every way in, in every flow): typed text (Thêm), a paste in the box
+// or anywhere on the page, and a .txt file first show what will be added and what is left out; nothing changes until
+// Thêm N tài khoản. Text in the box stays there on Hủy to be fixed; a paste outside the box or a file is just dropped.
 const reasonText = item => ({ 'no-email': 'không có Gmail', sheet: 'đã có trong bảng', repeat: 'trùng dòng phía trên', over: `vượt giới hạn ${TRIAL_MAX_ROWS} tài khoản` })[item.reason]
   || `đã có trong Thống kê (${item.status === 'error' ? '✗ Lỗi' : '✓ Xong'}${item.status_at ? ' ngày ' + trialDay(item.status_at).split('-').reverse().join('/') : ''})`;
-function previewRows(view) {
-  const box = view.container.querySelector('#trial-paste'), text = box?.value || '';
+function previewRows(view, pasted = null, { source = 'gõ', box = null } = {}) {
+  if (pasted === null) box = view.container.querySelector('#trial-paste');
+  const text = pasted ?? box?.value ?? '';
   if (!text.trim()) { view.ctx.toast('Ô đang trống. Gõ danh sách vào ô (mỗi dòng một tài khoản) rồi bấm lại.', 6000); box?.focus(); return; }
   const plan = trialImportPlan(text, view.rows), n = plan.add.length, has = key => plan.add.some(r => key === 'extras' ? r.extras.length : r[key]);
   const cols = [['password', 'Mật khẩu'], ['recovery', 'Mail khôi phục'], ['secret', '2FA'], ['extras', 'Khác']].filter(([key]) => has(key));
@@ -708,21 +710,24 @@ function previewRows(view) {
     + plan.add.map((row, i) => `<tr><td class="trial-preview-no">${i + 1}</td><td class="trial-preview-mail">${escape(row.email)}</td>${cols.map(([key]) => cell(row, key)).join('')}</tr>`).join('') + '</tbody></table></div>' : '';
   const skipped = plan.skip.length ? `<div class="trial-preview-skip"><p><strong>Bỏ qua ${plan.skip.length} dòng</strong> (không thêm vào bảng):</p><ul>`
     + plan.skip.map(item => `<li><span class="mono">${escape(item.email || (item.line.length > 80 ? item.line.slice(0, 80) + '…' : item.line))}</span> — ${escape(reasonText(item))}</li>`).join('') + '</ul></div>' : '';
-  const intro = n ? `<p>Sẽ thêm <strong>${n} tài khoản</strong> vào bảng <strong>${escape(trialFlowName(view.flow))}</strong>${found.length ? ` (${found.join(', ')})` : ''}. Kiểm tra các cột rồi bấm <strong>Thêm ${n} tài khoản</strong>; bấm Hủy để sửa lại chữ trong ô.</p>`
-    : '<p>Không có tài khoản mới để thêm. Chữ trong ô vẫn giữ nguyên để bạn sửa.</p>';
+  const intro = n ? `<p>Sẽ thêm <strong>${n} tài khoản</strong> vào bảng <strong>${escape(trialFlowName(view.flow))}</strong>${found.length ? ` (${found.join(', ')})` : ''}. Kiểm tra các cột rồi bấm <strong>Thêm ${n} tài khoản</strong>; bấm Hủy để ${box ? 'sửa lại chữ trong ô' : 'bỏ qua, chưa thêm gì'}.</p>`
+    : `<p>Không có tài khoản mới để thêm.${box ? ' Chữ trong ô vẫn giữ nguyên để bạn sửa.' : ''}</p>`;
   view.ctx.modal(n ? `Xem trước: ${n} tài khoản` : 'Không có tài khoản mới', intro + table + skipped, () => {
     if (!n) return;
     // Added as the text reads now, against the sheet as it is now (another device may have added some meanwhile).
-    if (addRows(view, text, 'gõ') && box.isConnected && box.value === text) box.value = '';
+    if (addRows(view, text, source) && box?.isConnected && box.value === text) box.value = '';
   }, n ? `Thêm ${n} tài khoản` : 'Đóng');
   const dialog = document.getElementById('modal');
   if (dialog && n) { dialog.classList.add('lookup-wide'); dialog.addEventListener('close', () => dialog.classList.remove('lookup-wide'), { once: true }); }
+  // Hủy with text in the box: the cursor goes back to its end (closing the dialog put it at the start), ready for more.
+  if (dialog && box) dialog.addEventListener('close', () => setTimeout(() => { if (box.isConnected && box.value) box.setSelectionRange(box.value.length, box.value.length); }, 0), { once: true });
 }
 async function addFile(view, file) {
   if (!file) return;
   if (file.size > MAX_FILE) { view.ctx.toast('File quá lớn (tối đa 2 MB).', 7000); return; }
   if (file.type && !/^text\/|csv|tab-separated/.test(file.type) && !/\.(txt|csv|tsv)$/i.test(file.name)) { view.ctx.toast('Chọn file .txt (chữ thường), mỗi dòng một tài khoản.', 7000); return; }
-  try { addRows(view, await file.text(), 'nhập'); } catch { view.ctx.toast('Không đọc được file này.', 7000); }
+  let text; try { text = await file.text(); } catch { view.ctx.toast('Không đọc được file này.', 7000); return; }
+  previewRows(view, text, { source: 'nhập' });
 }
 // Everything, sheet and statistics, with status, day and note: a backup to keep or open in Google Sheets.
 function exportRows(view) {
@@ -973,7 +978,7 @@ export function mountTrial(container, ctx, flow = '') {
   on(container, 'dragover', event => { if (event.target.closest('.trial-input') && event.dataTransfer?.types?.includes('Files')) { event.preventDefault(); event.target.closest('.trial-input').classList.add('dragging'); } });
   on(container, 'dragleave', event => { if (!event.relatedTarget || !event.target.closest('.trial-input')?.contains(event.relatedTarget)) container.querySelector('.trial-input')?.classList.remove('dragging'); });
   on(container, 'drop', event => { const zone = event.target.closest('.trial-input'); if (!zone || !event.dataTransfer?.files?.length) return; event.preventDefault(); zone.classList.remove('dragging'); addFile(view, event.dataTransfer.files[0]); });
-  // Paste in the box, or anywhere on the page outside a text field: rows go straight into the sheet.
+  // Paste in the box (it goes in where the cursor is), or anywhere on the page outside a text field: the preview first.
   on(document, 'paste', event => {
     if (!container.isConnected || document.querySelector('dialog[open]')) return;
     const box = event.target.closest?.('#trial-paste');
@@ -982,7 +987,9 @@ export function mountTrial(container, ctx, flow = '') {
     if (file) { event.preventDefault(); addFile(view, file); return; }
     const text = event.clipboardData?.getData('text/plain') || '';
     if (!text.trim()) return;
-    event.preventDefault(); addRows(view, text);
+    event.preventDefault();
+    if (box) { box.setRangeText(text, box.selectionStart, box.selectionEnd, 'end'); previewRows(view, box.value, { source: 'dán', box }); }
+    else previewRows(view, text, { source: 'dán' });
   });
   on(document, 'change', event => { if (event.target.closest?.('#modal-fields') && event.target.matches('[data-trial-day-pick], [data-trial-day-all]')) dayPicks(event); });
   // Other devices and tabs: what they saved shows here (fetched every 15 seconds, and when this tab comes back).
