@@ -1,3 +1,7 @@
+# 0.47.1 — Tên Family theo mail chủ mới
+
+Dùng **Cập nhật một chạm**. Không đổi cấu trúc dữ liệu. Đổi `family-private/issues.php`, `family-private/lookup.php` và `public_html/followups.js`, `public_html/domain.js`. Family đã đổi chủ trước bản này giữ tên hiện tại; sửa tên ở trang Family nếu cần.
+
 # 0.47.0 — Đổi Family lấy từ Nháp trial
 
 Dùng **Cập nhật một chạm**. Không đổi cấu trúc dữ liệu. Đổi `family-private/vault.php` (thêm `/api/vault/trial/switch`, cần Kho mở), `family-private/issues.php` (ghi chú đi theo mail khi đổi sang mail đã Đưa về Kho) và các file giao diện trong `public_html` (Family cần xử lý, Nháp trial, kiểu chữ). Sau khi cập nhật, tải lại trang.
