@@ -1,3 +1,7 @@
+# 0.46.0 — Áo mới đen – trắng ngà cho trang quản lý
+
+Dùng **Cập nhật một chạm**. Không đổi cấu trúc dữ liệu. Trang quản lý đổi sang nền trắng ngà, thanh bên đen, nút bo tròn đen và tiêu đề lớn; chế độ tối đổi sang đen sâu, chữ kem. Gói có thêm 3 file font (`family-private/font-*.php`, font Inter dạng base64) phục vụ ở `/api/font/…`. Sau khi cập nhật, nhấn **Ctrl+F5** (điện thoại: tải lại trang) nếu còn thấy màu cũ.
+
 # 0.45.0 — Note trong Kho hiện trong Family cần xử lý, cả khi Kho khóa
 
 Dùng **Cập nhật một chạm**. Thêm bảng `vault_notes` (tự tạo khi mở web lần đầu sau cập nhật, không đổi dữ liệu cũ). Dưới tên mỗi Family trong **Tổng quan → Family cần xử lý** hiện Note của tài khoản Family trong Kho (cột NOTE), kể cả khi Kho khóa. Sau khi cập nhật, **mở Kho một lần** để Note đang có hiện ra. Note được lưu thêm một bản không mã hóa để đọc khi Kho khóa; mật khẩu, 2FA và mail khôi phục vẫn chỉ lưu dạng mã hóa.
