@@ -1134,9 +1134,9 @@ function lookupSwitchFamily(PDO $db,int $id,array $d): array {
     $m=lookupFollowupMoment($d['at']??null);$time=lookupNow();
     $done=issueReplaceManager($db,$f,$replacement,$time,$time,$d['invite_count']??0,$m['day']);
     q($db,"INSERT INTO family_followups(family_id,due_on,action,until_on,acted_at,note,created_at) VALUES (?,?,'switch','',?,?,?)",[$f['id'],lookupFamilyDue($f['trial_date']),$m['at'],"{$f['manager_email']} → $replacement",$time]);
-    logEntry($db,"Cá nhân: đổi {$f['name']} từ {$f['manager_email']} sang $replacement lúc ".substr($m['at'],11,5).' '.lookupDmy(substr($m['at'],0,10)).', ngày trial '.lookupDmy($m['day']).($done['reused']?' (nhận thông tin Kho đã chuẩn bị của mail mới)':''));
+    logEntry($db,"Cá nhân: đổi {$f['name']} từ {$f['manager_email']} sang $replacement lúc ".substr($m['at'],11,5).' '.lookupDmy(substr($m['at'],0,10)).', ngày trial '.lookupDmy($m['day']).($done['name']!==$f['name']?', tên Family thành '.$done['name']:'').($done['reused']?' (nhận thông tin Kho đã chuẩn bị của mail mới)':''));
     $h=$done['handover']??['waiting'=>0,'retired'=>0,'invite_mails'=>null];
-    return ['ok'=>true,'trial_date'=>$m['day'],'reused'=>$done['reused'],'waiting_customers'=>$h['waiting'],'retired_links'=>$h['retired'],...(!empty($h['invite_mails'])?['invite_mails'=>$h['invite_mails']]:[])];
+    return ['ok'=>true,'trial_date'=>$m['day'],'reused'=>$done['reused'],'name'=>$done['name'],'waiting_customers'=>$h['waiting'],'retired_links'=>$h['retired'],...(!empty($h['invite_mails'])?['invite_mails'=>$h['invite_mails']]:[])];
 }
 function lookupAdminRequest(PDO $db,string $route,string $method): void {
     if($route==='/api/family-followups'&&$method==='POST')reply(lookupHoldFamily($db,body()),201);

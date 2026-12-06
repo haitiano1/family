@@ -52,6 +52,13 @@ function issueOwnerNote(string $note,string $incoming): string {
     $rest=array_filter($lines($note),fn($line)=>!preg_match('/^\s*(đã gia hạn lúc\b|(fam\s+)?(gh|trial)\s+\d{1,2}\s*[h:]\s*\d{2}\b)/iu',$line)&&!isset($seen[mb_strtolower($line)]));
     return mb_substr(implode("\n",[...$first,...$rest]),0,1000);
 }
+// Đổi mail chủ (0.47.1), as familyNameForOwner in domain.js: a Family named after its owner Gmail takes the new Gmail in
+// its name; any other name stays. Only the whole address counts ("xabc@gmail.com" is another mail).
+function issueNameForOwner(string $name,string $old,string $new): string {
+    $old=strtolower(trim($old));$new=strtolower(trim($new));if($old===''||$new===''||$old===$new)return $name;
+    $out=preg_replace_callback('/(?<![A-Za-z0-9._%+\-])'.preg_quote($old,'/').'(?![A-Za-z0-9.\-])/i',fn()=>$new,trim($name));
+    return $out===null||$out===trim($name)?$name:mb_substr($out,0,200);
+}
 // Reuse a prefilled Sheet account without decrypting or copying its credentials.
 function issueReusePreparedOwner(PDO $db,array $family,string $replacement,string $now): ?array {
     $account=one($db,'SELECT * FROM accounts WHERE email=?',[$replacement]);if(!$account)return null;
@@ -78,16 +85,20 @@ function issueReusePreparedOwner(PDO $db,array $family,string $replacement,strin
 }
 // Đổi mail chủ: the Family keeps its name and customers; the owner Gmail and ngày trial change and the old owner's
 // Kho details are dropped for the new owner's to be typed in, unless the new Gmail was prepared as a Family of its own
-// with Kho details (those move here, with its note). Customers re-join through the new owner's links.
+// with Kho details (those move here, with its note). Customers re-join through the new owner's links. A Family named
+// after the old Gmail takes the new one in its name (0.47.1, issueNameForOwner); the archived "… · Mail cũ" Family of a
+// prepared mail keeps the old name.
 // Used by Fix lỗi → Đã fix → Đổi sang mail mới and by Family cần xử lý → Đổi Family (trial: the day picked there).
 function issueReplaceManager(PDO $db,array $f,string $replacement,string $now,string $since,mixed $inviteCount,string $trial=''): array {
     if(!is_int($inviteCount)||$inviteCount<0||$inviteCount>5)fail('Chọn từ 0 đến 5 mail mời.');
     if(one($db,'SELECT id FROM members WHERE family_id=? AND email=?',[$f['id'],$replacement]))fail('Mail mới trùng khách trong Family.',409);
+    $oldEmail=(string)($f['manager_email']??(one($db,'SELECT email FROM accounts WHERE id=?',[$f['manager_id']])['email']??''));$name=issueNameForOwner((string)$f['name'],$oldEmail,$replacement);
     $reuse=issueReusePreparedOwner($db,$f,$replacement,$now);
     if($reuse){$newTrial=$trial!==''?$trial:$reuse['trial'];if($trial!=='')q($db,'UPDATE families SET trial_date=? WHERE id=?',[$trial,$f['id']]);}
     else{$newTrial=$trial!==''?$trial:(new DateTimeImmutable($now))->setTimezone(new DateTimeZone('Asia/Ho_Chi_Minh'))->format('Y-m-d');q($db,'UPDATE accounts SET email=? WHERE id=?',[$replacement,$f['manager_id']]);q($db,'UPDATE families SET trial_date=? WHERE id=?',[$newTrial,$f['id']]);q($db,'DELETE FROM vault_items WHERE family_id=?',[$f['id']]);}
+    if($name!==(string)$f['name'])q($db,'UPDATE families SET name=? WHERE id=?',[$name,$f['id']]);
     $handover=function_exists('lookupOwnerReplaced')?lookupOwnerReplaced($db,(int)$f['id'],$since,$reuse['donor']??null,$inviteCount):null;
-    return ['trial'=>$newTrial,'reused'=>(bool)$reuse,'handover'=>$handover];
+    return ['trial'=>$newTrial,'reused'=>(bool)$reuse,'name'=>$name,'handover'=>$handover];
 }
 function saveIssue(PDO $db,?int $id,array $d): array {
     $old=$id?one($db,'SELECT * FROM issues WHERE id=?',[$id]):null;if($id&&!$old)fail('Không tìm thấy lỗi.',404);

@@ -67,6 +67,22 @@ export function familyOwnerNote(note, incoming) {
   const seen = new Set(first.map(line => line.toLowerCase()));
   return [...first, ...lines(note).filter(line => !OWNER_TIME.test(line) && !seen.has(line.toLowerCase()))].join('\n').slice(0, 1000);
 }
+// Đổi mail chủ (0.47.1): a Family named after its owner Gmail ("abc@gmail.com", "Family abc@gmail.com") takes the new
+// Gmail in its name; any other name stays as it is. Only the whole address counts ("xabc@gmail.com" is another mail).
+const lowerAscii = text => String(text || '').trim().replace(/[A-Z]/g, c => c.toLowerCase());
+function mailSpots(name, mail) {
+  const text = lowerAscii(name), spots = []; if (!mail) return spots;
+  for (let at = text.indexOf(mail); at >= 0; at = text.indexOf(mail, at + 1))
+    if (!/[a-z0-9._%+-]/.test(text[at - 1] || '') && !/[a-z0-9.-]/.test(text[at + mail.length] || '')) spots.push(at);
+  return spots;
+}
+export const familyNamedAfter = (name, email) => mailSpots(String(name || '').trim(), lowerAscii(email)).length > 0;
+export function familyNameForOwner(name, oldEmail, newEmail) {
+  const text = String(name || '').trim(), old = lowerAscii(oldEmail), next = lowerAscii(newEmail), spots = old && next && old !== next ? mailSpots(text, old) : [];
+  if (!spots.length) return String(name || '');
+  let out = '', from = 0; for (const at of spots) if (at >= from) { out += text.slice(from, at) + next; from = at + old.length; }
+  return (out + text.slice(from)).slice(0, 200);
+}
 // Vietnam time now, as a datetime-local field writes it ("2026-12-04T10:13").
 export function vnNow(date = new Date()) {
   const p = Object.fromEntries(new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Ho_Chi_Minh', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(date).map(x => [x.type, x.value]));

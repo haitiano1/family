@@ -940,7 +940,7 @@ export function initLookup(db, { fail, email, text, calendarDate, log, mediaDir 
   // Gia hạn: ngày trial becomes the day picked (the time picked, default now, is kept here) and the Family's
   // Ghi chú says when, on its first line (familyRenewalNote).
   // Đổi Family: a new owner Gmail as in Fix lỗi → Đổi sang mail mới, ngày trial = the day picked; the shop types
-  // the new owner's Kho details later. Rows stay for the time shown on the Family and in the list.
+  // the new owner's Kho details later. A Family named after the old Gmail takes the new one in its name. Rows stay for the time shown on the Family and in the list.
   const dmy = day => day ? day.split('-').reverse().join('/') : '';
   const hm = at => at.slice(11, 16) + ' ' + dmy(at.slice(0, 10));
   function followupList() {
@@ -988,9 +988,9 @@ export function initLookup(db, { fail, email, text, calendarDate, log, mediaDir 
     if (!replaceManager) fail('Chưa hỗ trợ đổi mail chủ.', 501);
     const done = replaceManager(family, replacement, { now: time, since: time, inviteCount: data.invite_count ?? 0, trial: day });
     run("INSERT INTO family_followups(family_id,due_on,action,until_on,acted_at,note,created_at) VALUES (?,?,'switch','',?,?,?)", family.id, familyDue(family.trial_date), at, `${family.manager_email} → ${replacement}`, time);
-    log(`Cá nhân: đổi ${family.name} từ ${family.manager_email} sang ${replacement} lúc ${hm(at)}, ngày trial ${dmy(day)}${done.reused ? ' (nhận thông tin Kho đã chuẩn bị của mail mới)' : ''}`);
+    log(`Cá nhân: đổi ${family.name} từ ${family.manager_email} sang ${replacement} lúc ${hm(at)}, ngày trial ${dmy(day)}${done.name !== family.name ? `, tên Family thành ${done.name}` : ''}${done.reused ? ' (nhận thông tin Kho đã chuẩn bị của mail mới)' : ''}`);
     const handover = done.handover || { waiting: 0, retired: 0 };
-    return { ok: true, trial_date: day, reused: done.reused, waiting_customers: handover.waiting, retired_links: handover.retired, ...(handover.invite_mails ? { invite_mails: handover.invite_mails } : {}) };
+    return { ok: true, trial_date: day, reused: done.reused, name: done.name, waiting_customers: handover.waiting, retired_links: handover.retired, ...(handover.invite_mails ? { invite_mails: handover.invite_mails } : {}) };
   }
 
   return { mediaStart, mediaChunk, mediaFinish, mediaFile, deleteInvites, saveNotice, saveMessageTemplates, saveAmountPresets, setHolder, autoAssign, assignFamilyLinks, saveRecipients, todoList, saveTodo, deleteTodo, followupList, holdFamily, unholdFamily, renewFamily, switchFamily, adminState, settings, saveSettings, rotateCode, generateInviteMails, deleteInviteMails, generateGenMails, saveGenMailNote, deleteGenMail, markInviteSent, handOver, issueStatus, ownerReplaced, saveStatus, customerProblem, handleReport, connectTelegram, testTelegram, disconnectTelegram, saveInvite, deleteInvite, bulkMove, updateMove, result, verify, sessionEmail, logout, customerOpen, customerJoined, customerReport };

@@ -5,7 +5,7 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { once } from 'node:events';
-import { today, familyDue, familyFollowups, familyRenewalNote, familyOwnerNote, holdUntil, vnNow } from '../domain.js';
+import { today, familyDue, familyFollowups, familyRenewalNote, familyOwnerNote, familyNameForOwner, familyNamedAfter, holdUntil, vnNow } from '../domain.js';
 
 // Family cần xử lý on Tổng quan: a Family is due one month after its ngày trial; Hold, Gia hạn, Đổi Family.
 const day = offset => { const d = new Date(today() + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() + offset); return d.toISOString().slice(0, 10); };
@@ -56,6 +56,18 @@ test('Đổi Family with a prepared mail puts its note first and drops the old o
   assert.equal(familyOwnerNote('Khách VIP', ''), 'Khách VIP', 'no note of its own: nothing changes');
   assert.equal(familyOwnerNote('GH team\nfam trial lan', 'mới'), 'mới\nGH team\nfam trial lan', 'other notes stay');
   assert.equal(familyOwnerNote('x'.repeat(1000), 'trial 21h07').length, 1000);
+});
+
+test('A Family named after its owner Gmail takes the new one in its name', () => {
+  assert.equal(familyNameForOwner('Pom.Old@gmail.com', 'pom.old@gmail.com', 'New.One@gmail.com'), 'new.one@gmail.com');
+  assert.equal(familyNameForOwner('Family pom.old@gmail.com', 'POM.old@gmail.com', 'new.one@gmail.com'), 'Family new.one@gmail.com');
+  assert.equal(familyNameForOwner('Fam (a@b.co) · a@b.co', 'a@b.co', 'c@d.co'), 'Fam (c@d.co) · c@d.co');
+  assert.equal(familyNameForOwner('xa@b.co', 'a@b.co', 'c@d.co'), 'xa@b.co', 'another mail');
+  assert.equal(familyNameForOwner('a@b.co.vn', 'a@b.co', 'c@d.co'), 'a@b.co.vn', 'another mail');
+  assert.equal(familyNameForOwner('Family Lan', 'lan@gmail.com', 'c@d.co'), 'Family Lan', 'a name of its own stays');
+  assert.equal(familyNameForOwner('a@b.co', 'a@b.co', 'A@B.co'), 'a@b.co');
+  assert.equal(familyNameForOwner('x'.repeat(190) + ' a@b.co', 'a@b.co', 'c'.repeat(20) + '@d.co').length, 200);
+  assert.deepEqual([familyNamedAfter('Family A@B.co', 'a@b.co'), familyNamedAfter('Family Lan', 'lan@gmail.com')], [true, false]);
 });
 
 test('Hold lasts until 3 days after the due date', () => {
@@ -152,6 +164,11 @@ test('Hold, Bỏ hold, Gia hạn and Đổi Family on the Node server', async ()
     assert.equal(state.members.find(m => m.email === 'khach1@example.com').family_id, fam.id, 'customers stay in the Family');
     const change = state.family_followups.find(r => r.family_id === fam.id && r.action === 'switch');
     assert.deepEqual([change.acted_at, change.note], [day(-1) + 'T22:40', 'owner05@example.com → owner05b@example.com']);
+    // Named after its owner Gmail: the name follows the new one (0.47.1); "Family 05" above kept its own name.
+    const named = await a('families', 'POST', { name: 'owner08@example.com', manager_email: 'owner08@example.com', trial_date: trial }, 201);
+    const renamed = await a(`families/${named.id}/switch`, 'POST', { replacement_email: 'Owner08B@Example.com', at: day(-1) + 'T08:00', invite_count: 0, expected_manager_email: 'owner08@example.com', expected_trial_date: trial });
+    assert.equal(renamed.name, 'owner08b@example.com'); assert.equal(switched.name, 'Family 05');
+    assert.equal((await a('state')).families.find(f => f.id === named.id).name, 'owner08b@example.com');
     // A Family with an open Fix lỗi case changes owner there.
     await a('issues', 'POST', { family_id: fresh.id, target_type: 'manager', title: 'Bị quét' }, 201);
     await a(`families/${fresh.id}/switch`, 'POST', { replacement_email: 'owner06b@example.com', at: today() + 'T08:00', expected_manager_email: 'owner06@example.com', expected_trial_date: day(-2) }, 409);
@@ -159,11 +176,11 @@ test('Hold, Bỏ hold, Gia hạn and Đổi Family on the Node server', async ()
     const journal = await a('journal');
     assert.ok(journal.entries.some(e => /Đổi Family/.test(e.message)), 'audit action label');
     const backup = await a('backup');
-    assert.deepEqual(backup.tables.family_followups.map(r => r.action).sort(), ['renew', 'switch']);
+    assert.deepEqual(backup.tables.family_followups.map(r => r.action).sort(), ['renew', 'switch', 'switch']);
     const target = await server();
     try {
       await target.admin('restore', 'POST', backup);
-      assert.deepEqual((await target.admin('state')).family_followups.map(r => r.action).sort(), ['renew', 'switch']);
+      assert.deepEqual((await target.admin('state')).family_followups.map(r => r.action).sort(), ['renew', 'switch', 'switch']);
     } finally { await target.close(); }
     const older = structuredClone(backup); delete older.tables.family_followups;
     const empty = await server();
