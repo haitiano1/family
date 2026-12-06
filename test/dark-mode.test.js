@@ -29,7 +29,7 @@ test('the dark copies leave no light fill and no dark text behind', () => {
   }
   assert.ok(fills > 100 && texts > 100, `${fills} fills, ${texts} texts checked`);
   // Same selectors, without extra specificity: :where() around the theme switch.
-  assert.match(generated, /:where\(html\[data-theme="dark"\]\) \.primary \{ background: var\(--blue\); color: #ffffff;/);
+  assert.match(generated, /:where\(html\[data-theme="dark"\]\) \.primary \{ background: var\(--primary\); color: var\(--on-primary\);/);
   assert.match(generated, /:root:where\(\[data-theme="dark"\]\) \{ color-scheme: dark;/);
   assert.match(generated, /@keyframes trial-new-dark \{/);
 });

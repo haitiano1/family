@@ -105,6 +105,9 @@ async function handle(req, res) {
     if (writing && req.headers.origin && !access.allowedOrigin(req.headers.origin,host)) fail('Nguồn yêu cầu không hợp lệ.', 403);
     if (writing && url.pathname.startsWith('/api/') && req.headers['x-fam-request'] !== '1') fail('Yêu cầu thay đổi không hợp lệ.',403);
     if (url.pathname.startsWith('/api/lookup/')) return await lookupRequest(req,res,url);
+    // 0.46.0: the Inter fonts of style.css (public/fonts), also for the sign-in page, so before the access check.
+    const font = ['GET','HEAD'].includes(req.method) && /^\/api\/font\/(inter-400|inter-600|inter-display-500)\.woff$/.exec(url.pathname);
+    if (font) { res.writeHead(200,{'Content-Type':'font/woff','Cache-Control':'public, max-age=604800'}); return res.end(req.method==='HEAD'?undefined:readFileSync(path.join(root,'public','fonts',font[1]+'.woff'))); }
     if (access.enabled && req.method==='POST' && url.pathname==='/api/access') {
       const result=access.login((await body(req)).password);
       if (result.error) return send(res,result.status,{error:result.error});

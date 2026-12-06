@@ -5,7 +5,7 @@
 (function (root) {
   'use strict';
   const KEY = 'family-theme', START = 22, END = 7;
-  const BAR = { dark: '#0b111b' };
+  const BAR = { dark: '#0d0c0b' };
 
   const scheduled = now => { const h = now.getHours(); return h >= START || h < END ? 'dark' : 'light'; };
   const at = (now, days, hour) => { const d = new Date(now.getTime()); d.setDate(d.getDate() + days); d.setHours(hour, 0, 0, 0); return d; };

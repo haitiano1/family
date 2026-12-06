@@ -1012,6 +1012,16 @@ function lookupGuideVideo(string $name): never {
     if(($_SERVER['REQUEST_METHOD']??'GET')!=='HEAD')echo substr($data,$start,$end-$start+1);
     exit;
 }
+// 0.46.0: the Inter fonts of style.css (public/fonts in the source), as base64 in family-private/font-*.php for the
+// same reason as the videos. Also for the sign-in page, so api.php serves them before the access-password check.
+const FAMILY_FONTS=['inter-400','inter-600','inter-display-500'];
+function familyFont(string $name): never {
+    $file=__DIR__.'/font-'.$name.'.php';$data=in_array($name,FAMILY_FONTS,true)&&is_file($file)?base64_decode((string)(require $file),true):false;
+    if(!is_string($data)||$data==='')fail('Không tìm thấy.',404);
+    header('Content-Type: font/woff');header('Content-Length: '.strlen($data));header('Cache-Control: public, max-age=604800');
+    if(($_SERVER['REQUEST_METHOD']??'GET')!=='HEAD')echo $data;
+    exit;
+}
 // Public routes run before the access-password check. Sign-in is outside the audit
 // transaction so its attempt counter survives an error answer.
 function lookupRequest(PDO $db,array $c,string $route,string $method): never {
