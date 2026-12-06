@@ -50,7 +50,8 @@ try {
   db.exec(`CREATE TABLE IF NOT EXISTS vault_meta(name TEXT PRIMARY KEY,value TEXT NOT NULL);
   CREATE TABLE IF NOT EXISTS vault_items(id INTEGER PRIMARY KEY AUTOINCREMENT,payload TEXT NOT NULL,revision INTEGER NOT NULL DEFAULT 0,created_at TEXT NOT NULL,updated_at TEXT NOT NULL);
   CREATE TABLE IF NOT EXISTS vault_sessions(token_hash TEXT PRIMARY KEY,expires_at INTEGER NOT NULL);
-  CREATE TABLE IF NOT EXISTS vault_trial(id INTEGER PRIMARY KEY,name TEXT NOT NULL UNIQUE,version INTEGER NOT NULL DEFAULT 0,payload TEXT NOT NULL,updated_at TEXT NOT NULL);`);
+  CREATE TABLE IF NOT EXISTS vault_trial(id INTEGER PRIMARY KEY,name TEXT NOT NULL UNIQUE,version INTEGER NOT NULL DEFAULT 0,payload TEXT NOT NULL,updated_at TEXT NOT NULL);
+  CREATE TABLE IF NOT EXISTS vault_notes(item_id INTEGER PRIMARY KEY,note TEXT NOT NULL);`);
   // 0.38.0: vault_trial holds Tiện ích → Nháp trial, encrypted with the Kho key (see vault-trial.js); additive, user_version stays 16.
   if(!db.prepare('PRAGMA table_info(vault_items)').all().some(c=>c.name==='family_id'))db.exec('ALTER TABLE vault_items ADD COLUMN family_id INTEGER REFERENCES families(id)');
   db.exec('CREATE UNIQUE INDEX IF NOT EXISTS vault_family_link ON vault_items(family_id)');

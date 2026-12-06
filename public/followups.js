@@ -6,38 +6,12 @@
 // password, 2FA, recovery mail and Note of the new owner are typed in the Kho later.
 // Xóa (0.44.0): the Family and its customers go to lưu trữ (restorable), as Xóa hồ sơ in the Family list, and the
 // list stays open.
-// Note (0.45.0): under each name, the Note of the Family's account in the Kho (as in the Kho's NOTE column), then the
-// Family's own Ghi chú. Kho notes are encrypted, so they show only while the Kho is open in this browser; locked, the
-// card offers Mở Kho.
+// Note (0.45.0): under each name, the Note of the Family's account in the Kho (as in the Kho's NOTE column; kho_note,
+// readable while the Kho is locked), then the Family's own Ghi chú.
 import { familyDue, familyFollowups, familyOccupancy, familyRenewalNote, holdUntil, vnNow } from './domain.js';
 import { showInviteMails } from './moves.js';
 
 const openGroups = new Set();
-// Kho notes by Family id, read from /api/vault/family-notes at most once a minute, again when the Kho is opened, and
-// cleared when it locks. status: unknown | open | locked | none (no Kho set up).
-const kho = { status: 'unknown', notes: new Map(), at: 0, expires: 0, loading: null, timer: 0, ctx: null };
-const khoFresh = () => kho.status !== 'unknown' && Date.now() - kho.at < 60000 && !(kho.status === 'open' && Date.now() >= kho.expires);
-function redrawCard() { const card = document.querySelector('[data-followup-card]'); if (card && kho.ctx) card.outerHTML = followupCard(kho.ctx); }
-function loadKho() {
-  if (kho.loading) return kho.loading;
-  kho.loading = (async () => {
-    const before = kho.status + JSON.stringify([...kho.notes]);
-    try {
-      const data = await kho.ctx.api('vault/family-notes');
-      kho.status = data.unlocked ? 'open' : data.configured ? 'locked' : 'none';
-      kho.notes = new Map((data.notes || []).map(n => [n.family_id, n.note]));
-      // The time it locks, on this computer's clock; then read again (it shows Mở Kho).
-      kho.expires = data.unlocked ? data.session_expires - (data.server_time - Date.now()) : 0;
-      clearTimeout(kho.timer);
-      if (data.unlocked) kho.timer = setTimeout(() => { kho.at = 0; if (document.querySelector('[data-followup-card]')) loadKho(); }, Math.max(1000, kho.expires - Date.now() + 1000));
-    } catch { /* keep what is shown; try again on the next draw after a minute */ }
-    kho.at = Date.now(); kho.loading = null;
-    if (kho.status + JSON.stringify([...kho.notes]) !== before) redrawCard();
-  })();
-  return kho.loading;
-}
-document.addEventListener('family-vault-locked', () => { kho.status = 'locked'; kho.notes = new Map(); kho.at = Date.now(); clearTimeout(kho.timer); redrawCard(); });
-document.addEventListener('family-vault-state', event => { if (event.detail?.unlocked) kho.at = 0; });
 const dmy = day => day ? day.split('-').reverse().join('/') : '';
 const gap = (from, to) => Math.round((Date.parse(to + 'T00:00:00Z') - Date.parse(from + 'T00:00:00Z')) / 86400000);
 const clock = at => at ? at.slice(11, 16) + ' ' + dmy(at.slice(0, 10)) : '';
@@ -60,7 +34,7 @@ function row(ctx, item, group) {
     + btn('followup-renew', 'Gia hạn', 'primary tiny', `${id} title="Gia hạn: ngày trial mới là thời gian bạn chọn"`);
   // Under its name, on one line: the Kho Note of its account (e.g. "trial 11h54"), then the Family's Ghi chú (e.g.
   // "FAM GH 22h28"); the whole of both shows on hover.
-  const khoNote = kho.notes.get(f.id) || '', note = String(f.note || '').trim();
+  const khoNote = String(f.kho_note || '').trim(), note = String(f.note || '').trim();
   const noteLine = [...new Set([khoNote, note].flatMap(text => text.split(/\r?\n/).map(x => x.trim()).filter(Boolean)))].join(' · ');
   const noteTitle = [khoNote && `Note trong Kho: ${khoNote}`, note && `Ghi chú Family: ${note}`].filter(Boolean).join('\n');
   return `<li class="followup-item" data-family="${f.id}"><div class="followup-title"><div class="followup-name-row"><a class="followup-name" href="#family/${f.id}">${escape(f.name)}</a>${tag(item, group, state.today)}</div>${noteLine ? `<p class="followup-note" title="${escape(noteTitle)}">${escape(noteLine)}</p>` : ''}</div>`
@@ -78,10 +52,8 @@ export function followupCard(ctx) {
   const lists = familyFollowups(ctx.state), main = lists.due;
   const counts = [[main.length, 'cần xử lý hôm nay', 'blue'], [lists.late.length, 'quá hạn', 'red'], [lists.held.length, 'đang hold', 'amber'], [lists.soon.length, 'sắp đến hạn', '']].filter(([n]) => n);
   if (!counts.length) return '<section class="card followup-card followup-none"><h2>Family cần xử lý</h2><span class="followup-hint">Hôm nay không có Family đến hạn.</span></section>';
-  kho.ctx = ctx; if (!khoFresh()) loadKho();
-  const khoHint = kho.status === 'locked' ? ' <button type="button" class="followup-kho-open" data-action="followup-kho-open">Mở Kho</button> để hiện Note trong Kho dưới tên Family.' : '';
   return `<details class="card followup-card" data-followup-card${cardOpen ? ' open' : ''}><summary class="followup-head"><span class="followup-head-text"><h2>Family cần xử lý</h2><span class="followup-chips">${counts.map(([n, text, tone]) => `<span class="badge ${tone}">${n} ${text}</span>`).join('')}</span></span><span class="followup-toggle" aria-hidden="true"></span></summary>`
-    + `<div class="followup-body"><p class="followup-hint">Đến hạn sau 1 tháng kể từ ngày trial. Hold giữ đến 3 ngày sau ngày đến hạn.${khoHint}</p>`
+    + `<div class="followup-body"><p class="followup-hint">Đến hạn sau 1 tháng kể từ ngày trial. Hold giữ đến 3 ngày sau ngày đến hạn.</p>`
     + (main.length ? `<ul class="followup-list">${main.map(i => row(ctx, i, 'due')).join('')}</ul>` : '<p class="followup-empty">Hôm nay không có Family đến hạn.</p>')
     + group(ctx, 'late', 'Quá hạn chưa xử lý', lists.late, 'red') + group(ctx, 'held', 'Đang hold', lists.held, 'amber') + group(ctx, 'soon', 'Sắp đến hạn', lists.soon, 'blue')
     + '</div></details>';
@@ -132,7 +104,6 @@ export function trialTime(state, family) {
 // Returns after handling every followup-* button.
 export async function followupAction(ctx, action, button) {
   const { state } = ctx, f = (state.families || []).find(x => x.id === Number(button.dataset.id));
-  if (action === 'followup-kho-open') return openKho(ctx);
   if (action === 'followup-unhold') {
     await ctx.api('family-followups/' + Number(button.dataset.hold), { method: 'DELETE' });
     ctx.toast('Đã bỏ hold. Family hiện lại trong danh sách.', 3000); await ctx.refresh(); return;
@@ -153,17 +124,6 @@ export async function followupAction(ctx, action, button) {
   if (action === 'followup-renew') return renew(ctx, f);
   if (action === 'followup-switch') return change(ctx, f);
   if (action === 'followup-delete') return remove(ctx, f);
-}
-// Mở Kho from this card: the same unlock as the Kho page (30 minutes); then the notes are read again.
-function openKho(ctx) {
-  ctx.modal('Mở Kho', '<p>Nhập mật khẩu Kho để hiện Note trong Kho dưới tên từng Family. Kho tự khóa sau 30 phút như thường lệ.</p>'
-    + '<div class="form-field"><label for="followup-kho-password">Mật khẩu Kho</label><input id="followup-kho-password" name="password" type="password" autocomplete="current-password" maxlength="512" required></div>',
-  async data => {
-    await ctx.post('vault/unlock', { password: data.password || '' });
-    document.dispatchEvent(new CustomEvent('family-vault-state', { detail: { unlocked: true } }));
-    ctx.toast('Đã mở Kho. Note trong Kho hiện dưới tên từng Family.', 4000);
-  }, 'Mở Kho');
-  document.getElementById('followup-kho-password')?.focus();
 }
 function remove(ctx, f) {
   const { state, escape } = ctx, customers = (state.members || []).filter(m => m.family_id === f.id).length;

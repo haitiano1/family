@@ -455,22 +455,35 @@ async function vaultTestClient(baseGetter,websitePassword){
  return {request,cookie:()=>[...cookies].map(([k,v])=>k+'='+v).join('; ')};
 }
 
-test('PHP Kho notes for Family cần xử lý on MySQL: only while the Kho is open, only Families\' accounts',async()=>{
+test('PHP Kho Note of each Family shows in Family cần xử lý on MySQL, also while the Kho is locked',async()=>{
  const f=await fixture();await f.login();const a=f.req;
  const client=await vaultTestClient(()=>f.base,password),v=client.request;
- // Family cần xử lý reads the Note of each Family's account in the Kho, only while the Kho is open (0.45.0).
- assert.deepEqual(await v('vault/family-notes'),{configured:false,unlocked:false,notes:[]});
+ // Family cần xử lý shows the Note of each Family's Kho account, also while the Kho is locked (0.45.0).
  const kho='Kho-note-password';await v('vault/setup','POST',{password:kho,confirm_password:kho});
  const linked=await a('families','POST',{name:'Family 05',manager_email:'chu05@example.com',trial_date:'2026-11-04',note:'FAM GH 22h28'},201),plain=await a('families','POST',{name:'Family 10',manager_email:'chu10@example.com',trial_date:'2026-11-04'},201);
- await v('vault/items','POST',{email:'chu05@example.com',label:'',note:'  trial 11h54\nkhách quen ',password:'',totp:'',recovery_email:''});
- await v('vault/items','POST',{email:'chu10@example.com',label:'',note:'',password:'',totp:'',recovery_email:''});
- await v('vault/items','POST',{email:'le@example.com',label:'',note:'không thuộc Family nào',password:'',totp:'',recovery_email:''});
- const before=(await v('vault/status')).session_expires,notes=await v('vault/family-notes');
- assert.deepEqual({...notes,session_expires:0,server_time:0},{configured:true,unlocked:true,notes:[{family_id:linked.id,note:'trial 11h54\nkhách quen'}],session_expires:0,server_time:0});
- assert.equal(notes.session_expires,before,'reading the notes does not keep the Kho open longer');
- assert.ok(!JSON.stringify(await a('state')).includes('trial 11h54'),'Kho notes stay out of the state');
- assert.ok(plain.id>0);
- await v('vault/lock','POST',{});assert.deepEqual(await v('vault/family-notes'),{configured:true,unlocked:false,notes:[]});
+ const blank={label:'',password:'',totp:'',recovery_email:''};
+ const item=await v('vault/items','POST',{...blank,email:'chu05@example.com',note:'  trial 11h54\nkhách quen '});
+ const other=await v('vault/items','POST',{...blank,email:'chu10@example.com',note:'trial 09h30'});
+ await v('vault/items','POST',{...blank,email:'le@example.com',note:'không thuộc Family nào'});
+ const shown=async id=>(await a('state')).families.find(f=>f.id===id)?.kho_note;
+ assert.deepEqual([await shown(linked.id),await shown(plain.id)],['trial 11h54\nkhách quen','trial 09h30']);
+ assert.ok(!JSON.stringify(await a('state')).includes('không thuộc Family nào'),'the Note of an account of no Family shows nowhere');
+ // Locked: still shown; the rest of the account stays encrypted.
+ await v('vault/lock','POST',{});assert.equal(await shown(linked.id),'trial 11h54\nkhách quen');
+ // Changed or removed with the Kho open: shown at once.
+ await v('vault/unlock','POST',{password:kho});
+ let detail=await v('vault/items/'+item.id);
+ await v('vault/items/'+item.id,'PATCH',{...blank,email:'chu05@example.com',note:'trial 12h00 · Khôi phục: cu-mail@ · 2FA: JBSW0Y3D',revision:detail.revision,expected_created_at:detail.created_at});
+ // «2FA: …» and «Khôi phục: …» that Đưa về Kho writes into the Note (unreadable key or mail) stay encrypted.
+ assert.equal(await shown(linked.id),'trial 12h00');assert.ok(!/JBSW0Y3D|cu-mail@/.test(JSON.stringify(await a('state'))));
+ detail=await v('vault/items/'+other.id);await v('vault/items/'+other.id,'DELETE',{revision:detail.revision,expected_created_at:detail.created_at});
+ assert.equal(await shown(plain.id),'');
+ // Backups carry no readable Note (vault_notes is rebuilt when the Kho is opened after a restore).
+ assert.ok(!JSON.stringify(await a('backup')).includes('trial 12h00'));
+ // A new mail for the Family: its old account is no longer this Family's, nor is its Note.
+ const fam=(await a('state')).families.find(f=>f.id===linked.id);
+ await a('families/'+linked.id,'PATCH',{name:fam.name,manager_email:'chu05b@example.com',trial_date:fam.trial_date,note:fam.note,service:fam.service});
+ assert.equal(await shown(linked.id),'');
 });
 
 test('PHP vault enforces separate access, encrypts credentials and backups, revokes locks/expiry and restores keys',async()=>{
@@ -873,7 +886,7 @@ test('PHP lookup page: Family status, invite pool, bulk move, Gmail + code sign-
  await a('invites/'+invite.id+'/sent','PATCH',{sent:true,revision:state.invites.find(i=>i.id===invite.id).revision},409);assert.ok((await a('journal')).entries.some(e=>e.action==='Đánh dấu link đã gửi'));
  const fresh=await a('backup');assert.equal(fresh.version,10);assert.equal(fresh.tables.invite_mails.length,3);assert.ok(fresh.tables.family_invites.every(i=>'sent_at' in i));
  sql(`ALTER TABLE ${f.db}.family_invites DROP COLUMN sent_at, DROP COLUMN retired_at`);sql(`DROP TABLE ${f.db}.invite_mails`);sql(`UPDATE ${f.db}.app_meta SET value='1' WHERE name='lookup_schema'`);
- state=await a('state');assert.equal(state.invite_mails.length,0);assert.ok(state.invites.every(i=>i.sent_at===''&&i.retired_at===''));assert.equal(sql(`SELECT value FROM ${f.db}.app_meta WHERE name='lookup_schema'`),'14');
+ state=await a('state');assert.equal(state.invite_mails.length,0);assert.ok(state.invites.every(i=>i.sent_at===''&&i.retired_at===''));assert.equal(sql(`SELECT value FROM ${f.db}.app_meta WHERE name='lookup_schema'`),'15');
  // Fix lỗi on the owner mail marks the Family Bị quét; completing the case puts it back to active.
  const issue=await a('issues','POST',{family_id:next.id,target_type:'manager',title:'Mail chủ bị quét'},201);state=await a('state');const auto=state.family_statuses.find(x=>x.family_id===next.id);assert.equal(auto.status,'scanned');assert.equal(auto.note,'');
  const opened=state.issues.find(x=>x.id===issue.id);await a('issues/'+issue.id,'PATCH',{revision:opened.revision,status:'done',resolution:'keep'});state=await a('state');assert.equal(state.family_statuses.find(x=>x.family_id===next.id).status,'active');
