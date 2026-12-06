@@ -1556,24 +1556,101 @@ dialog { border-radius: 26px; }
   .app-sidebar .aside-footer { border-radius: 18px; }
 }
 
-/* Phones: the open page is a blue pill in the tab bar. */
+/* Phones (0.46.2): one calm type scale for every page — smaller titles and text than on computers, a short top, and a
+   tab bar where the open page is a soft pill behind its icon. */
 @media (max-width: 760px) {
-  :root { --radius: 18px; }
-  main { padding-left: 16px; padding-right: 16px; }
-  header, .app-header { padding-left: 18px; padding-right: 18px; }
-  .app-sidebar .brand strong { font-family: var(--font-display); font-weight: 500; letter-spacing: -.035em; font-size: 19px; }
-  .app-sidebar .primary-nav > a, .app-sidebar .primary-nav > .nav-more > .nav-more-toggle { border-radius: 16px; }
-  .app-sidebar .primary-nav > a.active, .app-sidebar .primary-nav > .nav-more:has(a.active) > .nav-more-toggle { background: var(--blue); color: var(--on-blue); }
-  .app-sidebar .nav-more-links { border-radius: 22px; }
-  .app-sidebar .nav-more-links a { border-radius: 14px; }
-  .hero { padding: 0; }
-  .hero h1 { font-size: 34px; line-height: 1.1; letter-spacing: -.03em; }
-  .hero .eyebrow { margin-bottom: 10px; }
-  .task-grid { gap: 10px; }
-  .task-grid .task-card { min-height: 116px; padding: 15px 15px 16px; }
-  .task-card strong, .task-count { font-size: 38px; }
-  .task-icon { width: 30px; height: 30px; }
-  .access-page h1 { font-size: 34px; }
+  :root { --radius: 16px; }
+  body { font-size: 13.5px; }
+  main { padding: 14px 12px 24px; }
+  .card { padding: 16px 14px; margin-bottom: 12px; }
+
+  /* Brand strip and header. */
+  aside, .app-sidebar { padding: 10px 16px; }
+  .brand { gap: 10px; }
+  .logo, .brand-logo { width: 32px; height: 32px; border-radius: 10px; }
+  .brand-logo svg, .logo svg { max-width: 24px; }
+  .app-sidebar .brand strong { font-family: var(--font-display); font-weight: 500; letter-spacing: -.03em; font-size: 16px; }
+  .brand small { font-size: 10px; margin-top: 1px; }
+  header, .app-header { min-height: 52px; padding: 8px 14px; gap: 10px; }
+  .header-title, .header-title #breadcrumb { font-size: 13.5px; }
+  .header-date { font-size: 10px; margin-top: 1px; }
+  .theme-switch { min-height: 34px; padding: 4px 6px 4px 9px; gap: 6px; }
+  .theme-switch svg { width: 14px; height: 14px; }
+  .header-more > summary, .header-tools > summary { display: inline-flex; align-items: center; gap: 6px; min-height: 34px; padding: 0 12px; font-size: 12px; }
+  .header-sync > svg, .header-more > summary > svg { width: 14px; height: 14px; }
+
+  /* Page titles. */
+  .hero { gap: 14px; margin-bottom: 16px; padding: 0; }
+  .hero .eyebrow { display: none; }
+  .hero h1 { font-size: 24px; line-height: 1.2; letter-spacing: -.025em; margin: 0 0 4px; }
+  .hero p { font-size: 13px; line-height: 1.5; }
+  .hero-actions { gap: 8px; }
+  .hero-actions > * { font-size: 13px; min-height: 42px; }
+  .back { margin-bottom: 6px; font-size: 12px; }
+
+  /* Headings, text, labels, buttons. */
+  h2, .section-heading h2, .card > h2 { font-size: 15.5px; }
+  .section-heading { margin-bottom: 10px; gap: 10px; }
+  .section-heading p, .subtext, .quick-links small { font-size: 12px; }
+  .badge { font-size: 10.5px; padding: 3px 9px; }
+  button, .link-button { font-size: 13px; }
+  .tiny, .link-button.tiny { font-size: 12px; min-height: 34px; padding: 6px 12px; }
+  label { font-size: 12px; margin: 14px 0 6px; }
+  input, select, textarea { min-height: 42px; }
+
+  /* Tổng quan counters and summaries. */
+  .task-grid { gap: 10px; margin-bottom: 14px; }
+  .task-grid .task-card { min-height: 92px; padding: 13px 14px 14px; gap: 6px; }
+  .task-card .task-label, .task-top .task-label, .task-card > span:first-child:not(.task-icon) { font-size: 11.5px; min-height: 0; }
+  .task-card strong, .task-count { font-size: 30px; }
+  .task-icon { width: 28px; height: 28px; }
+  .task-icon svg { width: 15px; height: 15px; }
+  .stat strong { font-size: 22px; }
+  .stat h2, .stat h3 { font-size: 11px; margin-bottom: 8px; }
+  .quick-links > a { padding: 10px 12px; gap: 11px; }
+  .quick-links strong { font-size: 13px; }
+
+  /* Lists of customers and Families (cards on phones). */
+  .record-table td { font-size: 13px; }
+  .record-table .customer-name, .customer-name { font-size: 14.5px; }
+  .record-table .customer-info .info-line.subtext { font-size: 13px; }
+  .record-table .customer-info .contact-content { font-size: 12.5px; }
+  .record-table .badge { font-size: 10.5px; }
+  .date-value { font-size: 13px; }
+
+  /* Family cần xử lý: name and tag on the first line, trial under them, then note, mail and buttons. */
+  .followup-item { grid-template-columns: minmax(0, 1fr); grid-template-areas: "name" "meta" "note" "mail" "actions"; }
+  .followup-item > .followup-meta { justify-self: start; text-align: left; }
+  .followup-name { font-size: 14px; font-weight: 650; }
+  .followup-note, .followup-meta { font-size: 12px; }
+  .followup-mail { font-size: 13px; }
+  .followup-actions > button { min-height: 36px; font-size: 12px; }
+
+  /* Kho tài khoản and Nháp trial. */
+  .vault-list-card > .section-heading h2 { font-size: 15.5px; }
+  .vault-list-card > .section-heading .row-actions > button { border-radius: 14px; font-size: 12px; }
+  .vault-card-mail { font-size: 14.5px; font-weight: 650; }
+  .vault-chip { font-size: 12px; }
+  .vault-tile-value { font-size: 14px; }
+  .vault-tile-value.mono { font-size: 13.5px; }
+  .vault-tile-label { font-size: 10px; }
+  .trial-flow-text strong { font-size: 16px; }
+  .trial-flow-stats { font-size: 12.5px; }
+
+  /* Dialogs. */
+  dialog { padding: 20px 16px; border-radius: 22px; }
+  .dialog-heading { padding-bottom: 12px; }
+  .dialog-heading h2 { font-size: 19px; }
+
+  /* Tab bar: the open page is a soft pill behind its icon, its label in blue. */
+  .app-sidebar .primary-nav { padding: 6px 6px calc(6px + env(safe-area-inset-bottom)); }
+  .app-sidebar .primary-nav > a, .app-sidebar .primary-nav > .nav-more > .nav-more-toggle { min-height: 52px; gap: 3px; padding: 4px 2px; font-size: 10.5px; border-radius: 12px; }
+  .app-sidebar .primary-nav > a > svg, .app-sidebar .primary-nav > .nav-more > .nav-more-toggle > svg { box-sizing: border-box; width: 52px; height: 28px; padding: 4px 16px; border-radius: 999px; transition: background-color .18s, color .18s; }
+  .app-sidebar .primary-nav > a.active, .app-sidebar .primary-nav > .nav-more:has(a.active) > .nav-more-toggle { background: none; color: var(--blue-dark); font-weight: 650; }
+  .app-sidebar .primary-nav > a.active > svg, .app-sidebar .primary-nav > .nav-more:has(a.active) > .nav-more-toggle > svg { background: var(--blue-soft); }
+  .app-sidebar .nav-more-links { border-radius: 20px; }
+  .app-sidebar .nav-more-links a { border-radius: 12px; font-size: 12.5px; }
+  .access-page h1 { font-size: 28px; }
 }
 @media (prefers-reduced-motion: reduce) {
   button, .link-button, .task-grid .task-card { transition: none; }
