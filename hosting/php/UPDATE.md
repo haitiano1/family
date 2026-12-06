@@ -1,3 +1,7 @@
+# 0.48.1 — Nháp trial: xem trước khi dán
+
+Dùng **Cập nhật một chạm**. Không đổi cấu trúc dữ liệu. Chỉ đổi `public_html/trial.js`. Sau khi cập nhật, tải lại trang.
+
 # 0.48.0 — Kéo thả sắp xếp Family cần xử lý
 
 Dùng **Cập nhật một chạm**. Không đổi cấu trúc dữ liệu: thứ tự lưu thành một dòng `followup_order` trong bảng `lookup_settings` (có trong file sao lưu). Đổi `family-private/lookup.php` (thêm `PATCH /api/family-followups/order`) và các file giao diện trong `public_html`. Sau khi cập nhật, tải lại trang.
