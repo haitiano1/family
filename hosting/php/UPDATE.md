@@ -1,6 +1,6 @@
-# 0.46.0 — Áo mới đen – trắng ngà cho trang quản lý
+# 0.46.0 — Giao diện mới cho trang quản lý
 
-Dùng **Cập nhật một chạm**. Không đổi cấu trúc dữ liệu. Trang quản lý đổi sang nền trắng ngà, thanh bên đen, nút bo tròn đen và tiêu đề lớn; chế độ tối đổi sang đen sâu, chữ kem. Gói có thêm `public_html/ao-moi.css` và 3 file font (`family-private/font-*.php`, font Inter dạng base64) phục vụ ở `/api/font/…`. Muốn về giao diện cũ: **Tiện ích → gạt tắt Giao diện mới**. Sau khi cập nhật, nhấn **Ctrl+F5** (điện thoại: tải lại trang) nếu còn thấy màu cũ.
+Dùng **Cập nhật một chạm**. Không đổi cấu trúc dữ liệu. Trang quản lý giữ màu xanh cũ nhưng làm mới hình dáng: font Inter, tiêu đề lớn, nút bo tròn, thẻ bo góc lớn, ô Quá hạn màu xanh. Gói có thêm 3 file font (`family-private/font-*.php`, font Inter dạng base64) phục vụ ở `/api/font/…`. Sau khi cập nhật, nhấn **Ctrl+F5** (điện thoại: tải lại trang) nếu còn thấy giao diện cũ.
 
 # 0.45.0 — Note trong Kho hiện trong Family cần xử lý, cả khi Kho khóa
 

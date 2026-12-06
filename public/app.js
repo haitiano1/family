@@ -44,8 +44,6 @@ const hero = (eyebrow, title, description, action = '') => `<section class="card
 const empty = (title, description, action = '') => `<div class="empty"><div class="empty-icon">${uiIcon('check')}</div><h2>${title}</h2><p>${description}</p>${action}</div>`;
 const stats = entries => `<div class="dashboard-summary stats ${entries.length===3?'stats-three':''}">${entries.map(([name, n]) => `<div class="card stat"><h2>${name}</h2><strong>${escape(n)}</strong></div>`).join('')}</div>`;
 const btn=(action,title,type='secondary',attrs='')=>`<button class="${type}" data-action="${action}" ${attrs}>${title}</button>`;
-// Giao diện mới (0.46.0): on = the new look (ao-moi.css), off = the look from before; theme.js keeps aria-checked in step.
-const skinSwitch=()=>`<button type="button" class="skin-switch" role="switch" aria-checked="${window.familyTheme?.current?.()!=='cu'}" data-action="toggle-skin" title="Gạt tắt để về giao diện cũ"><span>Giao diện mới</span><span class="theme-switch-track" aria-hidden="true"><span class="theme-switch-thumb"></span></span></button>`;
 const moreActions=(label,actions)=>`<details class="more-actions"><summary aria-label="${escape(label)}">…</summary><div class="more-actions-list">${actions}</div></details>`;
 const input = (name, title, type = 'text', value = '', required = false, attrs = '') => `<div class="form-field"><label for="field-${name}">${title}</label><input id="field-${name}" name="${name}" type="${type}" value="${escape(value)}" ${required ? 'required' : ''} ${attrs}></div>`;
 const select = (name, title, options, value) => `<div class="form-field"><label for="field-${name}">${title}</label><select id="field-${name}" name="${name}">${Object.entries(options).map(([key, name]) => `<option value="${escape(key)}" ${String(value) === key ? 'selected' : ''}>${escape(name)}</option>`).join('')}</select></div>`;
@@ -138,7 +136,7 @@ function draw() {
   document.body.dataset.page=page;
   $('#breadcrumb').textContent=id&&page==='family'?'Family / Chi tiết':page==='trial'&&trialFlowName(id)?`${names.trial} / ${trialFlowName(id)}`:names[parent];
   $('#header-date').textContent=new Intl.DateTimeFormat('vi-VN',{timeZone:'Asia/Ho_Chi_Minh',weekday:'long',day:'2-digit',month:'2-digit',year:'numeric'}).format(new Date());
-  $('#header-actions').innerHTML=`<details class="header-more"><summary aria-label="Tiện ích ứng dụng">${uiIcon('grid')}<span>Tiện ích</span><span aria-hidden="true">⌄</span></summary><div class="header-more-list">${skinSwitch()}${state.updates_supported?btn('updates-open','Cập nhật một chạm','secondary tiny'):''}${btn('backup','Sao lưu / Chuyển dữ liệu','secondary tiny')}${state.hosted?btn('close-access','Khóa ứng dụng','secondary tiny'):''}</div></details>`;
+  $('#header-actions').innerHTML=`<details class="header-more"><summary aria-label="Tiện ích ứng dụng">${uiIcon('grid')}<span>Tiện ích</span><span aria-hidden="true">⌄</span></summary><div class="header-more-list">${state.updates_supported?btn('updates-open','Cập nhật một chạm','secondary tiny'):''}${btn('backup','Sao lưu / Chuyển dữ liệu','secondary tiny')}${state.hosted?btn('close-access','Khóa ứng dụng','secondary tiny'):''}</div></details>`;
   if(state.updates_supported)startUpdater({toast});
   if(page==='statistics'){unmountVault();unmountTrial();mountStatistics($('#main'),{today:state.today,api,customerInfo});return;}
   unmountStatistics();
@@ -263,7 +261,6 @@ document.addEventListener('click', async event => {
   const button = event.target.closest('[data-action]'); if (!button) return;
   const { action, id, kind, email } = button.dataset;
   if(action==='toggle-theme'){const text=window.familyTheme?.flip?.();if(text)toast(text,5000);return;}
-  if(action==='toggle-skin'){const text=window.familyTheme?.flipSkin?.();if(text)toast(text,6000);return;}
   try {
     if(action.startsWith('followup-')){await followupAction(lookupContext,action,button);return;}
     if(await handleLookupAction(lookupContext,action,button))return;

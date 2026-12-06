@@ -1,6 +1,6 @@
 /* Chế độ tối (0.42.0): theme.js đặt data-theme="dark" trên <html> từ 22:00 đến 7:00 hoặc khi gạt công tắc. */
 /* BEGIN GENERATED — node scripts/build-dark-css.mjs (sửa style.css rồi chạy lại, không sửa tay phần này) */
-:root:where([data-theme="dark"]) { color-scheme: dark; --canvas: #0e1420; --surface: #161e2b; --surface-soft: #1a2332; --ink: #d6dfeb; --ink-strong: #edf2f9; --muted: #97a7bc; --border: #283447; --border-strong: #384659; --blue: #2d62e3; --blue-fg: #8eb1ff; --blue-dark: #a3c0ff; --blue-dark-bg: #2a59cf; --blue-soft: #1a2a47; --green: #63d29c; --green-soft: #13301f; --amber: #f0bb62; --amber-soft: #33280f; --red: #c94046; --red-fg: #ff9e99; --red-soft: #3a1d22; --shadow: 0 1px 2px rgba(0, 0, 0, 0.35), 0 2px 12px rgba(0, 0, 0, 0.25); }
+:root:where([data-theme="dark"]) { color-scheme: dark; --canvas: #0e1420; --surface: #161e2b; --surface-soft: #1a2332; --ink: #d6dfeb; --ink-strong: #edf2f9; --muted: #97a7bc; --border: #283447; --border-strong: #384659; --blue: #2d62e3; --blue-fg: #8eb1ff; --blue-dark: #a3c0ff; --blue-dark-bg: #2a59cf; --blue-soft: #1a2a47; --green: #63d29c; --green-soft: #13301f; --amber: #f0bb62; --amber-soft: #33280f; --red: #c94046; --red-fg: #ff9e99; --red-soft: #3a1d22; --shadow: 0 1px 2px rgba(0, 0, 0, 0.35), 0 2px 12px rgba(0, 0, 0, 0.25); --on-blue: #ffffff; --feature-bg: #2d62e3; --feature-fg: #ffffff; --feature-muted: #cfdcff; --feature-chip: rgba(255, 255, 255, 0.18); }
 /* style.css */
 :root:where([data-theme="dark"]) { color-scheme: dark; --canvas: #0e1420; --surface: #161e2b; --surface-soft: #1a2332; --ink: #d6dfeb; --ink-strong: #edf2f9; --muted: #97a7bc; --border: #283447; --border-strong: #384659; --blue: #2d62e3; --blue-dark: #a3c0ff; --blue-soft: #1a2a47; --green: #63d29c; --green-soft: #13301f; --amber: #f0bb62; --amber-soft: #33280f; --red: #c94046; --red-soft: #3a1d22; --shadow: 0 1px 2px rgba(0, 0, 0, 0.35), 0 2px 12px rgba(0, 0, 0, 0.25); }
 :where(html[data-theme="dark"]) body { background: var(--canvas); color: var(--ink); }
@@ -43,9 +43,6 @@
 :where(html[data-theme="dark"]) .theme-switch-track { background: #2a394f; }
 :where(html[data-theme="dark"]) .theme-switch-thumb { background: #fff; box-shadow: 0 1px 3px rgb(16 36 66 / 30%); }
 :where(html[data-theme="dark"]) .theme-switch[aria-checked="true"] .theme-switch-track { background: var(--blue); }
-:where(html[data-theme="dark"]) .skin-switch { border: 1px solid var(--border); background: var(--surface); color: var(--ink); }
-:where(html[data-theme="dark"]) .skin-switch:hover { border-color: var(--border-strong); }
-:where(html[data-theme="dark"]) .skin-switch[aria-checked="true"] .theme-switch-track { background: var(--blue); }
 :where(html[data-theme="dark"]) .runtime i { background: #1d9f72; box-shadow: 0 0 0 3px #1d2532; }
 :where(html[data-theme="dark"]) .card { background: var(--surface); border: 1px solid var(--border); box-shadow: var(--shadow); }
 :where(html[data-theme="dark"]) .hero { background: linear-gradient(110deg, #161e2b 55%, #19212e); }
@@ -534,6 +531,22 @@
 :where(html[data-theme="dark"]) .followup-empty { color: var(--muted); }
 :where(html[data-theme="dark"]) .followup-group > summary { color: #9abdeb; }
 :where(html[data-theme="dark"]) .followup-group > summary::before { border-right: 2px solid currentColor; border-bottom: 2px solid currentColor; }
+:root:where([data-theme="dark"]) { --on-blue: #ffffff; --shadow: 0 1px 2px rgba(0, 0, 0, 0.35), 0 2px 12px rgba(0, 0, 0, 0.25); --feature-bg: #2d62e3; --feature-fg: #ffffff; --feature-muted: #cfdcff; --feature-chip: rgba(255, 255, 255, 0.18); }
+:where(html[data-theme="dark"]) ::selection { background: rgba(37, 93, 225, 0.18); }
+:where(html[data-theme="dark"]) .primary { box-shadow: 0 4px 14px rgba(37, 93, 225, 0.22); }
+:where(html[data-theme="dark"]) .hero .eyebrow { color: var(--muted); }
+:where(html[data-theme="dark"]) .hero .eyebrow::before, :where(html[data-theme="dark"]) .access-page .eyebrow::before { background: var(--blue); }
+:where(html[data-theme="dark"]) .access-page .eyebrow { color: var(--muted); }
+:where(html[data-theme="dark"]) .section-heading > a:hover { text-decoration: underline; }
+:where(html[data-theme="dark"]) .task-grid .task-card:hover { box-shadow: 0 14px 34px rgba(24, 48, 87, 0.1); }
+:where(html[data-theme="dark"]) .task-grid .task-card:first-child, :where(html[data-theme="dark"]) .task-grid .task-card:first-child:hover { background: var(--feature-bg); border-color: var(--feature-bg); }
+:where(html[data-theme="dark"]) .task-grid .task-card:first-child .task-label { color: var(--feature-muted); }
+:where(html[data-theme="dark"]) .task-grid .task-card:first-child .task-count { color: var(--feature-fg); }
+:where(html[data-theme="dark"]) .task-grid .task-card:first-child .task-icon { color: var(--feature-fg); background: var(--feature-chip); }
+:where(html[data-theme="dark"]) .card .toolbar { background: none; border-color: transparent; }
+@media (max-width: 760px) {
+  :where(html[data-theme="dark"]) .app-sidebar .primary-nav > a.active, :where(html[data-theme="dark"]) .app-sidebar .primary-nav > .nav-more:has(a.active) > .nav-more-toggle { background: var(--blue); color: var(--on-blue); }
+}
 /* sync-status.css */
 :where(html[data-theme="dark"]) .sheet-health { color: #9fb9db; background: #19212e; border: 1px solid #283750; }
 :where(html[data-theme="dark"]) .sheet-health-dot { background: currentColor; }
