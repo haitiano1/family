@@ -2,11 +2,9 @@
 // Dark from 22:00 to 7:00 by this device's clock. The switch in the header changes the theme until the next change of
 // the schedule (turned off at 23:00 → light until 22:00 the next evening; turned on at 15:00 → dark until 7:00).
 // Each browser keeps its own choice (localStorage). Printing always uses the light theme.
-// Áo mới (0.46.0): data-skin="moi" on <html> turns on the new look (ao-moi.css); the switch in Tiện ích sets
-// data-skin="cu", the look from before 0.46.0, and this browser remembers it.
 (function (root) {
   'use strict';
-  const KEY = 'family-theme', SKIN_KEY = 'family-skin', START = 22, END = 7;
+  const KEY = 'family-theme', START = 22, END = 7;
   const BAR = { dark: '#0b111b' };
 
   const scheduled = now => { const h = now.getHours(); return h >= START || h < END ? 'dark' : 'light'; };
@@ -41,16 +39,7 @@
     return `${toggled ? 'Đã tắt chế độ tối' : `Chế độ tối đang tắt${s.manual ? ' (tắt tay)' : ''}`}. Tự bật ${s.manual ? 'lại ' : ''}lúc ${nextFlip(s, now)}.`;
   }
 
-  // The look: 'moi' (new, the default) or 'cu' (old).
-  function skin(storage) { try { return storage.getItem(SKIN_KEY) === 'cu' ? 'cu' : 'moi'; } catch { return 'moi'; } }
-  function toggleSkin(storage) {
-    const next = skin(storage) === 'cu' ? 'moi' : 'cu';
-    try { if (next === 'cu') storage.setItem(SKIN_KEY, 'cu'); else storage.removeItem(SKIN_KEY); } catch { /* the choice lasts until the page is closed */ }
-    return next;
-  }
-  const describeSkin = value => (value === 'cu' ? 'Đã về giao diện cũ. Muốn dùng lại giao diện mới, gạt lại ở Tiện ích → Giao diện mới.' : 'Đã bật giao diện mới.');
-
-  const api = { KEY, SKIN_KEY, START, END, scheduled, nextChange, state, toggle, describe, skin, toggleSkin, describeSkin };
+  const api = { KEY, START, END, scheduled, nextChange, state, toggle, describe };
   root.familyTheme = api;
   if (typeof document === 'undefined') return;
 
@@ -58,27 +47,22 @@
   try { store = root.localStorage; store.getItem(KEY); } catch { store = memoryStorage(); }
   let printing = false;
   function apply() {
-    const now = new Date(), s = state(now, store), html = document.documentElement, theme = printing ? 'light' : s.theme, look = skin(store);
+    const now = new Date(), s = state(now, store), html = document.documentElement, theme = printing ? 'light' : s.theme;
     if (html.dataset.theme !== theme) html.dataset.theme = theme;
-    if (html.dataset.skin !== look) html.dataset.skin = look;
     const bar = document.querySelector('meta[name="theme-color"]');
     if (bar) { if (!bar.dataset.light) bar.dataset.light = bar.content; bar.content = theme === 'dark' ? BAR.dark : bar.dataset.light; }
     const button = document.getElementById('theme-switch');
     if (button) { button.setAttribute('aria-checked', String(s.theme === 'dark')); button.title = describe(s, now, false) + ' Bấm để đổi.'; }
-    for (const item of document.querySelectorAll('[data-action="toggle-skin"]')) item.setAttribute('aria-checked', String(look === 'moi'));
     return s;
   }
   api.apply = apply;
   // Used by the header switch: returns the text to show.
   api.flip = () => { const now = new Date(), s = toggle(now, store); apply(); return describe(s, now, true); };
-  // Used by the switch in Tiện ích.
-  api.current = () => skin(store);
-  api.flipSkin = () => { const next = toggleSkin(store); apply(); return describeSkin(next); };
   apply();
   document.addEventListener('DOMContentLoaded', apply);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) apply(); });
   root.addEventListener('focus', apply);
-  root.addEventListener('storage', event => { if (event.key === KEY || event.key === SKIN_KEY) apply(); });
+  root.addEventListener('storage', event => { if (event.key === KEY) apply(); });
   root.addEventListener('beforeprint', () => { printing = true; apply(); });
   root.addEventListener('afterprint', () => { printing = false; apply(); });
   setInterval(apply, 30000);

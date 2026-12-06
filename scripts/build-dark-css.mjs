@@ -6,8 +6,8 @@
 // widths…), keeps the cascade exactly as in the light theme: in dark mode every such property is decided by the copies
 // alone, the same way the originals decide it in light mode.
 //
-// After changing style.css, sync-status.css or ao-moi.src.css, run `node scripts/build-dark-css.mjs` (it also writes
-// public/ao-moi.css, the new look of 0.46.0 from public/ao-moi.src.css); test/dark-mode.test.js fails while dark.css or ao-moi.css is out of date. Hand tweaks live in dark.css after the generated part and are kept as they are.
+// After changing style.css or sync-status.css, run `node scripts/build-dark-css.mjs`; test/dark-mode.test.js fails while
+// dark.css is out of date. Hand tweaks live in dark.css after the generated part and are kept as they are.
 import { readFileSync, writeFileSync, existsSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -39,6 +39,12 @@ export const DARK_VARS = {
   '--red-fg': '#ff9e99',
   '--red-soft': '#3a1d22',
   '--shadow': '0 1px 2px rgba(0, 0, 0, 0.35), 0 2px 12px rgba(0, 0, 0, 0.25)',
+  // 0.46.0: text on blue fills, and the blue Quá hạn card of Tổng quan.
+  '--on-blue': '#ffffff',
+  '--feature-bg': '#2d62e3',
+  '--feature-fg': '#ffffff',
+  '--feature-muted': '#cfdcff',
+  '--feature-chip': 'rgba(255, 255, 255, 0.18)',
 };
 export const ROLE_VARS = {
   '--blue': { fg: '--blue-fg', border: '--blue-fg', shadow: '--blue-fg' },
@@ -107,13 +113,11 @@ function parseFunction(name, args) {
   return [f(0), f(8), f(4)].map(v => Math.round(v * 255)).concat(alpha);
 }
 
-// Grays get the tint of the dark palette's card color (the light theme's grays are almost neutral; mapped as they are
-// they would look black next to the cards). makeDarkColor(surface) gives the mapping for a dark palette with that card
-// color: dark.css uses DARK_VARS, the new look (ao-moi.css, 0.46.0) its own SKIN_DARK_VARS.
-function makeDarkColor(surface) {
-const [SURFACE_L, SURFACE_C, TINT_HUE] = toOklch(parseHex(surface.slice(1)));
+// Grays get the blue-gray tint of the dark palette (the light theme's grays are almost neutral; mapped as they are they
+// would look black next to the cards).
+const [SURFACE_L, SURFACE_C, TINT_HUE] = toOklch(parseHex(DARK_VARS['--surface'].slice(1)));
 // The dark color for one light color, by what it paints.
-return function darkColor(color, role) {
+export function darkColor(color, role) {
   const [, , , a] = color;
   if (role === 'keep' || a === 0) return format(color);
   let [L, C, h] = toOklch(color);
@@ -138,27 +142,25 @@ return function darkColor(color, role) {
     return format([0, 0, 0, Math.min(0.55, a * 2.5 + 0.05)]);
   }
   throw new Error('Unknown role ' + role);
-};
 }
-export const darkColor = makeDarkColor(DARK_VARS['--surface']);
 
 // Map every color in a value, leaving url(), strings and other words alone.
-function mapValue(value, role, keep, color = darkColor, roleVars = ROLE_VARS) {
+function mapValue(value, role, keep) {
   let out = '';
   for (let i = 0; i < value.length;) {
     const rest = value.slice(i);
     let m;
     if ((m = rest.match(/^url\((?:[^()"']|"[^"]*"|'[^']*')*\)/i)) || (m = rest.match(/^("(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*')/))) { out += m[0]; i += m[0].length; continue; }
-    if ((m = rest.match(/^var\(\s*(--[\w-]+)/i))) { out += 'var(' + (roleVars[m[1]]?.[role] || m[1]); i += m[0].length; continue; }
-    if ((m = rest.match(/^#([0-9a-f]{3,8})(?![\w-])/i)) && [3, 4, 6, 8].includes(m[1].length)) { out += keep ? m[0] : color(parseHex(m[1]), role); i += m[0].length; continue; }
+    if ((m = rest.match(/^var\(\s*(--[\w-]+)/i))) { out += 'var(' + (ROLE_VARS[m[1]]?.[role] || m[1]); i += m[0].length; continue; }
+    if ((m = rest.match(/^#([0-9a-f]{3,8})(?![\w-])/i)) && [3, 4, 6, 8].includes(m[1].length)) { out += keep ? m[0] : darkColor(parseHex(m[1]), role); i += m[0].length; continue; }
     if ((m = rest.match(/^(rgba?|hsla?)\(([^()]*)\)/i))) {
-      const parsed = parseFunction(m[1], m[2]);
-      if (!parsed) throw new Error('Unreadable color ' + m[0]);
-      out += keep ? m[0] : color(parsed, role); i += m[0].length; continue;
+      const color = parseFunction(m[1], m[2]);
+      if (!color) throw new Error('Unreadable color ' + m[0]);
+      out += keep ? m[0] : darkColor(color, role); i += m[0].length; continue;
     }
     if ((m = rest.match(/^-?[a-z_][\w-]*/i))) {
       const word = m[0], named = NAMED[word.toLowerCase()];
-      out += named && !keep && value[i + word.length] !== '(' && !/[\w-]$/.test(out) ? color(named, role) : word;
+      out += named && !keep && value[i + word.length] !== '(' && !/[\w-]$/.test(out) ? darkColor(named, role) : word;
       i += word.length; continue;
     }
     out += value[i]; i++;
@@ -302,78 +304,9 @@ export function readSheets(root) {
   return ['style.css', 'sync-status.css'].map(name => ({ name, css: readFileSync(path.join(root, 'public', name), 'utf8') }));
 }
 
-// ---------- Giao diện mới (0.46.0): public/ao-moi.css ----------
-// The new look is a layer over the old one. theme.js puts data-skin="moi" on <html> unless the switch in Tiện ích
-// chose the old look (data-skin="cu"). ao-moi.css holds every rule of ao-moi.src.css (hand-written: fonts, pills,
-// titles, counters…) under :where(html[data-skin="moi"]), so selectors keep their weight, then dark copies of them
-// under :where(html[data-skin="moi"][data-theme="dark"]), made the same way as dark.css with the same palette plus
-// SKIN_DARK_VARS. ao-moi.css comes after dark.css, so these copies win while the new look is on. With the old look none
-// of it applies: style.css and dark.css show the app exactly as before 0.46.0.
-export const SKIN_SOURCE = 'ao-moi.src.css';
-export const SKIN_DARK_VARS = {
-  '--shadow': DARK_VARS['--shadow'],
-  '--on-blue': '#ffffff',
-  '--feature-bg': '#2d62e3',
-  '--feature-fg': '#ffffff',
-  '--feature-muted': '#cfdcff',
-  '--feature-chip': 'rgba(255, 255, 255, 0.18)',
-};
-const SKIN = '[data-skin="moi"]', SKIN_DARK = '[data-skin="moi"][data-theme="dark"]';
-function scopeSelector(selector, attributes) {
-  return splitTop(selector, ',').map(s => s.trim()).map(s => {
-    if (/^:root(?![\w-])/i.test(s)) return `:root:where(${attributes})` + s.slice(5);
-    if (/^html(?![\w-])/i.test(s)) return `html:where(${attributes})` + s.slice(4);
-    return `:where(html${attributes}) ` + s;
-  }).join(', ');
-}
-const keyframesOf = nodes => nodes.flatMap(n => (n.type === 'keyframes' ? [n] : n.type === 'at' ? keyframesOf(n.children) : []));
-const coloured = k => k.frames.some(f => f.decls.some(d => FAMILY.test(d.prop) && HAS_COLOR.test(d.value)));
-const renameAnimations = (value, names, suffix) => value.replace(/-?[a-z_][\w-]*/gi, word => (names.has(word) ? word + suffix : word));
-// Copy the nodes with each declaration passed through change(declaration, selector) (null drops it).
-function mapNodes(nodes, change, keyframes) {
-  return nodes.flatMap(node => {
-    if (node.type === 'keyframes') return keyframes(node);
-    if (node.type === 'at') { const children = mapNodes(node.children, change, keyframes); return children.length ? [{ ...node, children }] : []; }
-    const decls = node.decls.map(d => change(d, node.selector)).filter(Boolean);
-    return decls.length ? [{ ...node, decls }] : [];
-  });
-}
-function printNodes(nodes, attributes, indent = '') {
-  let out = '';
-  for (const node of nodes) {
-    const decls = list => list.map(d => `${d.prop}: ${d.value}${d.important ? ' !important' : ''};`).join(' ');
-    if (node.type === 'keyframes') out += `${indent}@keyframes ${node.name} {\n${node.frames.map(f => `${indent}  ${f.selector} { ${decls(f.decls)} }\n`).join('')}${indent}}\n`;
-    else if (node.type === 'at') { const inner = printNodes(node.children, attributes, indent + '  '); if (inner) out += `${indent}${node.prelude} {\n${inner}${indent}}\n`; }
-    else out += `${indent}${scopeSelector(node.selector, attributes)} { ${decls(node.decls)} }\n`;
-  }
-  return out;
-}
-export function buildSkinCss(source) {
-  const fontFaces = (source.match(/@font-face\s*\{[^}]*\}/g) || []).join('\n');
-  const layer = parseCss(source.replace(/@font-face\s*\{[^}]*\}/g, ''));
-  const darkNames = new Set(keyframesOf(layer).filter(coloured).map(k => k.name));
-  const darken = (d, selector) => {
-    if (!(FAMILY.test(d.prop) || (d.prop.startsWith('--') && (d.prop in SKIN_DARK_VARS || /#[0-9a-f]{3,8}\b|rgba?\(|hsla?\(/i.test(d.value))))) return null;
-    const keep = KEEP_SELECTORS.test(selector);
-    if (d.prop.startsWith('--')) return { ...d, value: SKIN_DARK_VARS[d.prop] ?? mapValue(d.value, varRole(d.prop), keep) };
-    if (d.prop === 'color-scheme') return { ...d, value: d.value.trim().toLowerCase() === 'light' ? 'dark' : d.value };
-    if (d.prop === 'animation' || d.prop === 'animation-name') return { ...d, value: renameAnimations(d.value, darkNames, '-dark') };
-    return { ...d, value: mapValue(d.value, roleOf(d.prop), keep) };
-  };
-  const darkFrames = k => (darkNames.has(k.name) ? [{ ...k, name: k.name + '-dark', frames: k.frames.map(f => ({ ...f, decls: f.decls.map(d => (FAMILY.test(d.prop) ? { ...d, value: mapValue(d.value, roleOf(d.prop), false) } : d)) })) }] : []);
-  return `/* Giao diện mới (0.46.0). TẠO TỰ ĐỘNG bằng node scripts/build-dark-css.mjs từ ${SKIN_SOURCE}: không sửa tay file này, sửa ${SKIN_SOURCE} rồi chạy lại lệnh. */\n`
-    + fontFaces + '\n'
-    + printNodes(layer, SKIN)
-    + `/* Chế độ tối của giao diện mới */\n:root:where(${SKIN_DARK}) { ${Object.entries(SKIN_DARK_VARS).map(([k, v]) => `${k}: ${v};`).join(' ')} }\n`
-    + printNodes(mapNodes(layer, darken, darkFrames), SKIN_DARK);
-}
-
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'), file = path.join(root, 'public', 'dark.css');
   const next = withGenerated(existsSync(file) ? readFileSync(file, 'utf8') : '', buildDarkCss(readSheets(root)));
   writeFileSync(file, next);
   console.log(`public/dark.css: ${next.split('\n').length} dòng.`);
-  const skin = buildSkinCss(readFileSync(path.join(root, 'public', SKIN_SOURCE), 'utf8'));
-  writeFileSync(path.join(root, 'public', 'ao-moi.css'), skin);
-  console.log(`public/ao-moi.css: ${skin.split('\n').length} dòng.`);
 }
