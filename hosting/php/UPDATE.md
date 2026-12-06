@@ -1,3 +1,7 @@
+# 0.47.0 — Đổi Family lấy từ Nháp trial
+
+Dùng **Cập nhật một chạm**. Không đổi cấu trúc dữ liệu. Đổi `family-private/vault.php` (thêm `/api/vault/trial/switch`, cần Kho mở), `family-private/issues.php` (ghi chú đi theo mail khi đổi sang mail đã Đưa về Kho) và các file giao diện trong `public_html` (Family cần xử lý, Nháp trial, kiểu chữ). Sau khi cập nhật, tải lại trang.
+
 # 0.46.2 — Giao diện điện thoại gọn hơn
 
 Dùng **Cập nhật một chạm**. Không đổi cấu trúc dữ liệu. Chỉ đổi `public_html/style.css` và `public_html/dark.css`: trên điện thoại chữ và tiêu đề nhỏ lại, thanh đầu trang thấp hơn, thanh menu dưới gọn hơn. Máy tính giữ nguyên. Sau khi cập nhật, trên điện thoại tải lại trang nếu còn thấy chữ to.

@@ -1,10 +1,11 @@
-**Giao diện điện thoại gọn hơn:** một thang cỡ chữ cho mọi trang, dễ nhìn và đỡ chiếm chỗ. Máy tính giữ nguyên.
+**Đổi Family lấy từ Nháp trial:** tài khoản trial bạn tự làm dùng thẳng để đổi Family cần xử lý.
 
-- **Tiêu đề trang** nhỏ lại (24px thay 34px), dòng mô tả và chữ nội dung nhỏ hơn; bỏ nhãn chữ in hoa phía trên tiêu đề trên điện thoại.
-- **Đầu trang** thấp hơn: dải tên shop, tên trang, công tắc Tối và Tiện ích gọn lại.
-- **Tổng quan:** ô số đếm nhỏ gọn hơn, tiêu đề các mục và nhãn đều một cỡ.
-- **Family cần xử lý:** tên Family và nhãn trên một dòng, ngày trial ngay bên dưới, không còn nhãn bị xuống dòng.
-- **Thanh menu dưới:** trang đang mở có nền xanh nhạt sau biểu tượng và chữ xanh, thay cho khối xanh lớn.
-- **Kho tài khoản, Nháp trial, danh sách khách và Family:** chữ nhỏ lại, vùng bấm giữ nguyên.
+- **Family cần xử lý → Đổi Family** có ô **Lấy từ Nháp trial**: tài khoản ✓ của luồng **Bên tôi** trong 31 ngày gần đây, mới nhất trước (bỏ qua mail đang là chủ Family có khách). Chọn là tự điền mail chủ mới và giờ ✓ (sửa được); chọn «Không lấy» để tự nhập như cũ.
+- Bấm **Đổi Family**: tài khoản vào Kho và thành chủ Family trong một bước, mang theo mật khẩu, 2FA, mail khôi phục và Note. Mail cũ cùng thông tin Kho và ghi chú cũ được giữ trong Family lưu trữ «… · Mail cũ».
+- **Ghi chú Family:** ghi chú của tài khoản mới đứng đầu; dòng giờ của chủ cũ (trial …, FAM GH …, Đã gia hạn lúc …) bỏ đi, các dòng khác giữ nguyên. Gõ tay mail đã Đưa về Kho cũng vậy.
+- Tài khoản đã **Đưa về Kho** trước đó vẫn chọn được, không để lại Family trống thừa.
+- Kho đang khóa: nhập mật khẩu Kho ngay trong hộp thoại để hiện danh sách.
+- **Đưa về Kho:** ghi chú ở Nháp trial cũng thành ghi chú của Family (hiện sau Ngày trial ở trang Family). Family đã có ghi chú thì giữ nguyên.
+- Điện thoại: hộp thoại không còn trượt ngang nhẹ.
 
-Dùng Cập nhật một chạm. Không đổi dữ liệu. Nếu điện thoại còn hiện chữ to, tải lại trang.
+Dùng Cập nhật một chạm. Không đổi cấu trúc dữ liệu.
