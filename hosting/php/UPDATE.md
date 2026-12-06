@@ -1,3 +1,7 @@
+# 0.45.0 — Ghi chú trong Family cần xử lý
+
+Dùng **Cập nhật một chạm**. Không đổi cấu trúc dữ liệu. Dưới tên mỗi Family trong **Tổng quan → Family cần xử lý** có ghi chú của Family, hoặc **+ Ghi chú** nếu chưa có. Bấm vào để viết hoặc sửa ngay tại đó (Enter để lưu). Chỉ ghi chú được lưu; tên, mail chủ, ngày trial giữ nguyên.
+
 # 0.44.0 — Nút Xóa trong Family cần xử lý
 
 Dùng **Cập nhật một chạm**. Không đổi cấu trúc dữ liệu. Mỗi Family trong **Tổng quan → Family cần xử lý** có nút **Xóa**: sau khi xác nhận, Family và khách trong nhóm chuyển vào lưu trữ (khôi phục được), giống «Xóa hồ sơ» ở danh sách Family.
