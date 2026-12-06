@@ -331,6 +331,12 @@ export async function trialToKho(payload) {
   try { return await call('trial/to-kho', payload); }
   catch (error) { if (error?.locked) lock(); throw error; }
 }
+// Đổi Family from Nháp trial (0.47.0): a ✓ account becomes the Family's new owner, Kho info and note included
+// (see trialSwitch in vault.js).
+export async function trialSwitch(payload) {
+  try { return await call('trial/switch', payload); }
+  catch (error) { if (error?.locked) lock(); throw error; }
+}
 // Khóa Kho from Nháp trial: saves what is waiting first, then locks the Kho for every page and tab.
 export async function trialLock() {
   if (status === 'ready' && dirty.size) await run(save).catch(() => {});

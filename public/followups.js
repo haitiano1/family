@@ -8,8 +8,13 @@
 // list stays open.
 // Note (0.45.0): under each name, the Note of the Family's account in the Kho (as in the Kho's NOTE column; kho_note,
 // readable while the Kho is locked), then the Family's own Ghi chú.
+// Đổi Family → Lấy từ Nháp trial (0.47.0): a ✓ account of Nháp trial (Bên tôi) becomes the new owner, with its Kho info
+// and note.
 import { familyDue, familyFollowups, familyOccupancy, familyRenewalNote, holdUntil, vnNow } from './domain.js';
 import { showInviteMails } from './moves.js';
+import { queueSheetSync } from './sheets.js';
+import { trialStatus, trialMessage, trialOnChange, trialTouch, trialCheck, trialUnlock, trialSwitch } from './trial-store.js';
+import { TRIAL_SWITCH_DAYS, trialSwitchChoices, trialSwitchLabel, trialSwitchPick, trialLinkSwitched, trialKhoItem } from './trial.js';
 
 const openGroups = new Set();
 const dmy = day => day ? day.split('-').reverse().join('/') : '';
@@ -35,7 +40,7 @@ function row(ctx, item, group) {
   // Under its name, on one line: the Kho Note of its account (e.g. "trial 11h54"), then the Family's Ghi chú (e.g.
   // "FAM GH 22h28"); the whole of both shows on hover.
   const khoNote = String(f.kho_note || '').trim(), note = String(f.note || '').trim();
-  const noteLine = [...new Set([khoNote, note].flatMap(text => text.split(/\r?\n/).map(x => x.trim()).filter(Boolean)))].join(' · ');
+  const noteLine = [...new Set([khoNote, note].flatMap(text => text.split(/\r?\n| · /).map(x => x.trim()).filter(Boolean)))].join(' · ');
   const noteTitle = [khoNote && `Note trong Kho: ${khoNote}`, note && `Ghi chú Family: ${note}`].filter(Boolean).join('\n');
   return `<li class="followup-item" data-family="${f.id}"><div class="followup-title"><div class="followup-name-row"><a class="followup-name" href="#family/${f.id}">${escape(f.name)}</a>${tag(item, group, state.today)}</div>${noteLine ? `<p class="followup-note" title="${escape(noteTitle)}">${escape(noteLine)}</p>` : ''}</div>`
     + `<div class="followup-mail"><a class="followup-mail-link" href="#vault/${f.id}" title="Mở thông tin tài khoản trong Kho (mật khẩu, 2FA)">${escape(f.manager_email)}</a>${copyButton(f.manager_email, 'mail Family')}</div>`
@@ -87,14 +92,104 @@ function change(ctx, f) {
   const customers = (state.members || []).filter(m => m.family_id === f.id && m.membership_status !== 'invited').length, count = Math.min(5, customers);
   const mails = state.lookup_supported ? ctx.select('invite_count', 'Gen mail mời cho chủ mới', Object.fromEntries([0, 1, 2, 3, 4, 5].map(n => [n, n ? `${n} mail${n === count && customers ? ' (bằng số khách)' : ''}` : 'Không tạo'])), String(count)) : '';
   ctx.modal(`Đổi ${f.name}`, `<p>Mail chủ hiện tại: <strong>${escape(f.manager_email)}</strong><br><span class="subtext">Trial ${dmy(f.trial_date)}${due ? ` · đến hạn ${dmy(due)}` : ''}</span></p>`
+    + '<div class="form-field followup-trial" data-followup-trial hidden></div>'
     + ctx.input('replacement_email', 'Mail chủ mới', 'email', '', true, 'maxlength="254" autocomplete="off" spellcheck="false"')
     + momentField(ctx, 'Thời gian đổi') + mails
-    + `<p class="subtext">Family giữ nguyên tên${customers ? ` và ${customers} khách; khách nhận link vào nhóm mới khi tra cứu Gmail` : ''}. Link và mail mời của chủ cũ được bỏ. Trong Kho, Family hiện mail mới và ngày trial mới; mật khẩu, 2FA, mail khôi phục và Note để trống để bạn tự nhập.</p>`, async data => {
-    const result = await ctx.post(`families/${f.id}/switch`, { replacement_email: data.replacement_email, at: data.at, invite_count: data.invite_count === undefined ? 0 : Number(data.invite_count), expected_manager_email: f.manager_email, expected_trial_date: f.trial_date });
-    ctx.toast(`Đã đổi ${f.name} sang ${String(data.replacement_email).trim().toLowerCase()}, ngày trial ${dmy(result.trial_date)}.${result.waiting_customers ? ` ${result.waiting_customers} khách sẽ nhận link mới khi tra cứu Gmail.` : ''}`, 7000);
+    + `<p class="subtext" id="followup-switch-note">${escape(switchNote(ctx, f, null))}</p>`, async data => {
+    const base = { at: data.at, invite_count: data.invite_count === undefined ? 0 : Number(data.invite_count), expected_manager_email: f.manager_email, expected_trial_date: f.trial_date };
+    const waiting = result => result.waiting_customers ? ` ${result.waiting_customers} khách sẽ nhận link mới khi tra cứu Gmail.` : '';
+    if (data.trial_pick) {
+      const picked = trialSwitchPick(data.trial_pick);
+      if (!picked) throw Error('Tài khoản Nháp trial vừa thay đổi hoặc Kho vừa khóa. Chọn lại tài khoản.');
+      const result = await trialSwitch({ family_id: f.id, ...base, item: trialKhoItem(picked.row) });
+      trialLinkSwitched(result.email, f.id, { flow: picked.flow, id: picked.row.id }); queueSheetSync();
+      ctx.toast(`Đã đổi ${f.name} sang ${result.email} từ Nháp trial, ngày trial ${dmy(result.trial_date)}. Kho đã có mật khẩu, 2FA, mail khôi phục và Note của mail mới${result.note ? `; ghi chú Family: ${result.note.split('\n')[0]}` : ''}. Mail cũ giữ trong Family lưu trữ.${waiting(result)}`, 9000);
+      if (result.invite_mails?.mails?.length) return { after: () => showInviteMails(ctx, result.invite_mails) };
+      return;
+    }
+    const result = await ctx.post(`families/${f.id}/switch`, { replacement_email: data.replacement_email, ...base }), mail = String(data.replacement_email).trim().toLowerCase();
+    if (result.reused) trialLinkSwitched(mail, f.id);
+    ctx.toast(`Đã đổi ${f.name} sang ${mail}, ngày trial ${dmy(result.trial_date)}.${waiting(result)}`, 7000);
     if (result.invite_mails?.mails?.length) return { after: () => showInviteMails(ctx, result.invite_mails) };
   }, 'Đổi Family');
   watchMoment(day => `Ngày trial mới của Family: ${dmy(day)}; lần đến hạn tiếp theo ${dmy(familyDue(day))}.`);
+  watchTrialPick(ctx, f);
+}
+function switchNote(ctx, f, row) {
+  const customers = (ctx.state.members || []).filter(m => m.family_id === f.id && m.membership_status !== 'invited').length;
+  const stay = `Family giữ nguyên tên${customers ? ` và ${customers} khách; khách nhận link vào nhóm mới khi tra cứu Gmail` : ''}. Link và mail mời của chủ cũ được bỏ.`;
+  if (!row) return `${stay} Trong Kho, Family hiện mail mới và ngày trial mới; mật khẩu, 2FA, mail khôi phục và Note để trống để bạn tự nhập.`;
+  const note = row.note.trim();
+  return `${stay} Trong Kho, Family nhận mật khẩu, 2FA, mail khôi phục và Note của tài khoản này${note ? `; ghi chú «${note}» thành ghi chú Family` : ''}. Mail cũ cùng thông tin Kho và ghi chú cũ được giữ trong Family lưu trữ «${f.name} · Mail cũ».`;
+}
+
+// ---------- Đổi Family: Lấy từ Nháp trial (0.47.0) ----------
+// The ✓ accounts of Bên tôi in Nháp trial (trialSwitchChoices in trial.js), once the Kho is open: its password can be typed right
+// here. Picking one fills Mail chủ mới (locked to it) and Thời gian đổi (the moment of ✓, editable); Đổi Family then
+// also brings its password, 2FA, mail khôi phục, Note and Ghi chú (trialSwitch in vault.js). "Không lấy" puts back
+// what was there. The list follows the Kho while the dialog is open (opened or locked here or elsewhere).
+const modalField = name => document.querySelector(`#modal-fields [name="${name}"]`);
+function trialPickHtml(ctx, f) {
+  const { state, escape } = ctx, status = trialStatus(), title = '<label for="field-trial_pick">Lấy từ Nháp trial</label>';
+  if (status === 'unconfigured') return '';
+  if (status === 'ready') {
+    const groups = trialSwitchChoices({ family: f, families: state.families || [], members: state.members || [], today: state.today });
+    if (!groups.length) return `${title}<p class="subtext">Luồng Bên tôi chưa có tài khoản ✓ dùng được: cần ✓ trong ${TRIAL_SWITCH_DAYS} ngày gần đây và chưa là chủ Family có khách.</p>`;
+    return `${title}<select id="field-trial_pick" name="trial_pick"><option value="">Không lấy, tự nhập mail chủ mới</option>`
+      + groups.map(g => `<optgroup label="${escape(g.name)}">${g.rows.map(r => `<option value="${g.key}:${r.id}">${escape(trialSwitchLabel(r))}</option>`).join('')}</optgroup>`).join('')
+      + `</select><p class="subtext">Tài khoản ✓ ở luồng Bên tôi trong ${TRIAL_SWITCH_DAYS} ngày gần đây, mới nhất trước. Chọn là tự điền mail chủ mới và giờ ✓.</p>`;
+  }
+  if (status === 'locked') return '<label for="followup-kho-password">Lấy từ Nháp trial</label><div class="trial-unlock-row"><input id="followup-kho-password" type="password" maxlength="128" autocomplete="current-password" placeholder="Mật khẩu Kho" aria-describedby="followup-kho-help"><button type="button" class="secondary" data-followup-kho-open>Mở Kho</button></div>'
+    + '<p class="subtext" id="followup-kho-help" role="status">Kho đang khóa: mở Kho để chọn tài khoản ✓ trong Nháp trial, hoặc tự nhập mail chủ mới bên dưới.</p>';
+  if (status === 'failed') return `<label>Lấy từ Nháp trial</label><p class="subtext">Chưa mở được Nháp trial: ${escape(trialMessage() || 'lỗi kết nối.')} <button type="button" class="secondary tiny" data-followup-trial-retry>Thử lại</button></p>`;
+  return '<label>Lấy từ Nháp trial</label><p class="subtext">Đang mở Nháp trial…</p>';
+}
+function renderTrialPick(ctx, f, box) {
+  if (!box.isConnected) return;
+  const html = trialPickHtml(ctx, f); if (html === box.dataset.html) return;
+  const picked = modalField('trial_pick')?.value || '';
+  box.dataset.html = html; box.innerHTML = html; box.hidden = !html;
+  const select = modalField('trial_pick');
+  if (select && picked && [...select.options].some(o => o.value === picked)) select.value = picked;
+  else applyPick(ctx, f, ''); // the account picked is gone (or the Kho locked): back to typing
+}
+function applyPick(ctx, f, value) {
+  const mail = modalField('replacement_email'), at = modalField('at'), note = document.querySelector('#followup-switch-note'); if (!mail || !at) return;
+  const picked = value ? trialSwitchPick(value) : null, time = picked ? Date.parse(picked.row.status_at) : NaN, say = () => at.dispatchEvent(new Event('input', { bubbles: true }));
+  if (picked) {
+    if (!mail.dataset.trialPick) { mail.dataset.before = mail.value; at.dataset.before = at.value; }
+    mail.value = picked.row.email.trim().toLowerCase(); mail.readOnly = true; mail.dataset.trialPick = value;
+    const when = Number.isFinite(time) ? vnNow(new Date(time)) : '';
+    if (when && when.slice(0, 10) <= ctx.state.today) { at.value = when; say(); }
+  } else if (mail.dataset.trialPick) {
+    mail.value = mail.dataset.before || ''; mail.readOnly = false; delete mail.dataset.trialPick;
+    if (at.dataset.before) { at.value = at.dataset.before; say(); }
+  }
+  if (note) note.textContent = switchNote(ctx, f, picked?.row || null);
+}
+async function openKho(box) {
+  const field = box.querySelector('#followup-kho-password'), button = box.querySelector('[data-followup-kho-open]'), help = box.querySelector('#followup-kho-help');
+  if (!field || !button) return;
+  if (!field.value) { field.focus(); return; }
+  button.disabled = true; help.textContent = 'Đang mở Kho…'; help.classList.remove('vault-error');
+  try { await trialUnlock(field.value); }
+  catch (problem) { if (field.isConnected) { help.textContent = problem.message; help.classList.add('vault-error'); field.focus(); field.select(); } }
+  finally { if (button.isConnected) button.disabled = false; }
+}
+function watchTrialPick(ctx, f) {
+  const box = document.querySelector('#modal-fields [data-followup-trial]'); if (!box) return;
+  box.addEventListener('change', event => { if (event.target.name === 'trial_pick') applyPick(ctx, f, event.target.value); });
+  box.addEventListener('click', event => {
+    if (event.target.closest('[data-followup-kho-open]')) openKho(box);
+    else if (event.target.closest('[data-followup-trial-retry]')) { trialTouch(true); renderTrialPick(ctx, f, box); }
+  });
+  // Enter in the Kho password opens the Kho (not Đổi Family).
+  box.addEventListener('keydown', event => { if (event.key === 'Enter' && event.target.id === 'followup-kho-password') { event.preventDefault(); openKho(box); } });
+  const stop = trialOnChange(event => { if (['checking', 'loading', 'ready', 'locked', 'remote', 'unconfigured', 'failed'].includes(event)) renderTrialPick(ctx, f, box); });
+  document.querySelector('#modal')?.addEventListener('close', stop, { once: true });
+  renderTrialPick(ctx, f, box);
+  // The newest data: what other devices saved, or a Kho opened in another page or tab.
+  trialTouch(true); trialCheck(true);
 }
 // "lúc 10:13" when the current ngày trial was set by Gia hạn / Đổi Family (for the Family page).
 export function trialTime(state, family) {

@@ -1,5 +1,5 @@
 import {randomBytes,createHash} from 'node:crypto';
-import {today,trialUsageDays} from './domain.js';
+import {today,trialUsageDays,familyOwnerNote} from './domain.js';
 export function initIssues(db,{fail,text,email,log,familyStatus=()=>{},ownerReplaced=()=>null}) {
   const one=(sql,...args)=>db.prepare(sql).get(...args),run=(sql,...args)=>db.prepare(sql).run(...args);
   // Display preferences stay separate from business rows and vault metadata.
@@ -37,10 +37,13 @@ export function initIssues(db,{fail,text,email,log,familyStatus=()=>{},ownerRepl
     const vault=one('SELECT * FROM vault_items WHERE family_id=?',donor.id);
     if(!vault||one('SELECT id FROM members WHERE family_id=?',donor.id)||one('SELECT id FROM issues WHERE family_id=?',donor.id)||one('SELECT id FROM archived_customers WHERE family_archive_id=?',donor.id))fail('Mail mới đã thuộc Family khác có dữ liệu hoặc chưa có thông tin Kho. Chưa chuyển thông tin; kiểm tra Family nhận trước.',409);
     const oldVault=one('SELECT * FROM vault_items WHERE family_id=?',f.id),trial=donor.trial_date||today(new Date(now));
+    // The note follows its mail too (0.47.0): a note on the prepared Family (its Nháp trial Ghi chú) goes first in this
+    // Family's note (familyOwnerNote) and the old note stays with the old mail; without one, both notes stay put.
+    const incoming=String(donor.note||'').trim(),note=incoming?familyOwnerNote(f.note,incoming):f.note,oldNote=incoming?String(f.note||''):donor.note;
     const temp=Number(run('INSERT INTO accounts(email,note,created_at) VALUES (?,?,?)','swap-'+randomBytes(12).toString('hex')+'@family.invalid','',now).lastInsertRowid);
     run('UPDATE families SET manager_id=? WHERE id=?',temp,donor.id);
-    run('UPDATE families SET manager_id=?,trial_date=? WHERE id=?',account.id,trial,f.id);
-    run('UPDATE families SET manager_id=?,name=?,trial_date=?,archived_at=? WHERE id=?',f.manager_id,f.name+' · Mail cũ',f.trial_date,now,donor.id);
+    run('UPDATE families SET manager_id=?,trial_date=?,note=? WHERE id=?',account.id,trial,note,f.id);
+    run('UPDATE families SET manager_id=?,name=?,trial_date=?,archived_at=?,note=? WHERE id=?',f.manager_id,f.name+' · Mail cũ',f.trial_date,now,oldNote,donor.id);
     run('DELETE FROM accounts WHERE id=?',temp);
     run('UPDATE vault_items SET family_id=NULL WHERE family_id IN (?,?)',f.id,donor.id);
     run('UPDATE vault_items SET family_id=?,revision=revision+1,updated_at=? WHERE id=?',f.id,now,vault.id);
@@ -49,7 +52,7 @@ export function initIssues(db,{fail,text,email,log,familyStatus=()=>{},ownerRepl
   }
   // Đổi mail chủ: the Family keeps its name and customers; the owner Gmail and ngày trial change and the old owner's
   // Kho details are dropped for the new owner's to be typed in, unless the new Gmail was prepared as a Family of its
-  // own with Kho details (those move here). Customers re-join through the new owner's links.
+  // own with Kho details (those move here, with its note). Customers re-join through the new owner's links.
   // Used by Fix lỗi → Đã fix → Đổi sang mail mới and by Family cần xử lý → Đổi Family (trial: the day picked there).
   function replaceManager(f,replacement,{now,since,inviteCount=0,trial=''}){
     if(!Number.isInteger(inviteCount)||inviteCount<0||inviteCount>5)fail('Chọn từ 0 đến 5 mail mời.');

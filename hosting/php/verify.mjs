@@ -544,18 +544,19 @@ test('PHP Đưa về Kho on MySQL: ✓ trial accounts become Families with their
  await v('vault/trial/to-kho','POST',{service:'bad',items:[{email:'new@example.com'}]},400);await v('vault/trial/to-kho','POST',{service:'youtube',items:[]},400);
  const journal=(await a('journal')).total;
  const result=await v('vault/trial/to-kho','POST',{service:'google_one',items:[
-  {email:'New@Example.com',password:'Trial-pass-1',totp:key,recovery_email:'recover@example.com',note:'Ghi chú trial',trial_date:'2026-12-05'},
+  {email:'New@Example.com',password:'Trial-pass-1',totp:key,recovery_email:'recover@example.com',note:'Ghi chú trial',family_note:' trial 21h07 ',trial_date:'2026-12-05'},
   {email:'new@example.com',password:'duplicate in the same batch'},
-  {email:'has-family@example.com',password:'Trial-pass-2',trial_date:'2026-12-05'},
+  {email:'has-family@example.com',password:'Trial-pass-2',family_note:'Ghi chú Family mới',trial_date:'2026-12-05'},
   {email:'archived@example.com',password:'Trial-pass-3'},
   {email:'kept@example.com',password:'New-pass-ignored',trial_date:'2026-12-04'},
   {email:'bad-2fa@example.com',totp:'ABCDEFGHIJKLMNOPQ'},{email:'not-an-email'},{email:'bad-date@example.com',trial_date:'2026-02-30'}]});
- assert.deepEqual(result.created.map(c=>[c.email,c.kept]),[['new@example.com',false],['kept@example.com',true]]);
+ assert.deepEqual(result.created.map(c=>[c.email,c.kept,c.noted]),[['new@example.com',false,true],['kept@example.com',true,false]]);
+ assert.equal(result.existing[0].noted,true,'an existing Family without a note gets the Ghi chú');
  assert.deepEqual(result.existing.map(e=>[e.email,e.family_id,e.archived,e.kept]),[['has-family@example.com',existing.id,false,false],['archived@example.com',archived.id,true,false]]);
  assert.deepEqual(result.invalid.map(i=>i.email),['bad-2fa@example.com','not-an-email','bad-date@example.com']);
  const state=await a('state'),family=email=>state.families.find(x=>x.manager_email===email);
  assert.deepEqual([family('new@example.com').name,family('new@example.com').service,family('new@example.com').trial_date],['Family new@example.com','google_one','2026-12-05']);
- assert.equal(family('kept@example.com').trial_date,'2026-12-04');assert.equal(state.families.length,3);
+ assert.equal(family('kept@example.com').trial_date,'2026-12-04');assert.equal(state.families.length,3);assert.deepEqual(['new@example.com','has-family@example.com','kept@example.com'].map(m=>family(m).note),['trial 21h07','Ghi chú Family mới','']);
  const items=new Map((await v('vault/items')).items.map(i=>[i.email,i]));
  assert.deepEqual([items.get('new@example.com').family_id,items.get('new@example.com').has_password,items.get('new@example.com').has_totp,items.get('new@example.com').recovery_email,items.get('new@example.com').note],[result.created[0].family_id,true,true,'recover@example.com','Ghi chú trial']);
  assert.equal(items.get('has-family@example.com').family_id,existing.id);assert.equal(items.get('kept@example.com').family_id,result.created[1].family_id);
@@ -563,7 +564,47 @@ test('PHP Đưa về Kho on MySQL: ✓ trial accounts become Families with their
  assert.equal(items.has('archived@example.com'),false);
  const log=await a('journal');assert.equal(log.total,journal+1);assert.ok(log.entries.some(e=>e.action==='Đưa Nháp trial về Kho'));
  for(const secret of ['Trial-pass-1','Ghi chú trial','recover@example.com',key])assert.equal(JSON.stringify(log).includes(secret),false);
- const again=await v('vault/trial/to-kho','POST',{service:'youtube',items:[{email:'new@example.com',password:'x'}]});assert.deepEqual([again.created,again.existing.map(e=>[e.family_id,e.kept])],[[],[[result.created[0].family_id,true]]]);
+ const again=await v('vault/trial/to-kho','POST',{service:'youtube',items:[{email:'new@example.com',password:'x',family_note:'Không ghi đè'}]});assert.deepEqual([again.created,again.existing.map(e=>[e.family_id,e.kept,e.noted])],[[],[[result.created[0].family_id,true,false]]]);
+ assert.equal((await a('state')).families.find(x=>x.manager_email==='new@example.com').note,'trial 21h07','a note already there is kept');
+});
+
+test('PHP Đổi Family từ Nháp trial on MySQL: the ✓ account, its Kho info and its note become the owner in one step',async()=>{
+ const f=await fixture();await f.login();const a=f.req;
+ const client=await vaultTestClient(()=>f.base,password),v=client.request,kho='Trial-kho-password',key='GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ';
+ const current=(await a('state')).today,day=n=>new Date(Date.parse(current)+n*86400000).toISOString().slice(0,10),trial=day(-31),oldNote='trial 10h00\nĐã gia hạn lúc 09h05 ngày 01/11/2026\nKhách VIP';
+ const fam=await a('families','POST',{name:'Family 05',manager_email:'owner05@example.com',service:'google_one',trial_date:trial,note:oldNote},201);
+ await a('members','POST',{family_id:fam.id,email:'khach1@example.com',customer_name:'Khách 1',expires_at:day(30),membership_status:'active'},201);
+ const busy=await a('families','POST',{name:'Có khách',manager_email:'busy@example.com',trial_date:day(-3)},201);
+ await a('members','POST',{family_id:busy.id,email:'khach2@example.com',customer_name:'Khách 2',expires_at:day(30),membership_status:'active'},201);
+ const archived=await a('families','POST',{name:'Đã lưu trữ',manager_email:'archived@example.com'},201);await a('families/'+archived.id,'DELETE');
+ const item={email:'Trial.New@Example.com',password:'Trial-pass-9',totp:key,recovery_email:'rec9@example.com',note:'trial 21h07 · ghi chú phụ',family_note:'trial 21h07',trial_date:day(-1)};
+ const switchTo=(account,extra={},status=200)=>v('vault/trial/switch','POST',{family_id:fam.id,at:day(-1)+'T21:07',invite_count:0,expected_manager_email:'owner05@example.com',expected_trial_date:trial,item:account,...extra},status);
+ await switchTo(item,{},423);
+ await v('vault/setup','POST',{password:kho,confirm_password:kho});
+ await v('vault/items','POST',{email:'owner05@example.com',label:'',note:'Kho cũ',password:'Old-owner-pass',totp:'',recovery_email:''});
+ const snapshot=async()=>JSON.stringify([(await a('state')).families.map(x=>[x.id,x.manager_email,x.note,x.trial_date]),(await v('vault/items')).items.map(i=>[i.id,i.email,i.family_id])]);
+ const before=await snapshot(),journal=(await a('journal')).total;
+ await switchTo(undefined,{},400);await switchTo(item,{family_id:9999},404);await switchTo(item,{family_id:archived.id},404);
+ await switchTo(item,{expected_trial_date:day(-2)},409);await switchTo(item,{expected_manager_email:'someone@example.com'},409);
+ await switchTo({...item,email:'khach1@example.com'},{},409);await switchTo({...item,email:'owner05@example.com'},{},400);
+ await switchTo({...item,email:'busy@example.com'},{},409);await switchTo({...item,email:'archived@example.com'},{},409);
+ await switchTo({...item,totp:'ABCDEFGHIJKLMNOPQ'},{},400);await switchTo(item,{at:day(1)+'T09:00'},400);
+ assert.equal(await snapshot(),before,'nothing changed');assert.equal((await a('journal')).total,journal);
+ const done=await switchTo(item);
+ assert.deepEqual([done.ok,done.reused,done.trial_date,done.email,done.kept,done.waiting_customers,done.note],[true,true,day(-1),'trial.new@example.com',false,1,'trial 21h07\nKhách VIP']);
+ const state=await a('state'),after=state.families.find(x=>x.id===fam.id),old=state.archived_families.find(x=>x.manager_email==='owner05@example.com');
+ assert.deepEqual([after.name,after.manager_email,after.trial_date,after.service,after.note,after.kho_note],['Family 05','trial.new@example.com',day(-1),'google_one','trial 21h07\nKhách VIP','trial 21h07 · ghi chú phụ']);
+ assert.deepEqual([old.name,old.trial_date,old.note],['Family 05 · Mail cũ',trial,oldNote]);
+ assert.equal(state.families.filter(x=>x.manager_email==='trial.new@example.com').length,1);
+ assert.equal(state.members.find(m=>m.email==='khach1@example.com').family_id,fam.id);
+ const items=new Map((await v('vault/items')).items.map(i=>[i.email,i])),mine=items.get('trial.new@example.com');
+ assert.deepEqual([mine.family_id,mine.has_totp,mine.recovery_email,mine.note],[fam.id,true,'rec9@example.com','trial 21h07 · ghi chú phụ']);
+ assert.equal((await v('vault/items/'+mine.id)).password,'Trial-pass-9');assert.equal(items.get('owner05@example.com').family_id,old.id);
+ const change=state.family_followups.find(r=>r.family_id===fam.id&&r.action==='switch');assert.deepEqual([change.acted_at,change.note],[day(-1)+'T21:07','owner05@example.com → trial.new@example.com']);
+ const log=await a('journal');assert.equal(log.total,journal+1);assert.equal(log.entries[0].action,'Đổi Family');assert.match(log.entries[0].message,/từ Nháp trial/);
+ for(const secret of ['Trial-pass-9','rec9@example.com','ghi chú phụ',key,'Old-owner-pass'])assert.equal(JSON.stringify(log).includes(secret),false);
+ const other=await a('families','POST',{name:'Family 06',manager_email:'owner06@example.com',trial_date:trial},201);
+ await v('vault/trial/switch','POST',{family_id:other.id,at:day(0)+'T08:00',invite_count:0,expected_manager_email:'owner06@example.com',expected_trial_date:trial,item},409);
 });
 
 test('PHP vault updates/rekeys atomically, rejects duplicate/stale/invalid entries and keeps secrets out of journal',async()=>{

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { randomBytes } from 'node:crypto';
-import { parseTrialText, trialImportPlan, secretKey, totpCode, trialDays, trialGroupText, trialDay, trialMoveRows, trialFlowsFrom, trialSlug, trialKhoItem, TRIAL_CUSTOM_MAX } from '../public/trial.js';
+import { parseTrialText, trialImportPlan, secretKey, totpCode, trialDays, trialGroupText, trialDay, trialMoveRows, trialFlowsFrom, trialSlug, trialKhoItem, trialSwitchRows, trialSwitchLabel, TRIAL_CUSTOM_MAX, TRIAL_SWITCH_DAYS, TRIAL_SWITCH_FLOW } from '../public/trial.js';
 import { trialRows } from '../public/trial-store.js';
 import { normalizeTotp } from '../vault-crypto.js';
 import { totp } from '../vault-crypto.js';
@@ -135,7 +135,10 @@ test('Đưa về Kho sends what the Kho can take and keeps the rest in the note'
   // Made-up accounts only.
   const row = (extra = {}) => ({ id: 1, email: ' Demo.Kho@gmail.com ', password: ' pass with spaces ', recovery: 'khoiphuc@gmail.com', secret: 'ggrk d3av cynm 5y7c jo4r fojw ppnn ieun', extras: ['+84 900 000 000'], status: 'done', status_at: '2026-12-04T18:30:00.000Z', note: 'xong sáng', hidden: false, ...extra });
   const item = trialKhoItem(row());
-  assert.deepEqual(item, { email: 'Demo.Kho@gmail.com', password: ' pass with spaces ', totp: 'GGRKD3AVCYNM5Y7CJO4RFOJWPPNNIEUN', recovery_email: 'khoiphuc@gmail.com', note: 'xong sáng · +84 900 000 000', trial_date: '2026-12-05' });
+  assert.deepEqual(item, { email: 'Demo.Kho@gmail.com', password: ' pass with spaces ', totp: 'GGRKD3AVCYNM5Y7CJO4RFOJWPPNNIEUN', recovery_email: 'khoiphuc@gmail.com', note: 'xong sáng · +84 900 000 000', family_note: 'xong sáng', trial_date: '2026-12-05' });
+  // The Ghi chú column alone becomes the Family's note (0.47.0); extra columns and leftovers stay in the Kho Note.
+  assert.equal(trialKhoItem(row({ note: '  trial 21h07 ', recovery: 'so dien thoai 0900' })).family_note, 'trial 21h07');
+  assert.equal(trialKhoItem(row({ note: '' })).family_note, '');
   assert.equal(normalizeTotp(item.totp).secret, item.totp, 'the Kho accepts the key as sent');
   // A recovery that is not an email and a key the Kho cannot read go into the note instead of failing the row.
   const odd = trialKhoItem(row({ recovery: 'so dien thoai 0900', secret: 'ABCDEFGHIJKLMNOPQ', note: '', extras: [] }));
@@ -146,4 +149,31 @@ test('Đưa về Kho sends what the Kho can take and keeps the rest in the note'
   assert.equal(trialKhoItem(row({ note: 'x'.repeat(500), extras: ['y'.repeat(600)] })).note.length, 1000);
   // A row that went to the Kho keeps its Family link through saves and merges; other rows stay as they were.
   assert.deepEqual(trialRows([{ ...row(), id: 2, family_id: 7, kho_at: '2026-12-05T03:00:00.000Z' }, { ...row(), id: 3, family_id: 0, kho_at: 'x' }]).map(r => [r.id, r.family_id, r.kho_at]), [[2, 7, '2026-12-05T03:00:00.000Z'], [3, undefined, undefined]]);
+});
+
+test('Đổi Family lists the ✓ accounts of the last month that no Family with customers uses', () => {
+  // Made-up accounts only. Today 06/12/2026 (Vietnam); ✓ times in UTC as Nháp trial saves them.
+  const row = (id, email, status_at, extra = {}) => ({ id, email, password: 'p', recovery: '', secret: '', extras: [], status: 'done', status_at, note: '', hidden: false, ...extra });
+  const family = { id: 1, manager_email: 'chu.cu@gmail.com' };
+  const families = [family, { id: 2, manager_email: 'da.co.khach@gmail.com' }, { id: 3, manager_email: 'kho.trong@gmail.com' }];
+  const members = [{ family_id: 1, email: 'khach.f1@gmail.com' }, { family_id: 2, email: 'khach.f2@gmail.com' }];
+  const flows = [
+    { key: 'mine', name: 'Bên tôi', rows: [
+      row(1, 'cu.hon@gmail.com', '2026-12-01T02:00:00.000Z'),
+      row(2, 'Moi.Nhat@Gmail.com ', '2026-12-05T14:07:00.000Z', { note: 'trial 21h07' }),
+      row(3, 'chu.cu@gmail.com', '2026-12-05T01:00:00.000Z'), // the Family's own mail
+      row(4, 'khach.f1@gmail.com', '2026-12-05T01:00:00.000Z'), // one of its customers
+      row(5, 'da.co.khach@gmail.com', '2026-12-05T01:00:00.000Z'), // owns a Family with customers
+      row(6, 'kho.trong@gmail.com', '2026-12-04T01:00:00.000Z', { family_id: 3, hidden: true }), // Đưa về Kho made it, still empty
+      row(7, 'chua.xong@gmail.com', '', { status: '' }), row(8, 'loi@gmail.com', '2026-12-05T01:00:00.000Z', { status: 'error' }),
+      row(9, 'qua.cu@gmail.com', '2026-11-04T01:00:00.000Z'), row(10, 'khong-phai-mail', '2026-12-05T01:00:00.000Z')] },
+    { key: 'others', name: 'Làm cho người khác', rows: [row(1, 'moi.nhat@gmail.com', '2026-12-05T15:00:00.000Z'), row(2, 'nguoi.khac@gmail.com', '2026-12-06T01:00:00.000Z')] },
+    { key: 'cempty12345', name: 'Trống', rows: [] }];
+  const groups = trialSwitchRows(flows, { family, families, members, today: '2026-12-06' });
+  assert.deepEqual(groups.map(g => [g.key, g.name, g.rows.map(r => r.id)]), [['mine', 'Bên tôi', [2, 6, 1]], ['others', 'Làm cho người khác', [2]]], 'newest first, once per Gmail, empty flows left out');
+  assert.equal(TRIAL_SWITCH_DAYS, 31);
+  assert.equal(TRIAL_SWITCH_FLOW, 'mine', 'the dialog lists Bên tôi only: accounts made for others are not for the shop\'s Families');
+  assert.deepEqual(trialSwitchRows(flows, { family, families, members, today: '2026-12-05' })[0].rows.map(r => r.id), [2, 6, 1, 9], '04/11 is still within a month of 05/12');
+  assert.equal(trialSwitchLabel(flows[0].rows[1]), 'moi.nhat@gmail.com · ✓ 21:07 05/12 · trial 21h07');
+  assert.equal(trialSwitchLabel(row(1, 'a@gmail.com', 'x')), 'a@gmail.com');
 });

@@ -5,7 +5,7 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { once } from 'node:events';
-import { today, familyDue, familyFollowups, familyRenewalNote, holdUntil, vnNow } from '../domain.js';
+import { today, familyDue, familyFollowups, familyRenewalNote, familyOwnerNote, holdUntil, vnNow } from '../domain.js';
 
 // Family cần xử lý on Tổng quan: a Family is due one month after its ngày trial; Hold, Gia hạn, Đổi Family.
 const day = offset => { const d = new Date(today() + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() + offset); return d.toISOString().slice(0, 10); };
@@ -47,6 +47,15 @@ test('Gia hạn writes when it happened on the first line of the Family note', (
   assert.equal(familyRenewalNote('Khách VIP\nĐã gia hạn lúc 09h00 ngày 01/11/2026', at), line + '\nKhách VIP', 'the previous renewal is replaced');
   assert.equal(familyRenewalNote('GH team\nchủ: Lan', at), line + '\nGH team\nchủ: Lan', 'other notes stay');
   assert.equal(familyRenewalNote('x'.repeat(1000), at).length, 1000);
+});
+
+test('Đổi Family with a prepared mail puts its note first and drops the old owner\'s times', () => {
+  assert.equal(familyOwnerNote('', 'trial 21h07'), 'trial 21h07');
+  assert.equal(familyOwnerNote('trial 10h00\nĐã gia hạn lúc 09h05 ngày 01/11/2026\nKhách VIP', 'trial 21h07'), 'trial 21h07\nKhách VIP');
+  assert.equal(familyOwnerNote('FAM GH 22h28\nchủ: Lan\nTRIAL 21H07', ' trial 21h07 '), 'trial 21h07\nchủ: Lan', 'a line it repeats goes too');
+  assert.equal(familyOwnerNote('Khách VIP', ''), 'Khách VIP', 'no note of its own: nothing changes');
+  assert.equal(familyOwnerNote('GH team\nfam trial lan', 'mới'), 'mới\nGH team\nfam trial lan', 'other notes stay');
+  assert.equal(familyOwnerNote('x'.repeat(1000), 'trial 21h07').length, 1000);
 });
 
 test('Hold lasts until 3 days after the due date', () => {

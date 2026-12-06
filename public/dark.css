@@ -531,6 +531,7 @@
 :where(html[data-theme="dark"]) .followup-empty { color: var(--muted); }
 :where(html[data-theme="dark"]) .followup-group > summary { color: #9abdeb; }
 :where(html[data-theme="dark"]) .followup-group > summary::before { border-right: 2px solid currentColor; border-bottom: 2px solid currentColor; }
+:where(html[data-theme="dark"]) #modal-fields input[readonly] { color: var(--muted); background: var(--surface-soft); }
 :root:where([data-theme="dark"]) { --on-blue: #ffffff; --shadow: 0 1px 2px rgba(0, 0, 0, 0.35), 0 2px 12px rgba(0, 0, 0, 0.25); --feature-bg: #2d62e3; --feature-fg: #ffffff; --feature-muted: #cfdcff; --feature-chip: rgba(255, 255, 255, 0.18); }
 :where(html[data-theme="dark"]) ::selection { background: rgba(37, 93, 225, 0.18); }
 :where(html[data-theme="dark"]) .primary { box-shadow: 0 4px 14px rgba(37, 93, 225, 0.22); }

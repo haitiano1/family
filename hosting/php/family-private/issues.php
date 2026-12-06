@@ -42,6 +42,16 @@ function requireNoOpenIssue(PDO $db,?int $familyId,int $exceptId=0): void {
     $open=one($db,"SELECT subject_email,status FROM issues WHERE family_id=? AND status IN ('todo','doing') AND id!=? ORDER BY id DESC LIMIT 1",[$familyId,$exceptId]);
     if($open)fail("Family này đã báo lỗi mail {$open['subject_email']} — ".($open['status']==='doing'?'đang fix':'chờ fix').'. Mở Fix lỗi để xử lý case hiện có.',409);
 }
+// Đổi mail chủ with a prepared mail (0.47.0), as familyOwnerNote in domain.js: that mail's own note goes first; the old
+// owner's time lines (trial 11h54, FAM GH 22h28, Đã gia hạn lúc …) and lines it repeats leave, the other lines stay.
+function issueTrim(string $text): string {return preg_replace('/^[\s\p{Z}\x{FEFF}]+|[\s\p{Z}\x{FEFF}]+$/u','',$text)??trim($text);}
+function issueOwnerNote(string $note,string $incoming): string {
+    $lines=fn(string $text)=>array_values(array_filter(array_map('issueTrim',preg_split('/\r?\n/u',$text)?:[]),fn($line)=>$line!==''));
+    $first=$lines($incoming);if(!$first)return $note;
+    $seen=array_flip(array_map('mb_strtolower',$first));
+    $rest=array_filter($lines($note),fn($line)=>!preg_match('/^\s*(đã gia hạn lúc\b|(fam\s+)?(gh|trial)\s+\d{1,2}\s*[h:]\s*\d{2}\b)/iu',$line)&&!isset($seen[mb_strtolower($line)]));
+    return mb_substr(implode("\n",[...$first,...$rest]),0,1000);
+}
 // Reuse a prefilled Sheet account without decrypting or copying its credentials.
 function issueReusePreparedOwner(PDO $db,array $family,string $replacement,string $now): ?array {
     $account=one($db,'SELECT * FROM accounts WHERE email=?',[$replacement]);if(!$account)return null;
@@ -51,10 +61,13 @@ function issueReusePreparedOwner(PDO $db,array $family,string $replacement,strin
     if(!$vault||one($db,'SELECT id FROM members WHERE family_id=?',[$donor['id']])||one($db,'SELECT id FROM issues WHERE family_id=?',[$donor['id']])||one($db,'SELECT id FROM archived_customers WHERE family_archive_id=?',[$donor['id']]))fail('Mail mới đã thuộc Family khác có dữ liệu hoặc chưa có thông tin Kho. Chưa chuyển thông tin; kiểm tra Family nhận trước.',409);
     // Keep the replaced account and its encrypted vault in an archived Family.
     // A temporary account permits swapping UNIQUE manager links transactionally.
+    // The note follows its mail too (0.47.0): a note on the prepared Family (its Nháp trial Ghi chú) goes first in this
+    // Family's note (issueOwnerNote) and the old note stays with the old mail; without one, both notes stay put.
+    $incoming=issueTrim((string)$donor['note']);$note=$incoming!==''?issueOwnerNote((string)$family['note'],$incoming):(string)$family['note'];$oldNote=$incoming!==''?(string)$family['note']:(string)$donor['note'];
     q($db,'INSERT INTO accounts(email,note,created_at) VALUES (?,?,?)',['swap-'.bin2hex(random_bytes(12)).'@family.invalid','',$now]);$temporary=(int)$db->lastInsertId();
     q($db,'UPDATE families SET manager_id=? WHERE id=?',[$temporary,$donor['id']]);
-    q($db,'UPDATE families SET manager_id=?,trial_date=? WHERE id=?',[$account['id'],$donor['trial_date']?:today(),$family['id']]);
-    q($db,'UPDATE families SET manager_id=?,name=?,trial_date=?,archived_at=? WHERE id=?',[$family['manager_id'],$family['name'].' · Mail cũ',$family['trial_date'],$now,$donor['id']]);
+    q($db,'UPDATE families SET manager_id=?,trial_date=?,note=? WHERE id=?',[$account['id'],$donor['trial_date']?:today(),$note,$family['id']]);
+    q($db,'UPDATE families SET manager_id=?,name=?,trial_date=?,archived_at=?,note=? WHERE id=?',[$family['manager_id'],$family['name'].' · Mail cũ',$family['trial_date'],$now,$oldNote,$donor['id']]);
     q($db,'DELETE FROM accounts WHERE id=?',[$temporary]);
     $oldVault=one($db,'SELECT * FROM vault_items WHERE family_id=?',[$family['id']]);
     q($db,'UPDATE vault_items SET family_id=NULL WHERE family_id IN (?,?)',[$family['id'],$donor['id']]);
@@ -65,7 +78,7 @@ function issueReusePreparedOwner(PDO $db,array $family,string $replacement,strin
 }
 // Đổi mail chủ: the Family keeps its name and customers; the owner Gmail and ngày trial change and the old owner's
 // Kho details are dropped for the new owner's to be typed in, unless the new Gmail was prepared as a Family of its own
-// with Kho details (those move here). Customers re-join through the new owner's links.
+// with Kho details (those move here, with its note). Customers re-join through the new owner's links.
 // Used by Fix lỗi → Đã fix → Đổi sang mail mới and by Family cần xử lý → Đổi Family (trial: the day picked there).
 function issueReplaceManager(PDO $db,array $f,string $replacement,string $now,string $since,mixed $inviteCount,string $trial=''): array {
     if(!is_int($inviteCount)||$inviteCount<0||$inviteCount>5)fail('Chọn từ 0 đến 5 mail mời.');
