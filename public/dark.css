@@ -545,7 +545,8 @@
 :where(html[data-theme="dark"]) .task-grid .task-card:first-child .task-icon { color: var(--feature-fg); background: var(--feature-chip); }
 :where(html[data-theme="dark"]) .card .toolbar { background: none; border-color: transparent; }
 @media (max-width: 760px) {
-  :where(html[data-theme="dark"]) .app-sidebar .primary-nav > a.active, :where(html[data-theme="dark"]) .app-sidebar .primary-nav > .nav-more:has(a.active) > .nav-more-toggle { background: var(--blue); color: var(--on-blue); }
+  :where(html[data-theme="dark"]) .app-sidebar .primary-nav > a.active, :where(html[data-theme="dark"]) .app-sidebar .primary-nav > .nav-more:has(a.active) > .nav-more-toggle { background: none; color: var(--blue-dark); }
+  :where(html[data-theme="dark"]) .app-sidebar .primary-nav > a.active > svg, :where(html[data-theme="dark"]) .app-sidebar .primary-nav > .nav-more:has(a.active) > .nav-more-toggle > svg { background: var(--blue-soft); }
 }
 /* sync-status.css */
 :where(html[data-theme="dark"]) .sheet-health { color: #9fb9db; background: #19212e; border: 1px solid #283750; }
