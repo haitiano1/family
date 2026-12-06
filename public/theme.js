@@ -7,8 +7,7 @@
 (function (root) {
   'use strict';
   const KEY = 'family-theme', SKIN_KEY = 'family-skin', START = 22, END = 7;
-  // Colour of the phone's status bar for each look and theme.
-  const BAR = { moi: { light: '#0f0e0c', dark: '#0d0c0b' }, cu: { light: '#142b52', dark: '#0b111b' } };
+  const BAR = { dark: '#0b111b' };
 
   const scheduled = now => { const h = now.getHours(); return h >= START || h < END ? 'dark' : 'light'; };
   const at = (now, days, hour) => { const d = new Date(now.getTime()); d.setDate(d.getDate() + days); d.setHours(hour, 0, 0, 0); return d; };
@@ -49,7 +48,7 @@
     try { if (next === 'cu') storage.setItem(SKIN_KEY, 'cu'); else storage.removeItem(SKIN_KEY); } catch { /* the choice lasts until the page is closed */ }
     return next;
   }
-  const describeSkin = value => (value === 'cu' ? 'Đã về giao diện cũ. Muốn dùng lại giao diện mới, gạt lại ở Tiện ích → Giao diện mới.' : 'Đã bật giao diện mới đen – trắng ngà.');
+  const describeSkin = value => (value === 'cu' ? 'Đã về giao diện cũ. Muốn dùng lại giao diện mới, gạt lại ở Tiện ích → Giao diện mới.' : 'Đã bật giao diện mới.');
 
   const api = { KEY, SKIN_KEY, START, END, scheduled, nextChange, state, toggle, describe, skin, toggleSkin, describeSkin };
   root.familyTheme = api;
@@ -63,7 +62,7 @@
     if (html.dataset.theme !== theme) html.dataset.theme = theme;
     if (html.dataset.skin !== look) html.dataset.skin = look;
     const bar = document.querySelector('meta[name="theme-color"]');
-    if (bar) bar.content = BAR[look][theme];
+    if (bar) { if (!bar.dataset.light) bar.dataset.light = bar.content; bar.content = theme === 'dark' ? BAR.dark : bar.dataset.light; }
     const button = document.getElementById('theme-switch');
     if (button) { button.setAttribute('aria-checked', String(s.theme === 'dark')); button.title = describe(s, now, false) + ' Bấm để đổi.'; }
     for (const item of document.querySelectorAll('[data-action="toggle-skin"]')) item.setAttribute('aria-checked', String(look === 'moi'));
