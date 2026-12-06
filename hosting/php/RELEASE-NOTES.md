@@ -1,5 +1,9 @@
-**Nút Xóa trong Family cần xử lý:** mỗi Family trong **Tổng quan → Family cần xử lý** có thêm nút **Xóa**, ở mọi nhóm: cần xử lý hôm nay, quá hạn, đang hold, sắp đến hạn. Nút nằm đầu hàng nút, xa nút Gia hạn để tránh bấm nhầm.
+**Note trong Kho hiện ngay trong Family cần xử lý, cả khi Kho khóa:** dưới tên mỗi Family (ở mọi nhóm: hôm nay, quá hạn, đang hold, sắp đến hạn) giờ hiện **Note** của tài khoản Family trong Kho, tức cột NOTE ở Kho tài khoản (ví dụ «trial 11h54»). Không cần mở Kho mới xem được.
 
-Bấm Xóa sẽ hiện hộp thoại xác nhận ghi tên Family, mail chủ, ngày trial và số khách trong nhóm. Bấm **Xóa Family** thì Family và khách trong nhóm chuyển vào lưu trữ, giống «Xóa hồ sơ» ở danh sách Family. Dữ liệu và lịch sử được giữ, khôi phục được trong **Khách lưu trữ**. Trang vẫn ở Tổng quan và danh sách cập nhật ngay.
+- Nếu Family có cả Ghi chú riêng (ví dụ «FAM GH 22h28»), ghi chú đó hiện tiếp sau Note, cùng một dòng. Rê chuột lên dòng để xem đủ cả hai.
+- Chỉ để xem: sửa Note vẫn làm ở Kho tài khoản như trước, sửa xong Tổng quan hiện Note mới.
+- **Sau khi cập nhật, mở Kho một lần** (nhập mật khẩu Kho) để Note đang có được chép ra. Từ đó Note hiện cả khi Kho khóa.
+- Để đọc được khi Kho khóa, Note được lưu thêm một bản **không mã hóa**. Mật khẩu, 2FA và mail khôi phục vẫn chỉ lưu dạng mã hóa; phần «2FA: …» và «Khôi phục: …» mà Đưa về Kho ghi vào Note (khi khóa 2FA hoặc mail khôi phục không đọc được) cũng không hiện ở Tổng quan. Ô Note trong Kho có dòng nhắc đừng ghi mật khẩu vào đó.
+- File sao lưu không chứa bản Note không mã hóa; khôi phục xong, mở Kho một lần là Note hiện lại.
 
-Dùng Cập nhật một chạm. Dữ liệu cũ giữ nguyên.
+Dùng Cập nhật một chạm. Web tự thêm bảng `vault_notes` khi mở lần đầu sau cập nhật; dữ liệu cũ giữ nguyên.

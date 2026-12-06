@@ -6,6 +6,8 @@
 // password, 2FA, recovery mail and Note of the new owner are typed in the Kho later.
 // Xóa (0.44.0): the Family and its customers go to lưu trữ (restorable), as Xóa hồ sơ in the Family list, and the
 // list stays open.
+// Note (0.45.0): under each name, the Note of the Family's account in the Kho (as in the Kho's NOTE column; kho_note,
+// readable while the Kho is locked), then the Family's own Ghi chú.
 import { familyDue, familyFollowups, familyOccupancy, familyRenewalNote, holdUntil, vnNow } from './domain.js';
 import { showInviteMails } from './moves.js';
 
@@ -30,9 +32,12 @@ function row(ctx, item, group) {
     + (group !== 'held' && group !== 'soon' && !item.hold ? btn('followup-hold', 'Hold', 'secondary tiny', `${id} title="Hold đến ${dmy(holdUntil(item.due))} (3 ngày sau hạn ${dmy(item.due)}), rồi hiện lại với tag Đã hold"`) : '')
     + btn('followup-switch', 'Đổi Family', 'secondary tiny', `${id} title="Đổi sang mail chủ mới, đặt ngày trial mới"`)
     + btn('followup-renew', 'Gia hạn', 'primary tiny', `${id} title="Gia hạn: ngày trial mới là thời gian bạn chọn"`);
-  // Ghi chú of the Family (e.g. "FAM GH 22h28") under its name, on one line; the whole note shows on hover.
-  const note = String(f.note || '').trim(), noteLine = note.split(/\r?\n/).map(x => x.trim()).filter(Boolean).join(' · ');
-  return `<li class="followup-item" data-family="${f.id}"><div class="followup-title"><div class="followup-name-row"><a class="followup-name" href="#family/${f.id}">${escape(f.name)}</a>${tag(item, group, state.today)}</div>${noteLine ? `<p class="followup-note" title="${escape(note)}">${escape(noteLine)}</p>` : ''}</div>`
+  // Under its name, on one line: the Kho Note of its account (e.g. "trial 11h54"), then the Family's Ghi chú (e.g.
+  // "FAM GH 22h28"); the whole of both shows on hover.
+  const khoNote = String(f.kho_note || '').trim(), note = String(f.note || '').trim();
+  const noteLine = [...new Set([khoNote, note].flatMap(text => text.split(/\r?\n/).map(x => x.trim()).filter(Boolean)))].join(' · ');
+  const noteTitle = [khoNote && `Note trong Kho: ${khoNote}`, note && `Ghi chú Family: ${note}`].filter(Boolean).join('\n');
+  return `<li class="followup-item" data-family="${f.id}"><div class="followup-title"><div class="followup-name-row"><a class="followup-name" href="#family/${f.id}">${escape(f.name)}</a>${tag(item, group, state.today)}</div>${noteLine ? `<p class="followup-note" title="${escape(noteTitle)}">${escape(noteLine)}</p>` : ''}</div>`
     + `<div class="followup-mail"><a class="followup-mail-link" href="#vault/${f.id}" title="Mở thông tin tài khoản trong Kho (mật khẩu, 2FA)">${escape(f.manager_email)}</a>${copyButton(f.manager_email, 'mail Family')}</div>`
     + `<p class="followup-meta">Trial ${dmy(f.trial_date)}${item.at ? ` lúc ${item.at.slice(11, 16)}` : ''} · ${people.label} khách</p>`
     + `<div class="followup-actions">${actions}</div></li>`;
@@ -48,7 +53,7 @@ export function followupCard(ctx) {
   const counts = [[main.length, 'cần xử lý hôm nay', 'blue'], [lists.late.length, 'quá hạn', 'red'], [lists.held.length, 'đang hold', 'amber'], [lists.soon.length, 'sắp đến hạn', '']].filter(([n]) => n);
   if (!counts.length) return '<section class="card followup-card followup-none"><h2>Family cần xử lý</h2><span class="followup-hint">Hôm nay không có Family đến hạn.</span></section>';
   return `<details class="card followup-card" data-followup-card${cardOpen ? ' open' : ''}><summary class="followup-head"><span class="followup-head-text"><h2>Family cần xử lý</h2><span class="followup-chips">${counts.map(([n, text, tone]) => `<span class="badge ${tone}">${n} ${text}</span>`).join('')}</span></span><span class="followup-toggle" aria-hidden="true"></span></summary>`
-    + '<div class="followup-body"><p class="followup-hint">Đến hạn sau 1 tháng kể từ ngày trial. Hold giữ đến 3 ngày sau ngày đến hạn.</p>'
+    + `<div class="followup-body"><p class="followup-hint">Đến hạn sau 1 tháng kể từ ngày trial. Hold giữ đến 3 ngày sau ngày đến hạn.</p>`
     + (main.length ? `<ul class="followup-list">${main.map(i => row(ctx, i, 'due')).join('')}</ul>` : '<p class="followup-empty">Hôm nay không có Family đến hạn.</p>')
     + group(ctx, 'late', 'Quá hạn chưa xử lý', lists.late, 'red') + group(ctx, 'held', 'Đang hold', lists.held, 'amber') + group(ctx, 'soon', 'Sắp đến hạn', lists.soon, 'blue')
     + '</div></details>';

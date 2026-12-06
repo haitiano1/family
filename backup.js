@@ -28,7 +28,7 @@ export function restoreCustomers(db,data,fail) {
   if (tables.filter(t=>!['logs','audit_events','lookup_codes','lookup_settings'].includes(t)).some(t=>db.prepare(`SELECT COUNT(*) AS n FROM ${t}`).get().n)) fail('Chỉ khôi phục vào ứng dụng đang trống để không ghi đè dữ liệu hiện có.',409);
   db.exec('SAVEPOINT backup_restore');
   try {
-    db.exec('DELETE FROM lookup_codes; DELETE FROM lookup_settings; DELETE FROM lookup_sessions; DELETE FROM lookup_attempts;');
+    db.exec('DELETE FROM lookup_codes; DELETE FROM lookup_settings; DELETE FROM lookup_sessions; DELETE FROM lookup_attempts; DELETE FROM vault_notes;');
 
     for (const table of tables) {
       let columns=db.prepare(`PRAGMA table_info(${table})`).all().map(c=>c.name);

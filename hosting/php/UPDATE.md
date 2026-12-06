@@ -1,3 +1,7 @@
+# 0.45.0 — Note trong Kho hiện trong Family cần xử lý, cả khi Kho khóa
+
+Dùng **Cập nhật một chạm**. Thêm bảng `vault_notes` (tự tạo khi mở web lần đầu sau cập nhật, không đổi dữ liệu cũ). Dưới tên mỗi Family trong **Tổng quan → Family cần xử lý** hiện Note của tài khoản Family trong Kho (cột NOTE), kể cả khi Kho khóa. Sau khi cập nhật, **mở Kho một lần** để Note đang có hiện ra. Note được lưu thêm một bản không mã hóa để đọc khi Kho khóa; mật khẩu, 2FA và mail khôi phục vẫn chỉ lưu dạng mã hóa.
+
 # 0.44.0 — Nút Xóa trong Family cần xử lý
 
 Dùng **Cập nhật một chạm**. Không đổi cấu trúc dữ liệu. Mỗi Family trong **Tổng quan → Family cần xử lý** có nút **Xóa**: sau khi xác nhận, Family và khách trong nhóm chuyển vào lưu trữ (khôi phục được), giống «Xóa hồ sơ» ở danh sách Family.

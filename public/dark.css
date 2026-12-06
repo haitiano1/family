@@ -518,6 +518,7 @@
 :where(html[data-theme="dark"]) .followup-toggle { color: #9abdeb; background: #1b2431; }
 :where(html[data-theme="dark"]) .followup-toggle::before { border-right: 2px solid currentColor; border-bottom: 2px solid currentColor; }
 :where(html[data-theme="dark"]) .followup-hint { color: var(--muted); }
+:where(html[data-theme="dark"]) .vault-note-hint { color: var(--muted); }
 :where(html[data-theme="dark"]) .followup-item { border-bottom: 1px solid #23334b; }
 :where(html[data-theme="dark"]) .followup-list:last-child > .followup-item:last-child { border-bottom: 0; }
 :where(html[data-theme="dark"]) .followup-note { color: #c2b081; }

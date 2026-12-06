@@ -223,7 +223,7 @@ function restoreBackup(PDO $db,array $d): array {
     try{vaultValidateBackup($d['tables']['vault_meta']??[], $d['tables']['vault_items']??[], $d['tables']['vault_trial']);}catch(Throwable $e){fail('Phần kho mã hóa trong sao lưu không hợp lệ.');}
     foreach(BACKUP_TABLES as $t) {if (!is_array($d['tables'][$t]??null) || !array_is_list($d['tables'][$t])) fail('File sao lưu thiếu bảng dữ liệu.');if (!in_array($t,['logs','audit_events','lookup_codes','lookup_settings'],true) && one($db,"SELECT COUNT(*) AS n FROM `$t`")['n']) fail('Chỉ khôi phục vào ứng dụng đang trống để không ghi đè dữ liệu hiện có.',409);}
     try {return transaction($db,function()use($db,$d){
-        foreach(['lookup_codes','lookup_settings','lookup_sessions','lookup_attempts'] as $t)q($db,"DELETE FROM `$t`");
+        foreach(['lookup_codes','lookup_settings','lookup_sessions','lookup_attempts','vault_notes'] as $t)q($db,"DELETE FROM `$t`");
 
         foreach(BACKUP_TABLES as $t) {
             $columns=array_column(all($db,"SHOW COLUMNS FROM `$t`"),'Field');if(in_array($t,['logs','audit_events'],true)&&one($db,"SELECT COUNT(*) AS n FROM `$t`")['n'])$columns=array_values(array_filter($columns,fn($c)=>$c!=='id'));$sql="INSERT INTO `$t` (`".implode('`,`',$columns).'`) VALUES ('.implode(',',array_fill(0,count($columns),'?')).')';

@@ -1406,6 +1406,7 @@ td[data-column="family"] .plan-text { font-weight: 650; color: var(--ink-strong)
 .followup-none { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 12px; padding: 16px 24px; }
 .followup-none h2 { margin: 0; }
 .followup-hint { margin: 0 0 4px; color: var(--muted); font-size: 13px; }
+.vault-note-hint { margin: 6px 0 0; color: var(--muted); font-size: 12.5px; }
 .followup-list { list-style: none; margin: 4px 0 0; padding: 0; }
 .followup-item { display: grid; grid-template-columns: minmax(140px, 1fr) minmax(200px, 1.5fr) minmax(150px, 1fr) auto; align-items: center; gap: 4px 14px; padding: 8px 2px; border-bottom: 1px solid #eef2f7; }
 .followup-list:last-child > .followup-item:last-child { border-bottom: 0; }

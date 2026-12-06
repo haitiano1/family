@@ -693,6 +693,38 @@ async function vaultTestClient(baseGetter,websitePassword){
  return {request,cookie:()=>[...cookies].map(([k,v])=>k+'='+v).join('; ')};
 }
 
+test('Node Kho Note of each Family shows in Family cần xử lý, also while the Kho is locked',async()=>{
+ const f=await fixture();try{const a=f.admin;
+ const client=await vaultTestClient(()=>f.base,undefined),v=client.request;
+ // Family cần xử lý shows the Note of each Family's Kho account, also while the Kho is locked (0.45.0).
+ const kho='Kho-note-password';await v('vault/setup','POST',{password:kho,confirm_password:kho});
+ const linked=await a('families','POST',{name:'Family 05',manager_email:'chu05@example.com',trial_date:'2026-11-04',note:'FAM GH 22h28'},201),plain=await a('families','POST',{name:'Family 10',manager_email:'chu10@example.com',trial_date:'2026-11-04'},201);
+ const blank={label:'',password:'',totp:'',recovery_email:''};
+ const item=await v('vault/items','POST',{...blank,email:'chu05@example.com',note:'  trial 11h54\nkhách quen '});
+ const other=await v('vault/items','POST',{...blank,email:'chu10@example.com',note:'trial 09h30'});
+ await v('vault/items','POST',{...blank,email:'le@example.com',note:'không thuộc Family nào'});
+ const shown=async id=>(await a('state')).families.find(f=>f.id===id)?.kho_note;
+ assert.deepEqual([await shown(linked.id),await shown(plain.id)],['trial 11h54\nkhách quen','trial 09h30']);
+ assert.ok(!JSON.stringify(await a('state')).includes('không thuộc Family nào'),'the Note of an account of no Family shows nowhere');
+ // Locked: still shown; the rest of the account stays encrypted.
+ await v('vault/lock','POST',{});assert.equal(await shown(linked.id),'trial 11h54\nkhách quen');
+ // Changed or removed with the Kho open: shown at once.
+ await v('vault/unlock','POST',{password:kho});
+ let detail=await v('vault/items/'+item.id);
+ await v('vault/items/'+item.id,'PATCH',{...blank,email:'chu05@example.com',note:'trial 12h00 · Khôi phục: cu-mail@ · 2FA: JBSW0Y3D',revision:detail.revision,expected_created_at:detail.created_at});
+ // «2FA: …» and «Khôi phục: …» that Đưa về Kho writes into the Note (unreadable key or mail) stay encrypted.
+ assert.equal(await shown(linked.id),'trial 12h00');assert.ok(!/JBSW0Y3D|cu-mail@/.test(JSON.stringify(await a('state'))));
+ detail=await v('vault/items/'+other.id);await v('vault/items/'+other.id,'DELETE',{revision:detail.revision,expected_created_at:detail.created_at});
+ assert.equal(await shown(plain.id),'');
+ // Backups carry no readable Note (vault_notes is rebuilt when the Kho is opened after a restore).
+ assert.ok(!JSON.stringify(await a('backup')).includes('trial 12h00'));
+ // A new mail for the Family: its old account is no longer this Family's, nor is its Note.
+ const fam=(await a('state')).families.find(f=>f.id===linked.id);
+ await a('families/'+linked.id,'PATCH',{name:fam.name,manager_email:'chu05b@example.com',trial_date:fam.trial_date,note:fam.note,service:fam.service});
+ assert.equal(await shown(linked.id),'');
+ }finally{await f.close();}
+});
+
 test('Node vault enforces separate access, encrypts credentials and backups, revokes locks/expiry and restores keys',async()=>{
  const f=await fixture();try{const a=f.admin;
 

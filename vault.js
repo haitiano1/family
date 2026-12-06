@@ -20,6 +20,21 @@ export function initVault(db,{fail,email,text,calendarDate,service,commonPasswor
   function familyFor(address){return one("SELECT f.id,f.name,f.trial_date,a.email FROM families f JOIN accounts a ON a.id=f.manager_id WHERE a.email=? AND f.archived_at=''",address);}
   function familyGuard(data,address){if(!Object.hasOwn(data,'expected_family_id'))return;const family=familyFor(data.expected_manager_email);if(!Number.isSafeInteger(data.expected_family_id)||data.expected_family_id<1||family?.id!==data.expected_family_id)fail('Family hoặc mail chủ đã thay đổi. Tải lại kho rồi thử lại.',409);return family;}
   function changeOwner(family,address){if(!family||family.email===address)return;if(one('SELECT id FROM members WHERE family_id=? AND email=?',family.id,address))fail('Mail mới trùng khách trong Family.',409);let account=one('SELECT * FROM accounts WHERE email=?',address);if(account&&one('SELECT id FROM families WHERE manager_id=? AND id!=?',account.id,family.id))fail('Mail mới đã thuộc Family khác.',409);if(!account)account={id:Number(run('INSERT INTO accounts(email,note,created_at) VALUES (?,?,?)',address,'',new Date().toISOString()).lastInsertRowid)};run('UPDATE families SET manager_id=? WHERE id=?',account.id,family.id);auditLog(db,`Cá nhân: đổi mail Family #${family.id} từ ${family.email} sang ${address} qua Kho tài khoản`);}
+  // Family cần xử lý (0.45.0) shows each Family's Kho Note even while the Kho is locked: every time the Kho is open, the
+  // Note of each account is copied to vault_notes in plain text (password, 2FA, mail khôi phục stay encrypted only).
+  // Family links are read at display time, so moving an account between Families needs no copy.
+  // The parts «2FA: …» and «Khôi phục: …» that Đưa về Kho writes into the Note (a key or mail it could not read) stay
+  // encrypted too. The copy is only for display: if it fails, the Kho request still goes through.
+  function publicNote(note){return String(note||'').split(/\r?\n/).map(line=>line.split(' · ').filter(part=>!/^\s*(2FA|Khôi phục)\s*:/i.test(part)).join(' · ').trim()).filter(Boolean).join('\n');}
+  function syncNotes(key){try{
+    const have=new Map(db.prepare('SELECT item_id,note FROM vault_notes').all().map(r=>[r.item_id,r.note])),keep=new Set();
+    for(const row of db.prepare('SELECT * FROM vault_items').all()){
+      let note='';try{note=publicNote(read(row,key).note);}catch{continue;}
+      if(!note)continue;keep.add(row.id);
+      if(have.get(row.id)!==note)run('INSERT INTO vault_notes(item_id,note) VALUES (?,?) ON CONFLICT(item_id) DO UPDATE SET note=excluded.note',row.id,note);
+    }
+    for(const id of have.keys())if(!keep.has(id))run('DELETE FROM vault_notes WHERE item_id=?',id);
+  }catch(error){console.error('Kho Note (vault_notes):',error.message);}}
   async function bindLinks(key){const links=db.prepare('SELECT * FROM vault_items WHERE family_id IS NULL').all().map(row=>({row,family:familyFor(read(row,key).email)})).filter(({family})=>family&&!one('SELECT id FROM vault_items WHERE family_id=?',family.id));if(!links.length)return;await mutate('Liên kết Kho với Family',()=>{for(const {row,family} of links)if(!one('SELECT id FROM vault_items WHERE family_id=?',family.id))run('UPDATE vault_items SET family_id=?,revision=revision+1 WHERE id=?',family.id,row.id);auditLog(db,`Cá nhân: liên kết ${links.length} hồ sơ kho với Family`);});}
   function importItems(data,key,preview=false){
     if(!Array.isArray(data.items)||!data.items.length||data.items.length>500)fail('Chọn từ 1 đến 500 tài khoản để nhập.');
@@ -72,9 +87,10 @@ export function initVault(db,{fail,email,text,calendarDate,service,commonPasswor
       if(config||one('SELECT id FROM vault_items LIMIT 1')||one('SELECT id FROM vault_trial LIMIT 1'))fail('Kho đã có mật khẩu. Chọn Mở kho.',409);validVaultPassword(data.password,commonPassword);if(data.confirm_password!==data.password)fail('Hai mật khẩu kho chưa giống nhau.');
       const key=randomBytes(32);try{return await mutate('Tạo mật khẩu kho',()=>{run("INSERT INTO vault_meta(name,value) VALUES ('config',?)",JSON.stringify(wrapMaster(data.password,key)));auditLog(db,'Cá nhân: tạo kho tài khoản đã mã hóa');return issueSession(req,res,key);});}finally{key.fill(0);}
     }
-    if(method==='POST'&&path==='/api/vault/unlock'){if(!config)fail('Tạo mật khẩu kho lần đầu.');const key=passwordKey(data.password);try{await bindLinks(key);return issueSession(req,res,key);}finally{key.fill(0);}}
+    if(method==='POST'&&path==='/api/vault/unlock'){if(!config)fail('Tạo mật khẩu kho lần đầu.');const key=passwordKey(data.password);try{await bindLinks(key);syncNotes(key);return issueSession(req,res,key);}finally{key.fill(0);}}
     if(method==='POST'&&path==='/api/vault/lock'){run('DELETE FROM vault_sessions WHERE token_hash=?',fingerprint(token(req)));cookie(res,'',true);return {ok:true};}
     const auth=requireOpen(req);try{
+      const result=await (async()=>{
       // Nháp trial (Tiện ích): encrypted documents shared by every device that opens the Kho; no journal entry per save.
       if(method==='POST'&&path==='/api/vault/trial/sync')return {...trial.sync(data,auth.key),session_expires:auth.expires,server_time:Date.now()};
       if(method==='POST'&&path==='/api/vault/trial/save')return {...trial.save(data,auth.key),session_expires:auth.expires,server_time:Date.now()};
@@ -88,6 +104,10 @@ export function initVault(db,{fail,email,text,calendarDate,service,commonPasswor
       if((method==='POST'&&path==='/api/vault/items')||(method==='PATCH'&&id)){const row=id?one('SELECT * FROM vault_items WHERE id=?',id):null;if(id)guard(row,data);const item=fields(data);if(db.prepare('SELECT * FROM vault_items WHERE id!=?').all(id||0).some(other=>read(other,auth.key).email===item.email))fail('Tài khoản này đã có trong kho.',409);return await mutate(id?'Sửa hồ sơ kho':'Thêm hồ sơ kho',()=>{const family=familyGuard(data,item.email);if(row?.family_id&&family&&row.family_id!==family.id)fail('Family liên kết đã thay đổi.',409);if(row?.family_id&&!family&&read(row,auth.key).email!==item.email)fail('Chọn Family liên kết để đổi mail.',409);changeOwner(family,item.email);const now=new Date().toISOString();let next=id;if(!next)next=Number(run('INSERT INTO vault_items(payload,revision,created_at,updated_at,family_id) VALUES (?,0,?,?,?)','',now,now,family?.id||familyFor(item.email)?.id||null).lastInsertRowid);run('UPDATE vault_items SET payload=?,updated_at=?,revision=revision+? WHERE id=?',JSON.stringify(seal(JSON.stringify(item),auth.key,'family-vault-item-v1:'+next)),now,id?1:0,next);auditLog(db,`Cá nhân: ${id?'sửa':'thêm'} hồ sơ kho #${next}`);return {ok:true,id:next,owner_changed:!!family&&family.email!==item.email};});}
       if(method==='DELETE'&&id){const row=one('SELECT * FROM vault_items WHERE id=?',id);guard(row,data);return await mutate('Xóa hồ sơ kho',()=>{familyGuard(data,read(row,auth.key).email);run('DELETE FROM vault_items WHERE id=?',id);auditLog(db,`Cá nhân: xóa hồ sơ kho #${id}`);return {ok:true};});}
       fail('Không tìm thấy.',404);
+      })();
+      // The readable Notes follow every Kho request that can add, change or remove an account (not Nháp trial saves).
+      if(!/^\/api\/vault\/trial\/(sync|save)$/.test(path)&&path!=='/api/vault/import/preview')syncNotes(auth.key);
+      return result;
     }finally{auth.key.fill(0);}
   };
 }
