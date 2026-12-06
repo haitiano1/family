@@ -1435,6 +1435,11 @@ td[data-column="family"] .plan-text { font-weight: 650; color: var(--ink-strong)
 .followup-group[open] > summary::before { transform: rotate(45deg); }
 .followup-group > summary .badge { padding: 2px 8px; font-size: 11px; }
 .followup-group .followup-list { margin-top: 0; }
+/* Đổi Family → Lấy từ Nháp trial (0.47.0): the list of ✓ accounts, or the Kho password while it is locked. */
+.followup-trial .subtext { margin: 5px 0 0; }
+.followup-trial .subtext > button { margin-left: 6px; vertical-align: baseline; }
+.followup-trial .trial-unlock-row button { min-width: 96px; }
+#modal-fields input[readonly] { color: var(--muted); background: var(--surface-soft); }
 /* Narrower screens: name, mail and trial stack on the left, buttons on the right; phones put the buttons below. */
 @media (max-width: 1180px) {
   .followup-item { grid-template-columns: minmax(0, 1fr) auto; gap: 2px 14px; }
@@ -1637,8 +1642,9 @@ dialog { border-radius: 26px; }
   .trial-flow-text strong { font-size: 16px; }
   .trial-flow-stats { font-size: 12.5px; }
 
-  /* Dialogs. */
+  /* Dialogs. The sticky footer reaches the edges of this padding (it reached 2px past them, so dialogs scrolled sideways). */
   dialog { padding: 20px 16px; border-radius: 22px; }
+  .dialog-footer { bottom: -20px; margin-left: -16px; margin-right: -16px; margin-bottom: -20px; padding: 16px 16px 20px; }
   .dialog-heading { padding-bottom: 12px; }
   .dialog-heading h2 { font-size: 19px; }
 

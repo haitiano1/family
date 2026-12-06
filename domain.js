@@ -57,6 +57,16 @@ export function familyRenewalNote(note, at) {
   const rest = String(note || '').split(/\r?\n/).filter(text => !/^\s*(đã gia hạn lúc\b|(fam\s+)?gh\s+\d{1,2}\s*[h:]\s*\d{2}\b)/iu.test(text)).join('\n').trim();
   return (rest ? `${line}\n${rest}` : line).slice(0, 1000);
 }
+// Đổi mail chủ with a prepared mail (0.47.0): that mail's own note (its Nháp trial Ghi chú, e.g. "trial 21h07") goes
+// first; the old owner's time lines (trial 11h54, FAM GH 22h28, Đã gia hạn lúc …) and lines it repeats leave, the other
+// lines stay. No note of its own: the Family's note stays as it is.
+const OWNER_TIME = /^\s*(đã gia hạn lúc\b|(fam\s+)?(gh|trial)\s+\d{1,2}\s*[h:]\s*\d{2}\b)/iu;
+export function familyOwnerNote(note, incoming) {
+  const lines = text => String(text || '').split(/\r?\n/).map(line => line.trim()).filter(Boolean);
+  const first = lines(incoming); if (!first.length) return String(note || '');
+  const seen = new Set(first.map(line => line.toLowerCase()));
+  return [...first, ...lines(note).filter(line => !OWNER_TIME.test(line) && !seen.has(line.toLowerCase()))].join('\n').slice(0, 1000);
+}
 // Vietnam time now, as a datetime-local field writes it ("2026-12-04T10:13").
 export function vnNow(date = new Date()) {
   const p = Object.fromEntries(new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Ho_Chi_Minh', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(date).map(x => [x.type, x.value]));

@@ -526,7 +526,8 @@ function bulk(view, action, button) {
 // A ✓ account becomes a new Family (mail chủ = Gmail, ngày trial = the day of ✓, name "Family <Gmail>", the service
 // chosen) and its password, 2FA, mail khôi phục and note go into Kho tài khoản (trialToKho in vault.js). What the Kho
 // cannot take as it is (a recovery that is not an email, a 2FA key it cannot read) and the extra columns go into
-// the note, so nothing typed here is lost. The row then links to the Family in the Kho.
+// the note, so nothing typed here is lost. The row then links to the Family in the Kho. The Ghi chú column alone
+// (family_note, 0.47.0) also becomes the Family's own note, as on its page: Ngày trial … · ghi chú.
 const PRODUCTS = { youtube: 'YouTube Premium', google_one: 'Google One', google_ai: 'Google AI', other: 'Khác' };
 const khoReady = row => row.status === 'done' && !row.family_id;
 const dateText = key => key ? key.split('-').reverse().join('/') : 'không rõ ngày';
@@ -545,11 +546,12 @@ function khoSecret(raw) {
 export function trialKhoItem(row) {
   const recovery = row.recovery.trim(), raw = row.secret.trim(), totp = khoSecret(raw), mailOk = !recovery || EMAIL.test(recovery);
   const note = [row.note.trim(), ...row.extras.map(e => String(e).trim()), !mailOk && `Khôi phục: ${recovery}`, raw && !totp && `2FA: ${raw}`].filter(Boolean).join(' · ').slice(0, 1000);
-  return { email: row.email.trim(), password: row.password, totp, recovery_email: mailOk ? recovery : '', note, trial_date: trialDay(row.status_at) };
+  return { email: row.email.trim(), password: row.password, totp, recovery_email: mailOk ? recovery : '', note, family_note: row.note.trim().slice(0, 1000), trial_date: trialDay(row.status_at) };
 }
 function khoText(result) {
-  const live = result.existing.filter(e => !e.archived), done = [...result.created, ...live], kept = done.filter(e => e.kept).length, archived = result.existing.length - live.length;
+  const live = result.existing.filter(e => !e.archived), done = [...result.created, ...live], kept = done.filter(e => e.kept).length, archived = result.existing.length - live.length, noted = done.filter(e => e.noted).length;
   return [result.created.length && `Đã tạo ${result.created.length} Family mới.`, live.length && `${live.length} Gmail đã có Family nên không tạo thêm.`,
+    noted && `Ghi chú trial thành ghi chú của ${noted} Family.`,
     done.length > kept && `Đã lưu thông tin của ${done.length - kept} tài khoản vào Kho tài khoản.`, kept && `${kept} Gmail đã có thông tin trong Kho nên giữ thông tin cũ.`,
     archived && `${archived} Gmail thuộc Family đã lưu trữ: khôi phục Family đó trước.`,
     result.invalid.length && `${result.invalid.length} tài khoản chưa đưa được: ${result.invalid.slice(0, 2).map(i => `${i.email} (${i.error})`).join('; ')}${result.invalid.length > 2 ? '…' : ''}`]
@@ -561,7 +563,7 @@ function toKho(view, picked) {
   let last = 'youtube'; try { last = localStorage.getItem(remember) || last; } catch { /* default */ } if (!PRODUCTS[last]) last = 'youtube';
   const list = rows.slice(0, 6).map(r => `<li><strong>${escape(r.email)}</strong> <span class="trial-kho-day">· trial ${escape(dateText(trialDay(r.status_at)))}</span></li>`).join('') + (rows.length > 6 ? `<li class="trial-kho-day">… và ${rows.length - 6} tài khoản nữa</li>` : '');
   view.ctx.modal(rows.length > 1 ? `Đưa ${rows.length} tài khoản về Kho?` : 'Đưa tài khoản về Kho?',
-    `<p>Mỗi tài khoản thành một <strong>Family mới</strong>: mail chủ là Gmail, ngày trial là ngày ✓, tên «Family + Gmail» (đổi được ở mục Family). Mật khẩu, 2FA, mail khôi phục và ghi chú lưu vào <strong>Kho tài khoản</strong>.</p>`
+    `<p>Mỗi tài khoản thành một <strong>Family mới</strong>: mail chủ là Gmail, ngày trial là ngày ✓, tên «Family + Gmail» (đổi được ở mục Family). Mật khẩu, 2FA, mail khôi phục và ghi chú lưu vào <strong>Kho tài khoản</strong>; ghi chú cũng thành <strong>ghi chú của Family</strong> (Family đã có ghi chú thì giữ nguyên).</p>`
     + `<div class="form-field"><label for="field-kho-service">Dịch vụ của Family</label><select id="field-kho-service" name="service">${Object.entries(PRODUCTS).map(([key, label]) => `<option value="${key}"${key === last ? ' selected' : ''}>${label}</option>`).join('')}</select></div>`
     + `<ul class="trial-kho-list">${list}</ul>${skipped ? `<p class="subtext">${skipped} dòng đã chọn chưa ✓ hoặc đã vào Kho nên bỏ qua.</p>` : ''}`,
     async data => {
@@ -577,6 +579,52 @@ function toKho(view, picked) {
       view.ctx.sheetSync?.(); document.dispatchEvent(new CustomEvent('family-vault-state', { detail: { unlocked: true } }));
       view.ctx.toast(khoText(result), 12000);
     }, 'Đưa về Kho');
+}
+
+// ---------- Đổi Family từ Nháp trial (0.47.0) ----------
+// Family cần xử lý → Đổi Family offers the ✓ accounts of the flow Bên tôi (the shop's own trials; accounts made for
+// others are not for its Families) of the last month, newest first, once per Gmail. Left out: the Family's own mail and its customers, and a Gmail that owns another Family with
+// customers (a Family made by Đưa về Kho, still empty, is fine: its Kho info comes along).
+export const TRIAL_SWITCH_DAYS = 31;
+export function trialSwitchRows(flows, { family, families = [], members = [], today }) {
+  const since = new Date(Date.parse(today + 'T12:00:00Z') - TRIAL_SWITCH_DAYS * 86400000).toISOString().slice(0, 10);
+  const owners = new Map(families.map(f => [String(f.manager_email).toLowerCase(), f])), busy = new Set(members.map(m => m.family_id));
+  const guests = new Set(members.filter(m => m.family_id === family.id).map(m => String(m.email).toLowerCase())), seen = new Set();
+  return flows.map(({ key, name, rows }) => ({ key, name, rows: rows.filter(row => {
+    const mail = row.email.trim().toLowerCase(), owner = owners.get(mail), day = row.status === 'done' ? trialDay(row.status_at) : '';
+    if (!day || day < since || !EMAIL.test(mail) || seen.has(mail) || guests.has(mail) || (owner && (owner.id === family.id || busy.has(owner.id)))) return false;
+    seen.add(mail); return true;
+  }).sort((a, b) => b.status_at.localeCompare(a.status_at) || b.id - a.id) })).filter(group => group.rows.length);
+}
+// What the Đổi Family dialog lists (the Kho must be open): see trialSwitchRows.
+export const TRIAL_SWITCH_FLOW = 'mine';
+export const trialSwitchChoices = context => trialSwitchRows([{ key: TRIAL_SWITCH_FLOW, name: trialFlows()[TRIAL_SWITCH_FLOW]?.name || TRIAL_FLOWS.mine.name, rows: readRows(TRIAL_SWITCH_FLOW) }], context);
+// "abc@gmail.com · ✓ 21:07 05/12 · trial 21h07"
+export function trialSwitchLabel(row) {
+  const when = new Date(row.status_at), clock = Number.isNaN(when.getTime()) ? '' : new Intl.DateTimeFormat('vi-VN', { timeZone: ZONE, hour: '2-digit', minute: '2-digit' }).format(when) + ' ' + trialDay(row.status_at).split('-').reverse().slice(0, 2).join('/');
+  return [row.email.trim().toLowerCase(), clock && '✓ ' + clock, row.note.trim()].filter(Boolean).join(' · ');
+}
+// The account picked ("mine:12"), as it is in Nháp trial now (another device may have changed it meanwhile).
+export function trialSwitchPick(value) {
+  const match = /^([a-z][a-z0-9]{1,23}):(\d{1,15})$/.exec(String(value || ''));
+  if (!match || match[1] !== TRIAL_SWITCH_FLOW || trialStatus() !== 'ready') return null;
+  const row = readRows(match[1]).find(r => r.id === Number(match[2]));
+  return row?.status === 'done' ? { flow: match[1], row } : null;
+}
+// After Đổi Family: the account picked, and the accounts of that Gmail already linked to a Family (Đưa về Kho made
+// one, now archived with the old mail), link to the Family that now uses the Gmail. Kho locked: nothing to do.
+export function trialLinkSwitched(email, familyId, picked = null) {
+  if (trialStatus() !== 'ready') return 0;
+  const mail = String(email).trim().toLowerCase(), at = new Date().toISOString(); let linked = 0;
+  for (const key of Object.keys(trialFlows())) {
+    const rows = readRows(key); let changed = false;
+    for (const row of rows) {
+      if (row.email.trim().toLowerCase() !== mail || row.family_id === familyId || !(row.family_id || (picked?.flow === key && picked.id === row.id))) continue;
+      row.family_id = familyId; row.kho_at = row.kho_at || at; changed = true; linked++;
+    }
+    if (changed) writeStore(key, rows);
+  }
+  return linked;
 }
 
 function renderArea(view) {

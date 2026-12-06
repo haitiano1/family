@@ -65,4 +65,18 @@ fails(fn()=>lookupSwitchFamily($db,$fresh,['replacement_email'=>'owner06b@exampl
 check(array_column(lookupFollowupList($db),'action')===['switch','renew'],'newest first');
 check(in_array('family_followups',BACKUP_TABLES,true)&&in_array('family_followups',LOOKUP_BACKUP_TABLES,true),'in backups');
 check(lookupAuditAction('POST','/api/families/3/switch')==='Đổi Family'&&lookupAuditAction('POST','/api/families/3/renew')==='Gia hạn Family'&&lookupAuditAction('POST','/api/family-followups')==='Hold Family'&&lookupAuditAction('DELETE','/api/family-followups/4')==='Bỏ hold Family','audit labels');
+// Đổi Family with a prepared mail (Đưa về Kho; 0.47.0): its Kho info and its note come along, the old ones stay with
+// the old mail in the archived Family. issueOwnerNote reads notes as familyOwnerNote in domain.js does.
+check(issueOwnerNote('','trial 21h07')==='trial 21h07'&&issueOwnerNote("trial 10h00\nĐã gia hạn lúc 09h05 ngày 01/11/2026\nKhách VIP",'trial 21h07')==="trial 21h07\nKhách VIP",'owner note: old times leave');
+check(issueOwnerNote("FAM GH 22h28\nchủ: Lan\nTRIAL 21H07",' trial 21h07 ')==="trial 21h07\nchủ: Lan"&&issueOwnerNote('Khách VIP','')==='Khách VIP'&&issueOwnerNote("GH team\nfam trial lan",'mới')==="mới\nGH team\nfam trial lan",'owner note: other lines stay');
+check(mb_strlen(issueOwnerNote(str_repeat('x',1000),'trial 21h07'))===1000,'owner note: 1000 characters at most');
+$db->exec('ALTER TABLE archived_customers ADD COLUMN family_archive_id BIGINT NULL'); // added by initializeSchema on MySQL
+$prep=$family('Family prep@example.com','prep@example.com',$day(-1));q($db,'UPDATE families SET note=? WHERE id=?',['trial 21h07',$prep]);
+q($db,'INSERT INTO vault_items(payload,revision,created_at,updated_at,family_id) VALUES (?,0,?,?,?)',['{}',stamp(),stamp(),$prep]);$prepItem=(int)$db->lastInsertId();
+$current=one($db,'SELECT trial_date,note FROM families WHERE id=?',[$f]);
+$reused=lookupSwitchFamily($db,$f,['replacement_email'=>'prep@example.com','at'=>$day(-1).'T21:07','invite_count'=>0,'expected_manager_email'=>'owner05b@example.com','expected_trial_date'=>$current['trial_date']]);
+check($reused['reused']===true&&one($db,'SELECT note FROM families WHERE id=?',[$f])['note']==="trial 21h07\nKhách VIP",'its note goes first, the old renewal line leaves');
+$old=one($db,'SELECT f.name,f.note,f.archived_at,a.email FROM families f JOIN accounts a ON a.id=f.manager_id WHERE f.id=?',[$prep]);
+check($old['email']==='owner05b@example.com'&&$old['name']==='Family 05 · Mail cũ'&&$old['note']===$current['note']&&$old['archived_at']!=='','the old mail keeps its note');
+check((int)one($db,'SELECT family_id FROM vault_items WHERE id=?',[$prepItem])['family_id']===$f,'the Kho info moves');
 echo "ok\n";

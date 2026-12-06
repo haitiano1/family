@@ -37,7 +37,7 @@ const saveOtherProduct=initOtherProducts(db,{fail,text,email,calendarDate,log});
 const productImport=initProductImport(db,{fail,text,email,calendarDate,log,saveOtherProduct});
 const issues=initIssues(db,{fail,text,email,log,familyStatus:(familyId,event)=>lookup.issueStatus(familyId,event),ownerReplaced:(familyId,options)=>lookup.ownerReplaced(familyId,options)});
 const transferMember=initTransfers(db,{fail,email,log});
-const vaultRoute=initVault(db,{fail,email,text,calendarDate,service,commonPassword:process.env.ACCESS_PASSWORD||'',secure:access.enabled});
+const vaultRoute=initVault(db,{fail,email,text,calendarDate,service,commonPassword:process.env.ACCESS_PASSWORD||'',secure:access.enabled,switchFamily:(...args)=>lookup.switchFamily(...args)});
 const archive = initArchive(db, { fail,log });
 const lookup=initLookup(db,{fail,email,text,calendarDate,log,mediaDir:path.join(dir,'media'),replaceManager:(...args)=>issues.replaceManager(...args),requireNoOpenIssue:(...args)=>issues.requireNoOpenIssue(...args)});
 await withAudit(db,'Tự động lưu trữ',()=>archive.sweep(),'Hệ thống');
