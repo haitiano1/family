@@ -1,3 +1,7 @@
+# 0.50.0 — Thống kê: Family đã xử lý
+
+Dùng **Cập nhật một chạm**. Lần tải trang đầu sau khi cập nhật tự thêm cột `hidden_at` vào bảng `family_followups` (phiên bản bảng tra cứu 16); dữ liệu cũ giữ nguyên, file sao lưu cũ vẫn khôi phục được. Đổi `family-private/lookup.php`, `core.php`, `business.php`, `lookup.sql` (thêm `DELETE /api/family-followups/{id}/handled`) và các file giao diện trong `public_html`. Sau khi cập nhật, tải lại trang.
+
 # 0.49.1 — Nháp trial: bảng phủ kín bề ngang
 
 Dùng **Cập nhật một chạm**. Không đổi cấu trúc dữ liệu. Chỉ đổi giao diện: `public_html/trial.js`, `public_html/style.css`, `public_html/dark.css`. Sau khi cập nhật, tải lại trang.

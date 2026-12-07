@@ -934,8 +934,8 @@ test('PHP lookup page: Family status, invite pool, bulk move, Gmail + code sign-
  await a('invites/'+spare.id+'/sent','PATCH',{sent:true,revision:state.invites.find(i=>i.id===spare.id).revision});state=await a('state');assert.equal(state.invites.find(i=>i.id===spare.id).holder_state,'sent');
  await a('invites/'+invite.id+'/sent','PATCH',{sent:true,revision:state.invites.find(i=>i.id===invite.id).revision},409);assert.ok((await a('journal')).entries.some(e=>e.action==='Đánh dấu link đã gửi'));
  const fresh=await a('backup');assert.equal(fresh.version,10);assert.equal(fresh.tables.invite_mails.length,3);assert.ok(fresh.tables.family_invites.every(i=>'sent_at' in i));
- sql(`ALTER TABLE ${f.db}.family_invites DROP COLUMN sent_at, DROP COLUMN retired_at`);sql(`DROP TABLE ${f.db}.invite_mails`);sql(`UPDATE ${f.db}.app_meta SET value='1' WHERE name='lookup_schema'`);
- state=await a('state');assert.equal(state.invite_mails.length,0);assert.ok(state.invites.every(i=>i.sent_at===''&&i.retired_at===''));assert.equal(sql(`SELECT value FROM ${f.db}.app_meta WHERE name='lookup_schema'`),'15');
+ sql(`ALTER TABLE ${f.db}.family_invites DROP COLUMN sent_at, DROP COLUMN retired_at`);sql(`ALTER TABLE ${f.db}.family_followups DROP COLUMN hidden_at`);sql(`DROP TABLE ${f.db}.invite_mails`);sql(`UPDATE ${f.db}.app_meta SET value='1' WHERE name='lookup_schema'`);
+ state=await a('state');assert.equal(state.invite_mails.length,0);assert.ok(state.invites.every(i=>i.sent_at===''&&i.retired_at===''));assert.equal(sql(`SELECT value FROM ${f.db}.app_meta WHERE name='lookup_schema'`),'16');assert.equal(sql(`SELECT COUNT(*) FROM information_schema.columns WHERE table_schema='${f.db}' AND table_name='family_followups' AND column_name='hidden_at'`),'1');
  // Fix lỗi on the owner mail marks the Family Bị quét; completing the case puts it back to active.
  const issue=await a('issues','POST',{family_id:next.id,target_type:'manager',title:'Mail chủ bị quét'},201);state=await a('state');const auto=state.family_statuses.find(x=>x.family_id===next.id);assert.equal(auto.status,'scanned');assert.equal(auto.note,'');
  const opened=state.issues.find(x=>x.id===issue.id);await a('issues/'+issue.id,'PATCH',{revision:opened.revision,status:'done',resolution:'keep'});state=await a('state');assert.equal(state.family_statuses.find(x=>x.family_id===next.id).status,'active');
@@ -1080,6 +1080,10 @@ test('PHP Family cần xử lý on MySQL: Hold, Bỏ hold, Gia hạn, Đổi Fam
  assert.ok((await a('backup')).tables.lookup_settings.some(r=>r.name==='followup_order'&&r.value===String(family.id)));
  assert.ok((await a('journal')).entries.some(e=>e.action==='Sắp xếp Family cần xử lý'));
  assert.deepEqual((await a('family-followups/order','PATCH',{order:[family.id],reset:true})).order,[]);assert.deepEqual((await a('state')).followup_order,[]);
+ // Thống kê → Family đã xử lý (0.50.0): × hides a case once; the row stays.
+ const handled=(await a('state')).family_followups.find(r=>r.action!=='hold');assert.equal(handled.hidden_at,'');
+ assert.deepEqual(await a(`family-followups/${handled.id}/handled`,'DELETE'),{ok:true,id:handled.id});await a(`family-followups/${handled.id}/handled`,'DELETE',undefined,404);
+ assert.ok((await a('state')).family_followups.find(r=>r.id===handled.id).hidden_at);assert.ok((await a('journal')).entries.some(e=>e.action==='Xóa case đã xử lý'));
 });
 test('PHP Tiện ích · Gen mail mời on MySQL: addresses tied to no Family, notes, removal, journal and backup',async()=>{
  const f=await fixture();await f.login();const a=f.req;

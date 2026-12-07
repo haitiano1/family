@@ -184,6 +184,16 @@ test('Hold, Bỏ hold, Gia hạn and Đổi Family on the Node server', async ()
     // A Family with an open Fix lỗi case changes owner there.
     await a('issues', 'POST', { family_id: fresh.id, target_type: 'manager', title: 'Bị quét' }, 201);
     await a(`families/${fresh.id}/switch`, 'POST', { replacement_email: 'owner06b@example.com', at: today() + 'T08:00', expected_manager_email: 'owner06@example.com', expected_trial_date: day(-2) }, 409);
+    // Thống kê → Family đã xử lý (0.50.0): × hides a Gia hạn / Đổi Family case; the row stays (its time is the
+    // "lúc" of the ngày trial), once only.
+    const shown = (await a('state')).family_followups.filter(r => r.action !== 'hold');
+    assert.ok(shown.length && shown.every(r => r.hidden_at === ''), 'every case listed');
+    const renewRow = shown.find(r => r.action === 'renew');
+    assert.deepEqual(await a(`family-followups/${renewRow.id}/handled`, 'DELETE'), { ok: true, id: renewRow.id });
+    await a(`family-followups/${renewRow.id}/handled`, 'DELETE', undefined, 404);
+    await a('family-followups/99999/handled', 'DELETE', undefined, 404);
+    assert.ok((await a('state')).family_followups.find(r => r.id === renewRow.id).hidden_at, 'kept, hidden');
+    assert.ok((await a('journal')).entries.some(e => e.action === 'Xóa case đã xử lý'), 'journal label');
     // Journal names the action; backups carry the rows, and older backups without them still restore.
     const journal = await a('journal');
     assert.ok(journal.entries.some(e => /Đổi Family/.test(e.message)), 'audit action label');
@@ -194,6 +204,10 @@ test('Hold, Bỏ hold, Gia hạn and Đổi Family on the Node server', async ()
       await target.admin('restore', 'POST', backup);
       assert.deepEqual((await target.admin('state')).family_followups.map(r => r.action).sort(), ['renew', 'switch', 'switch']);
     } finally { await target.close(); }
+    // A backup made before 0.50.0 has no hidden_at: every case comes back listed.
+    const before050 = structuredClone(backup); for (const row of before050.tables.family_followups) delete row.hidden_at;
+    const restored = await server();
+    try { await restored.admin('restore', 'POST', before050); assert.ok((await restored.admin('state')).family_followups.every(r => r.hidden_at === '')); } finally { await restored.close(); }
     const older = structuredClone(backup); delete older.tables.family_followups;
     const empty = await server();
     try { await empty.admin('restore', 'POST', older); assert.equal((await empty.admin('state')).family_followups.length, 0); } finally { await empty.close(); }

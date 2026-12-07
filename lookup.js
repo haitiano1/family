@@ -944,7 +944,7 @@ export function initLookup(db, { fail, email, text, calendarDate, log, mediaDir 
   const dmy = day => day ? day.split('-').reverse().join('/') : '';
   const hm = at => at.slice(11, 16) + ' ' + dmy(at.slice(0, 10));
   function followupList() {
-    return all('SELECT id,family_id,due_on,action,until_on,acted_at,note,created_at FROM family_followups WHERE created_at>? ORDER BY id DESC LIMIT 2000', new Date(Date.now() - 200 * 86400000).toISOString());
+    return all('SELECT id,family_id,due_on,action,until_on,acted_at,note,created_at,hidden_at FROM family_followups WHERE created_at>? ORDER BY id DESC LIMIT 2000', new Date(Date.now() - 200 * 86400000).toISOString());
   }
   // The time picked in the dialog, Vietnam time as the field sends it ("2026-12-04T10:13"); not after today.
   function followupMoment(value) {
@@ -988,6 +988,15 @@ export function initLookup(db, { fail, email, text, calendarDate, log, mediaDir 
     log(reset ? `Cá nhân: xếp ${ids.length} Family cần xử lý về thứ tự ngày đến hạn` : `Cá nhân: sắp xếp ${ids.length} Family cần xử lý`);
     return { ok: true, order: next };
   }
+  // Thống kê → Family đã xử lý (0.50.0): Xóa takes a Gia hạn / Đổi Family off that list. The row stays: its time is
+  // still the "lúc 21:07" of the Family's ngày trial (Family page, Family cần xử lý next month).
+  function hideHandled(id) {
+    const row = one("SELECT x.id,x.action,x.acted_at,x.note,f.name FROM family_followups x JOIN families f ON f.id=x.family_id WHERE x.id=? AND x.action IN ('renew','switch') AND x.hidden_at=''", id);
+    if (!row) fail('Không tìm thấy case đã xử lý này. Tải lại trang rồi thử lại.', 404);
+    run('UPDATE family_followups SET hidden_at=? WHERE id=?', now(), row.id);
+    log(`Cá nhân: xóa khỏi Family đã xử lý: ${row.name} (${row.action === 'renew' ? 'gia hạn' : `đổi ${row.note}`} lúc ${hm(row.acted_at)} ${dmy(row.acted_at.slice(0, 10))})`);
+    return { ok: true, id: row.id };
+  }
   function unholdFamily(id) {
     const row = one("SELECT x.id,f.name FROM family_followups x JOIN families f ON f.id=x.family_id WHERE x.id=? AND x.action='hold'", id); if (!row) fail('Không tìm thấy lượt hold này.', 404);
     run('DELETE FROM family_followups WHERE id=?', row.id); log(`Cá nhân: bỏ hold ${row.name}`);
@@ -1014,5 +1023,5 @@ export function initLookup(db, { fail, email, text, calendarDate, log, mediaDir 
     return { ok: true, trial_date: day, reused: done.reused, name: done.name, waiting_customers: handover.waiting, retired_links: handover.retired, ...(handover.invite_mails ? { invite_mails: handover.invite_mails } : {}) };
   }
 
-  return { mediaStart, mediaChunk, mediaFinish, mediaFile, deleteInvites, saveNotice, saveMessageTemplates, saveAmountPresets, setHolder, autoAssign, assignFamilyLinks, saveRecipients, todoList, saveTodo, deleteTodo, followupList, holdFamily, unholdFamily, orderFollowups, renewFamily, switchFamily, adminState, settings, saveSettings, rotateCode, generateInviteMails, deleteInviteMails, generateGenMails, saveGenMailNote, deleteGenMail, markInviteSent, handOver, issueStatus, ownerReplaced, saveStatus, customerProblem, handleReport, connectTelegram, testTelegram, disconnectTelegram, saveInvite, deleteInvite, bulkMove, updateMove, result, verify, sessionEmail, logout, customerOpen, customerJoined, customerReport };
+  return { mediaStart, mediaChunk, mediaFinish, mediaFile, deleteInvites, saveNotice, saveMessageTemplates, saveAmountPresets, setHolder, autoAssign, assignFamilyLinks, saveRecipients, todoList, saveTodo, deleteTodo, followupList, holdFamily, unholdFamily, hideHandled, orderFollowups, renewFamily, switchFamily, adminState, settings, saveSettings, rotateCode, generateInviteMails, deleteInviteMails, generateGenMails, saveGenMailNote, deleteGenMail, markInviteSent, handOver, issueStatus, ownerReplaced, saveStatus, customerProblem, handleReport, connectTelegram, testTelegram, disconnectTelegram, saveInvite, deleteInvite, bulkMove, updateMove, result, verify, sessionEmail, logout, customerOpen, customerJoined, customerReport };
 }

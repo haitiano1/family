@@ -35,7 +35,7 @@ function toast(text,delay=6000) { $('#toast').textContent=text;$('#toast').style
 async function api(path,options={}) {
   const response=await fetch('/api/'+path,{...options,headers:{'Content-Type':'application/json','X-Fam-Request':'1'}});
   if (response.status===401) {location.replace('/access');throw new Error('Cần mở lại bằng mật khẩu truy cập.');}
-  const data=await response.json();if (!response.ok) throw new Error(data.error||'Không thể thực hiện yêu cầu.');if(options.method&&!['GET','HEAD'].includes(options.method)&&!path.startsWith('sheets/')&&!path.startsWith('vault/')&&!path.startsWith('media')&&path!=='issues/order'&&path!=='family-followups/order'&&!path.endsWith('/import/preview'))queueSheetSync();return data;
+  const data=await response.json();if (!response.ok) throw new Error(data.error||'Không thể thực hiện yêu cầu.');if(options.method&&!['GET','HEAD'].includes(options.method)&&!path.startsWith('sheets/')&&!path.startsWith('vault/')&&!path.startsWith('media')&&path!=='issues/order'&&path!=='family-followups/order'&&!/^family-followups\/\d+\/handled$/.test(path)&&!path.endsWith('/import/preview'))queueSheetSync();return data;
 }
 const post=(path,data)=>api(path,{method:'POST',body:JSON.stringify(data)});
 const patch=(path,data)=>api(path,{method:'PATCH',body:JSON.stringify(data)});
@@ -138,7 +138,7 @@ function draw() {
   $('#header-date').textContent=new Intl.DateTimeFormat('vi-VN',{timeZone:'Asia/Ho_Chi_Minh',weekday:'long',day:'2-digit',month:'2-digit',year:'numeric'}).format(new Date());
   $('#header-actions').innerHTML=`<details class="header-more"><summary aria-label="Tiện ích ứng dụng">${uiIcon('grid')}<span>Tiện ích</span><span aria-hidden="true">⌄</span></summary><div class="header-more-list">${state.updates_supported?btn('updates-open','Cập nhật một chạm','secondary tiny'):''}${btn('backup','Sao lưu / Chuyển dữ liệu','secondary tiny')}${state.hosted?btn('close-access','Khóa ứng dụng','secondary tiny'):''}</div></details>`;
   if(state.updates_supported)startUpdater({toast});
-  if(page==='statistics'){unmountVault();unmountTrial();mountStatistics($('#main'),{today:state.today,api,customerInfo});return;}
+  if(page==='statistics'){unmountVault();unmountTrial();mountStatistics($('#main'),{today:state.today,api,customerInfo,handled:()=>state,toast});return;}
   unmountStatistics();
   // Nháp trial keeps its own data (in the Kho, see trial-store.js) and its own refresh; the 10-second refresh leaves it alone.
   if(page==='trial'){unmountVault();mountTrial($('#main'),{toast,modal,input,sheetSync:queueSheetSync},id);return;}

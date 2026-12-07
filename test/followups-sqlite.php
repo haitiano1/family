@@ -86,6 +86,14 @@ fails(fn()=>lookupOrderFollowups($db,['order'=>[$f,99999]]),409,'an unknown Fami
 check(lookupOrderFollowups($db,['order'=>[$fresh,$f]])['order']===[$fresh,$f]&&lookupOrderFollowups($db,['order'=>[$prep2=$family('Family thứ tự','thu-tu@example.com',$day(-31))]])['order']===[$prep2,$fresh,$f],'the last arranged first');
 check(lookupFollowupOrder($db)===[$prep2,$fresh,$f]&&lookupOrderFollowups($db,['order'=>[$f],'reset'=>true])['order']===[]&&lookupFollowupOrder($db)===[],'saved, then forgotten');
 check(lookupAuditAction('PATCH','/api/family-followups/order')==='Sắp xếp Family cần xử lý','audit label');
+// Thống kê → Family đã xử lý (0.50.0): × hides a Gia hạn / Đổi Family case, never a hold; the row stays.
+$renewRow=(int)one($db,"SELECT id FROM family_followups WHERE action='renew'")['id'];
+check(array_key_exists('hidden_at',lookupFollowupList($db)[0])&&lookupHideHandled($db,$renewRow)===['ok'=>true,'id'=>$renewRow],'hidden');
+check(one($db,'SELECT hidden_at FROM family_followups WHERE id=?',[$renewRow])['hidden_at']!=='','kept, with the time it was hidden');
+fails(fn()=>lookupHideHandled($db,$renewRow),404,'once');
+q($db,"INSERT INTO family_followups(family_id,due_on,action,until_on,acted_at,note,created_at) VALUES (?,?,'hold',?,?,'',?)",[$f,$day(0),$day(3),$day(0).'T10:00',lookupNow()]);$holdRow=(int)$db->lastInsertId();
+fails(fn()=>lookupHideHandled($db,$holdRow),404,'a hold is not a handled case');q($db,'DELETE FROM family_followups WHERE id=?',[$holdRow]);
+check(lookupAuditAction('DELETE','/api/family-followups/3/handled')==='Xóa case đã xử lý'&&lookupAuditAction('DELETE','/api/family-followups/3')==='Bỏ hold Family','audit labels');
 // A Family named after its owner Gmail takes the new Gmail in its name (0.47.1); other names stay.
 check(issueNameForOwner('Pom.Old@gmail.com','pom.old@gmail.com','New.One@gmail.com')==='new.one@gmail.com'&&issueNameForOwner('Family a@b.co','A@B.co','c@d.co')==='Family c@d.co','name follows the owner mail');
 check(issueNameForOwner('xa@b.co','a@b.co','c@d.co')==='xa@b.co'&&issueNameForOwner('a@b.co.vn','a@b.co','c@d.co')==='a@b.co.vn'&&issueNameForOwner('Family Lan','lan@gmail.com','c@d.co')==='Family Lan','only the whole address');

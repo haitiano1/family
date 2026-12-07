@@ -236,6 +236,7 @@ function restoreBackup(PDO $db,array $d): array {
                 // Thống kê sửa/xóa (0.32.26): files made before have no deleted_at; their rows are all live.
                 if(in_array($t,['renewal_history','new_purchase_history'],true))$row=['deleted_at'=>'',...$row];
                 if($t==='invite_mails')$row=['auto_assign'=>0,...$row];
+                if($t==='family_followups')$row=['hidden_at'=>'',...$row]; // 0.50.0 Family đã xử lý
                 if($t==='family_statuses')$row=['notice'=>'','notice_at'=>'','notice_video'=>'','notice_link'=>'','notice_link_note'=>'',...$row];
                 foreach($columns as $c) if (!array_key_exists($c,$row) || (!is_null($row[$c]) && !is_string($row[$c]) && !is_int($row[$c]) && !is_float($row[$c]))) fail('Dữ liệu sao lưu thiếu trường hoặc sai định dạng.');
                 if($t==='other_purchases'&&(!is_string($row['purchase_source'])||preg_match_all('/./us',$row['purchase_source'])>200))fail('Nguồn mua trong sao lưu không hợp lệ.');
