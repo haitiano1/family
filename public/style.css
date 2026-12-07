@@ -1090,6 +1090,7 @@ html.trial-focus .trial-focus-toggle { color: var(--blue); border-color: var(--b
 .trial-col-grip:hover::after, .trial-col-grip:focus-visible::after, .trial-col-grip.is-active::after { background: var(--blue); }
 .trial-col-grip:focus-visible { outline: none; }
 .trial-grid.trial-grid-fixed { table-layout: fixed; min-width: 0; }
+.trial-sheet { scrollbar-gutter: stable; } /* the same inside width with or without a scrollbar: no back and forth */
 .trial-grid.trial-grid-fixed th, .trial-grid.trial-grid-fixed td { min-width: 0; max-width: none; overflow: hidden; text-overflow: ellipsis; }
 .trial-grid.trial-grid-fixed .trial-cell { max-width: 100%; overflow: hidden; text-overflow: ellipsis; vertical-align: middle; }
 .trial-grid.trial-grid-fixed input.trial-note { min-width: 0; }

@@ -401,45 +401,80 @@ if (typeof window !== 'undefined') {
     setFocus(false);
   });
 }
-// ---------- Độ rộng cột (0.49.0) ----------
+// ---------- Độ rộng cột (0.49.0; 0.49.1: the sheet stays full width) ----------
 // Each column (but # and the buttons) has a grip on its right edge: drag it (mouse or finger), or ← → on it; a double
 // click puts that column back. Widths are kept on this device (screens differ) for every flow. Once one is set the
-// sheet uses exactly these widths (table-layout: fixed; the others keep the width they had), wider than the screen
-// if need be (it scrolls), long text cut with "…".
-const WIDTHS_KEY = 'family-trial-cols', MIN_COL = 48, MAX_COL = 900;
+// sheet uses these widths (table-layout: fixed; the others keep the width they had, long text cut with "…"): narrower
+// than the sheet, they grow together in proportion until it is full (# and the buttons keep theirs), so there is no
+// gap on the right, in Toàn màn hình too; wider, the sheet scrolls. The dragged edge follows the pointer; the other
+// columns give or take the room.
+const WIDTHS_KEY = 'family-trial-cols', MIN_COL = 48, MAX_COL = 900, OWN_WIDTH = new Set(['num', 'actions']);
 const clampWidth = width => Number.isFinite(width) ? Math.min(MAX_COL, Math.max(MIN_COL, Math.round(width))) : null;
 function savedWidths() { try { const value = JSON.parse(localStorage.getItem(WIDTHS_KEY) || '{}'); return value && typeof value === 'object' && !Array.isArray(value) ? value : {}; } catch { return {}; } }
 function saveWidths(widths) { try { if (Object.keys(widths).length) localStorage.setItem(WIDTHS_KEY, JSON.stringify(widths)); else localStorage.removeItem(WIDTHS_KEY); } catch { /* private mode: this visit only */ } }
 const headCell = (key, label, cls = '', extra = '') => `<th data-col="${key}"${cls ? ` class="${cls}"` : ''}>${label}${extra}<span class="trial-col-grip" data-trial-col-grip="${key}" role="separator" aria-orientation="vertical" tabindex="0" aria-label="Độ rộng cột ${label}: kéo, hoặc phím mũi tên trái phải; bấm đúp để về mặc định" title="Kéo để đổi độ rộng cột · bấm đúp để về mặc định"></span></th>`;
+const headsOf = table => [...table.tHead.rows[0].cells];
+// The room the sized columns share: the sheet's inside width less # and the buttons.
+function roomOf(table, widths) {
+  const heads = headsOf(table), sheet = table.closest('.trial-sheet');
+  return (sheet?.clientWidth || 0) - widths.reduce((sum, width, i) => sum + (OWN_WIDTH.has(heads[i]?.dataset.col) ? width : 0), 0);
+}
+// The widths shown for the widths set: grown in proportion to fill the room, the pixels lost to rounding on the
+// widest column (where they show least).
+function shownWidths(table, widths) {
+  const heads = headsOf(table), room = roomOf(table, widths), sized = widths.reduce((sum, width, i) => sum + (OWN_WIDTH.has(heads[i]?.dataset.col) ? 0 : width), 0);
+  if (!sized || room <= sized) return widths.slice();
+  let left = room, widest = -1;
+  const shown = widths.map((width, i) => { if (OWN_WIDTH.has(heads[i]?.dataset.col)) return width; const value = Math.floor(width * room / sized); left -= value; return value; });
+  shown.forEach((width, i) => { if (!OWN_WIDTH.has(heads[i]?.dataset.col) && (widest < 0 || width > shown[widest])) widest = i; });
+  shown[widest] += left;
+  return shown;
+}
 // Set through element.style: the page's Content-Security-Policy refuses style="" in markup.
 function fixWidths(table, widths) {
+  const shown = shownWidths(table, widths);
   let group = table.querySelector('colgroup');
   if (!group) { group = document.createElement('colgroup'); table.prepend(group); }
-  while (group.children.length < widths.length) group.append(document.createElement('col'));
-  while (group.children.length > widths.length) group.lastElementChild.remove();
-  widths.forEach((width, i) => { group.children[i].style.width = width + 'px'; });
-  table.style.width = widths.reduce((sum, width) => sum + width, 0) + 'px';
+  while (group.children.length < shown.length) group.append(document.createElement('col'));
+  while (group.children.length > shown.length) group.lastElementChild.remove();
+  shown.forEach((width, i) => { group.children[i].style.width = width + 'px'; });
+  table.style.width = shown.reduce((sum, width) => sum + width, 0) + 'px';
   table.classList.add('trial-grid-fixed');
+  table.trialWidths = widths.slice();
+  // The sheet wider or narrower later (the window, Toàn màn hình): fill it again. One watch per table, from its
+  // first fixed widths (a drag or a redraw), let go when the table is redrawn (renderArea) or the page closes.
+  const sheet = table.closest('.trial-sheet');
+  if (sheet && !table.trialWatch && typeof ResizeObserver !== 'undefined') {
+    let width = sheet.clientWidth;
+    table.trialWatch = new ResizeObserver(() => { if (sheet.clientWidth !== width && !resize && table.isConnected) { width = sheet.clientWidth; fixWidths(table, table.trialWidths); } });
+    table.trialWatch.observe(sheet);
+  }
 }
 function applyWidths(view) {
   const table = view.container.querySelector('.trial-grid'), saved = savedWidths(); if (!table) return;
-  const heads = [...table.tHead.rows[0].cells];
+  const heads = headsOf(table);
   if (heads.some(th => clampWidth(saved[th.dataset.col]))) fixWidths(table, heads.map(th => clampWidth(saved[th.dataset.col]) ?? Math.ceil(th.getBoundingClientRect().width)));
 }
 let resize = null;
-function resizeTo(width) {
-  const { table, index, widths } = resize; widths[index] = clampWidth(width); fixWidths(table, widths);
+// The dragged column to show `target` px: its own width when the columns fill the room as they are, else the width
+// that, grown with the others, comes to `target` (the others then give or take the room).
+function resizeTo(target) {
+  const { table, index, widths } = resize, heads = headsOf(table), shown = clampWidth(target);
+  const room = roomOf(table, widths), others = widths.reduce((sum, width, i) => sum + (i === index || OWN_WIDTH.has(heads[i]?.dataset.col) ? 0 : width), 0);
+  widths[index] = others + shown >= room ? shown : clampWidth(shown * others / (room - shown));
+  fixWidths(table, widths);
 }
 function resizeSave() {
   const { table, widths } = resize, saved = savedWidths();
-  [...table.tHead.rows[0].cells].forEach((th, i) => { if (th.dataset.col !== 'num' && th.dataset.col !== 'actions') saved[th.dataset.col] = widths[i]; });
+  headsOf(table).forEach((th, i) => { if (!OWN_WIDTH.has(th.dataset.col)) saved[th.dataset.col] = widths[i]; });
   saveWidths(saved);
 }
 function resizeStart(grip) {
   const th = grip.closest('th'), table = th?.closest('.trial-grid'); if (!table) return null;
-  const heads = [...table.tHead.rows[0].cells];
-  resize = { table, index: heads.indexOf(th), widths: heads.map(cell => Math.ceil(cell.getBoundingClientRect().width)), grip };
+  const heads = headsOf(table);
+  resize = { table, index: heads.indexOf(th), widths: table.trialWidths?.length === heads.length ? table.trialWidths.slice() : heads.map(cell => Math.ceil(cell.getBoundingClientRect().width)), grip };
   fixWidths(table, resize.widths);
+  resize.shown = th.getBoundingClientRect().width;
   return resize;
 }
 if (typeof document !== 'undefined') {
@@ -452,7 +487,7 @@ if (typeof document !== 'undefined') {
     try { grip.setPointerCapture(event.pointerId); } catch { /* the window still gets the moves */ }
     document.documentElement.classList.add('trial-resizing'); grip.classList.add('is-active');
   });
-  document.addEventListener('pointermove', event => { if (resize?.pointer === event.pointerId) { event.preventDefault(); resizeTo(resize.start + event.clientX - resize.x); } }, { passive: false });
+  document.addEventListener('pointermove', event => { if (resize?.pointer === event.pointerId) { event.preventDefault(); resizeTo(resize.shown + event.clientX - resize.x); } }, { passive: false });
   const resizeEnd = event => {
     if (resize?.pointer !== event.pointerId) return;
     if (resize.widths[resize.index] !== resize.start) resizeSave();
@@ -462,17 +497,16 @@ if (typeof document !== 'undefined') {
   // A double click: back to the width it would have by itself (the others keep theirs).
   document.addEventListener('dblclick', event => {
     const grip = event.target.closest?.('[data-trial-col-grip]'); if (!grip || !active) return;
-    const saved = savedWidths(); delete saved[grip.dataset.trialColGrip];
-    // The others stay as they are now; only this one is measured again.
-    const table = grip.closest('.trial-grid'); if (table && Object.keys(saved).length) for (const th of table.tHead.rows[0].cells) if (th.dataset.col !== 'num' && th.dataset.col !== 'actions' && th.dataset.col !== grip.dataset.trialColGrip) saved[th.dataset.col] ??= Math.ceil(th.getBoundingClientRect().width);
-    saveWidths(Object.values(saved).length ? saved : {}); renderArea(active);
+    const saved = savedWidths(), key = grip.dataset.trialColGrip, table = grip.closest('.trial-grid'); delete saved[key];
+    if (table?.trialWidths && Object.keys(saved).length) headsOf(table).forEach((th, i) => { if (!OWN_WIDTH.has(th.dataset.col) && th.dataset.col !== key) saved[th.dataset.col] ??= table.trialWidths[i]; });
+    saveWidths(saved); renderArea(active);
   });
   document.addEventListener('keydown', event => {
     const grip = event.target.closest?.('[data-trial-col-grip]');
     if (!grip || resize || !['ArrowLeft', 'ArrowRight'].includes(event.key)) return;
     event.preventDefault();
     if (!resizeStart(grip)) return;
-    resizeTo(resize.widths[resize.index] + (event.key === 'ArrowRight' ? 16 : -16)); resizeSave(); resize = null;
+    resizeTo(resize.shown + (event.key === 'ArrowRight' ? 16 : -16)); resizeSave(); resize = null;
   });
 }
 function areaHtml(view, now) {
@@ -732,6 +766,7 @@ function renderArea(view) {
   const old = view.container.querySelector('.trial-sheet'), left = old?.scrollLeft || 0, top = old?.scrollTop || 0, now = Date.now();
   view.container.querySelector('.trial-filters').innerHTML = filtersHtml(view);
   const shown = new Set(visible(view).map(({ row }) => row.id)); view.selected = new Set([...view.selected].filter(id => shown.has(id)));
+  view.container.querySelector('.trial-grid')?.trialWatch?.disconnect();
   view.container.querySelector('.trial-area').innerHTML = areaHtml(view, now);
   applyWidths(view);
   view.step = Math.floor(now / 1000 / PERIOD);
@@ -899,7 +934,7 @@ function clearSheet(view) {
 export function unmountTrial() {
   if (!active) return;
   const view = active; active = null;
-  clearInterval(view.timer); clearTimeout(view.searchTimer); clearTimeout(view.noteTimer); view.off?.();
+  clearInterval(view.timer); clearTimeout(view.searchTimer); clearTimeout(view.noteTimer); view.off?.(); view.container.querySelector('.trial-grid')?.trialWatch?.disconnect();
   // A note typed just before leaving is still saved.
   if (view.noteTimer && view.rows) writeStore(view.flow, view.rows);
   for (const [target, type, handler, capture] of view.listeners) target.removeEventListener(type, handler, capture);
