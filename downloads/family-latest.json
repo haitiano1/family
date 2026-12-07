@@ -1,10 +1,10 @@
 {
   "format": "family-php-release",
   "protocol": 1,
-  "version": "0.48.1",
+  "version": "0.49.0",
   "schema": 8,
   "min_php": "8.2.0",
-  "size": 7905436,
-  "sha256": "275d9b982d4782be677dc98c289a24f0910180ea65e777acf73206af79a53611",
-  "url": "https://github.com/haitiano1/family/releases/download/v0.48.1/family-php-release.zip"
+  "size": 7908865,
+  "sha256": "6219784c70e3b98b7c1e2a5e395178acdcd0c62fc17acd255bef1e8fd8226034",
+  "url": "https://github.com/haitiano1/family/releases/download/v0.49.0/family-php-release.zip"
 }
