@@ -351,6 +351,15 @@
 :where(html[data-theme="dark"]) .trial-chip:hover { border-color: #3e516b; }
 :where(html[data-theme="dark"]) .trial-chip.active { background: #1d4ed8; border-color: #8badf3; color: #ffffff; }
 :where(html[data-theme="dark"]) .trial-chip:focus-visible { outline: 3px solid #84a9ff; }
+:where(html[data-theme="dark"]) .icon-button.trial-focus-toggle { border: 1px solid var(--border); background: var(--surface); color: var(--muted); }
+:where(html[data-theme="dark"]) .icon-button.trial-focus-toggle:hover, :where(html[data-theme="dark"]) .icon-button.trial-focus-toggle:focus-visible { color: var(--blue-fg); border-color: var(--blue-fg); }
+:where(html[data-theme="dark"]) .trial-focus-toggle svg { fill: none; stroke: currentColor; }
+html:where([data-theme="dark"]).trial-focus .trial-work { background: var(--canvas); }
+html:where([data-theme="dark"]).trial-focus .trial-focus-toggle { color: var(--blue-fg); border-color: var(--blue-fg); }
+:where(html[data-theme="dark"]) .trial-col-grip::after { background: transparent; }
+:where(html[data-theme="dark"]) .trial-grid th:hover .trial-col-grip::after { background: #29374a; }
+:where(html[data-theme="dark"]) .trial-col-grip:hover::after, :where(html[data-theme="dark"]) .trial-col-grip:focus-visible::after, :where(html[data-theme="dark"]) .trial-col-grip.is-active::after { background: var(--blue); }
+:where(html[data-theme="dark"]) .trial-col-grip:focus-visible { outline: none; }
 :where(html[data-theme="dark"]) .trial-blank { color: #8ea5c0; border: 1px dashed #2e3d57; }
 :where(html[data-theme="dark"]) .trial-sheet { border: 1px solid #283750; background: #161e2b; }
 :where(html[data-theme="dark"]) .trial-grid th, :where(html[data-theme="dark"]) .trial-grid td { border-right: 1px solid #24334c; border-bottom: 1px solid #27364f; background: #161e2b; }

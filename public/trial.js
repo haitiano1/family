@@ -375,11 +375,111 @@ function filtersHtml(view) {
   const c = counts(sheetRows(view)), chip = (key, label) => `<button type="button" class="trial-chip${view.filter === key ? ' active' : ''}" data-trial-filter="${key}" aria-pressed="${view.filter === key}">${label} <b>${c[key]}</b></button>`;
   return chip('all', 'Tất cả') + chip('todo', 'Chưa làm') + chip('done', '✓ Xong') + chip('error', '✗ Lỗi');
 }
+const pasteHint = open => open ? 'Bấm để thu gọn' : 'Bấm để mở, rồi dán vào ô';
+// ---------- Toàn màn hình (0.49.0) ----------
+// The icon at the end of the bar: only Dán danh sách and the sheet fill the screen (no sidebar, header or Thống kê),
+// with the browser's own full screen where it has one (not on iPhone). Esc leaves the browser's full screen first,
+// then this; the icon leaves both, and so does opening another page.
+let focusMode = false;
+const FOCUS_ICONS = { on: '<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>', off: '<path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/>' };
+const focusButton = () => `<button type="button" class="icon-button trial-focus-toggle" data-trial-focus aria-pressed="${focusMode}" title="${focusMode ? 'Thoát toàn màn hình' : 'Toàn màn hình: chỉ hiện bảng'}" aria-label="${focusMode ? 'Thoát toàn màn hình' : 'Toàn màn hình'}"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">${FOCUS_ICONS[focusMode ? 'off' : 'on']}</svg></button>`;
+function setFocus(on) {
+  focusMode = on;
+  if (typeof document === 'undefined') return;
+  document.documentElement.classList.toggle('trial-focus', on);
+  for (const button of document.querySelectorAll('[data-trial-focus]')) button.outerHTML = focusButton();
+  if (on) {
+    try { document.documentElement.requestFullscreen?.({ navigationUI: 'hide' })?.catch?.(() => {}); } catch { /* not here: the page alone */ }
+    document.querySelector('[data-trial-focus]')?.focus({ preventScroll: true });
+  } else if (document.fullscreenElement) document.exitFullscreen?.()?.catch?.(() => {});
+}
+if (typeof window !== 'undefined') {
+  window.addEventListener('hashchange', () => { if (focusMode && !/^#trial\/[^/]+/.test(location.hash)) setFocus(false); });
+  document.addEventListener('keydown', event => {
+    if (event.key !== 'Escape' || !focusMode || document.fullscreenElement || document.querySelector('dialog[open]')) return;
+    if (event.target.closest?.('input,textarea,select,[contenteditable="true"]')) return; // Esc there belongs to the field
+    setFocus(false);
+  });
+}
+// ---------- Độ rộng cột (0.49.0) ----------
+// Each column (but # and the buttons) has a grip on its right edge: drag it (mouse or finger), or ← → on it; a double
+// click puts that column back. Widths are kept on this device (screens differ) for every flow. Once one is set the
+// sheet uses exactly these widths (table-layout: fixed; the others keep the width they had), wider than the screen
+// if need be (it scrolls), long text cut with "…".
+const WIDTHS_KEY = 'family-trial-cols', MIN_COL = 48, MAX_COL = 900;
+const clampWidth = width => Number.isFinite(width) ? Math.min(MAX_COL, Math.max(MIN_COL, Math.round(width))) : null;
+function savedWidths() { try { const value = JSON.parse(localStorage.getItem(WIDTHS_KEY) || '{}'); return value && typeof value === 'object' && !Array.isArray(value) ? value : {}; } catch { return {}; } }
+function saveWidths(widths) { try { if (Object.keys(widths).length) localStorage.setItem(WIDTHS_KEY, JSON.stringify(widths)); else localStorage.removeItem(WIDTHS_KEY); } catch { /* private mode: this visit only */ } }
+const headCell = (key, label, cls = '', extra = '') => `<th data-col="${key}"${cls ? ` class="${cls}"` : ''}>${label}${extra}<span class="trial-col-grip" data-trial-col-grip="${key}" role="separator" aria-orientation="vertical" tabindex="0" aria-label="Độ rộng cột ${label}: kéo, hoặc phím mũi tên trái phải; bấm đúp để về mặc định" title="Kéo để đổi độ rộng cột · bấm đúp để về mặc định"></span></th>`;
+// Set through element.style: the page's Content-Security-Policy refuses style="" in markup.
+function fixWidths(table, widths) {
+  let group = table.querySelector('colgroup');
+  if (!group) { group = document.createElement('colgroup'); table.prepend(group); }
+  while (group.children.length < widths.length) group.append(document.createElement('col'));
+  while (group.children.length > widths.length) group.lastElementChild.remove();
+  widths.forEach((width, i) => { group.children[i].style.width = width + 'px'; });
+  table.style.width = widths.reduce((sum, width) => sum + width, 0) + 'px';
+  table.classList.add('trial-grid-fixed');
+}
+function applyWidths(view) {
+  const table = view.container.querySelector('.trial-grid'), saved = savedWidths(); if (!table) return;
+  const heads = [...table.tHead.rows[0].cells];
+  if (heads.some(th => clampWidth(saved[th.dataset.col]))) fixWidths(table, heads.map(th => clampWidth(saved[th.dataset.col]) ?? Math.ceil(th.getBoundingClientRect().width)));
+}
+let resize = null;
+function resizeTo(width) {
+  const { table, index, widths } = resize; widths[index] = clampWidth(width); fixWidths(table, widths);
+}
+function resizeSave() {
+  const { table, widths } = resize, saved = savedWidths();
+  [...table.tHead.rows[0].cells].forEach((th, i) => { if (th.dataset.col !== 'num' && th.dataset.col !== 'actions') saved[th.dataset.col] = widths[i]; });
+  saveWidths(saved);
+}
+function resizeStart(grip) {
+  const th = grip.closest('th'), table = th?.closest('.trial-grid'); if (!table) return null;
+  const heads = [...table.tHead.rows[0].cells];
+  resize = { table, index: heads.indexOf(th), widths: heads.map(cell => Math.ceil(cell.getBoundingClientRect().width)), grip };
+  fixWidths(table, resize.widths);
+  return resize;
+}
+if (typeof document !== 'undefined') {
+  document.addEventListener('pointerdown', event => {
+    const grip = event.target.closest?.('[data-trial-col-grip]');
+    if (!grip || resize || !event.isPrimary || (event.pointerType === 'mouse' && event.button !== 0)) return;
+    event.preventDefault(); event.stopPropagation();
+    if (!resizeStart(grip)) return;
+    Object.assign(resize, { pointer: event.pointerId, x: event.clientX, start: resize.widths[resize.index] });
+    try { grip.setPointerCapture(event.pointerId); } catch { /* the window still gets the moves */ }
+    document.documentElement.classList.add('trial-resizing'); grip.classList.add('is-active');
+  });
+  document.addEventListener('pointermove', event => { if (resize?.pointer === event.pointerId) { event.preventDefault(); resizeTo(resize.start + event.clientX - resize.x); } }, { passive: false });
+  const resizeEnd = event => {
+    if (resize?.pointer !== event.pointerId) return;
+    if (resize.widths[resize.index] !== resize.start) resizeSave();
+    resize.grip.classList.remove('is-active'); document.documentElement.classList.remove('trial-resizing'); resize = null;
+  };
+  document.addEventListener('pointerup', resizeEnd); document.addEventListener('pointercancel', resizeEnd);
+  // A double click: back to the width it would have by itself (the others keep theirs).
+  document.addEventListener('dblclick', event => {
+    const grip = event.target.closest?.('[data-trial-col-grip]'); if (!grip || !active) return;
+    const saved = savedWidths(); delete saved[grip.dataset.trialColGrip];
+    // The others stay as they are now; only this one is measured again.
+    const table = grip.closest('.trial-grid'); if (table && Object.keys(saved).length) for (const th of table.tHead.rows[0].cells) if (th.dataset.col !== 'num' && th.dataset.col !== 'actions' && th.dataset.col !== grip.dataset.trialColGrip) saved[th.dataset.col] ??= Math.ceil(th.getBoundingClientRect().width);
+    saveWidths(Object.values(saved).length ? saved : {}); renderArea(active);
+  });
+  document.addEventListener('keydown', event => {
+    const grip = event.target.closest?.('[data-trial-col-grip]');
+    if (!grip || resize || !['ArrowLeft', 'ArrowRight'].includes(event.key)) return;
+    event.preventDefault();
+    if (!resizeStart(grip)) return;
+    resizeTo(resize.widths[resize.index] + (event.key === 'ArrowRight' ? 16 : -16)); resizeSave(); resize = null;
+  });
+}
 function areaHtml(view, now) {
   const rows = sheetRows(view);
-  if (!rows.length) return `<div class="trial-blank"><strong>Bảng đang trống.</strong><span>Dán danh sách vào ô Dán danh sách ở trên (hoặc bấm Ctrl+V ở bất kỳ đâu trên trang), hoặc bấm Nhập file .txt.</span>${view.rows.length ? '<span>Các tài khoản đã làm vẫn nằm trong Thống kê theo ngày ở dưới.</span>' : ''}</div>`;
+  if (!rows.length) return `<div class="trial-blank"><strong>Bảng đang trống.</strong><span>Bấm vào ô Dán danh sách ở trên rồi dán danh sách vào ô, hoặc bấm Nhập file .txt.</span>${view.rows.length ? '<span>Các tài khoản đã làm vẫn nằm trong Thống kê theo ngày ở dưới.</span>' : ''}</div>`;
   const cols = columnsOf(rows), list = visible(view);
-  const head = `<tr><th class="trial-num"><label class="trial-pick-label"><input type="checkbox" class="trial-pick-all" aria-label="Chọn tất cả dòng đang hiện"><span>#</span></label></th><th class="trial-mail">GMAIL</th><th>MẬT KHẨU</th>${cols.recovery ? '<th>MAIL KHÔI PHỤC</th>' : ''}${cols.secret ? '<th>KHÓA 2FA</th><th class="trial-code-head">MÃ 2FA <span class="trial-ttl" aria-live="off"></span></th>' : ''}${Array.from({ length: cols.extras }, (_, i) => `<th>KHÁC ${i + 1}</th>`).join('')}<th>XONG/LỖI</th><th>GHI CHÚ</th><th></th></tr>`;
+  const head = `<tr><th class="trial-num" data-col="num"><label class="trial-pick-label"><input type="checkbox" class="trial-pick-all" aria-label="Chọn tất cả dòng đang hiện"><span>#</span></label></th>${headCell('mail', 'GMAIL', 'trial-mail')}${headCell('password', 'MẬT KHẨU')}${cols.recovery ? headCell('recovery', 'MAIL KHÔI PHỤC') : ''}${cols.secret ? headCell('secret', 'KHÓA 2FA') + headCell('code', 'MÃ 2FA', 'trial-code-head', ' <span class="trial-ttl" aria-live="off"></span>') : ''}${Array.from({ length: cols.extras }, (_, i) => headCell(`extra${i + 1}`, `KHÁC ${i + 1}`)).join('')}${headCell('status', 'XONG/LỖI')}${headCell('note', 'GHI CHÚ')}<th data-col="actions"></th></tr>`;
   const body = list.length ? list.map(({ row, n }) => rowHtml(view, row, n, cols, now)).join('') : `<tr><td class="trial-none" colspan="${6 + (cols.recovery ? 1 : 0) + (cols.secret ? 2 : 0) + cols.extras}">Không có dòng nào khớp.</td></tr>`;
   return `<div class="trial-sheet" tabindex="-1"><table class="trial-grid"><thead>${head}</thead><tbody>${body}</tbody></table></div>`;
 }
@@ -633,6 +733,7 @@ function renderArea(view) {
   view.container.querySelector('.trial-filters').innerHTML = filtersHtml(view);
   const shown = new Set(visible(view).map(({ row }) => row.id)); view.selected = new Set([...view.selected].filter(id => shown.has(id)));
   view.container.querySelector('.trial-area').innerHTML = areaHtml(view, now);
+  applyWidths(view);
   view.step = Math.floor(now / 1000 / PERIOD);
   syncPicks(view);
   const sheet = view.container.querySelector('.trial-sheet'); if (sheet) { sheet.scrollLeft = left; sheet.scrollTop = top; }
@@ -648,11 +749,12 @@ function heroHtml(view) {
 }
 function render(view) {
   view.container.innerHTML = `<div class="trial-page">${heroHtml(view)}`
-    // Dán danh sách folds away (open by itself only while the sheet is empty); Ctrl+V works either way.
-    + `<details class="card trial-input"${view.pasteOpen ? ' open' : ''}><summary><span class="trial-input-title">Dán danh sách</span><span class="subtext">Bấm để ${view.pasteOpen ? 'thu gọn' : 'mở'} · hoặc bấm Ctrl+V ở bất kỳ đâu trên trang</span></summary>`
+    // Dán danh sách folds away (open by itself only while the sheet is empty); a paste counts only in its box.
+    // .trial-work holds it and the sheet: in Toàn màn hình (0.49.0) only these two fill the screen.
+    + `<div class="trial-work"><details class="card trial-input"${view.pasteOpen ? ' open' : ''}><summary><span class="trial-input-title">Dán danh sách</span><span class="subtext">${pasteHint(view.pasteOpen)}</span></summary>`
     + `<div class="trial-input-body"><p class="subtext">Mỗi dòng một tài khoản; cột cách nhau bằng khoảng trắng, tab, | hoặc ;</p><textarea id="trial-paste" rows="3" spellcheck="false" autocomplete="off" aria-label="Dán danh sách tài khoản" placeholder="Dán vào đây, xem trước rồi bấm Thêm, ví dụ:&#10;abc@gmail.com matkhau123 ggrk d3av cynm 5y7c jo4r fojw ppnn ieun&#10;abc@gmail.com|matkhau123|khoiphuc@gmail.com|GGRKD3AVCYNM5Y7CJO4RFOJWPPNNIEUN"></textarea>`
     + `<div class="trial-input-foot"><button type="button" class="secondary tiny" data-trial-act="add">Thêm chữ đã gõ vào bảng</button><span class="subtext">Có thể kéo thả file .txt vào đây. Gmail đã có trong bảng hoặc thống kê sẽ được bỏ qua. Dữ liệu lưu trong Kho, mã hóa bằng mật khẩu Kho: máy tính và điện thoại thấy giống nhau, có trong Sao lưu.</span></div></div></details>`
-    + `<section class="card trial-board"><div class="trial-bar"><div class="trial-filters" role="group" aria-label="Lọc theo trạng thái"></div><span class="trial-count subtext"></span><input id="trial-search" type="search" placeholder="Tìm Gmail, ghi chú…" autocomplete="off" value="${escape(view.search)}" aria-label="Tìm trong bảng"></div><div class="trial-bulk" role="region" aria-label="Thao tác với dòng đã chọn" hidden></div><div class="trial-area"></div></section>`
+    + `<section class="card trial-board"><div class="trial-bar"><strong class="trial-focus-name">${escape(trialFlows()[view.flow].name)}</strong><div class="trial-filters" role="group" aria-label="Lọc theo trạng thái"></div><span class="trial-count subtext"></span><input id="trial-search" type="search" placeholder="Tìm Gmail, ghi chú…" autocomplete="off" value="${escape(view.search)}" aria-label="Tìm trong bảng">${focusButton()}</div><div class="trial-bulk" role="region" aria-label="Thao tác với dòng đã chọn" hidden></div><div class="trial-area"></div></section></div>`
     + `<section class="card trial-summary" aria-label="Thống kê theo ngày" hidden></section></div>`;
   renderArea(view);
 }
@@ -693,8 +795,8 @@ function addRows(view, text, source = 'dán') {
   return added.length > 0;
 }
 // Xem trước (0.43.0 for typed text; 0.48.1 for every way in, in every flow): typed text (Thêm), a paste in the box
-// or anywhere on the page, and a .txt file first show what will be added and what is left out; nothing changes until
-// Thêm N tài khoản. Text in the box stays there on Hủy to be fixed; a paste outside the box or a file is just dropped.
+// and a .txt file first show what will be added and what is left out; nothing changes until Thêm N tài khoản. Text in
+// the box stays there on Hủy to be fixed; a file is just dropped.
 const reasonText = item => ({ 'no-email': 'không có Gmail', sheet: 'đã có trong bảng', repeat: 'trùng dòng phía trên', over: `vượt giới hạn ${TRIAL_MAX_ROWS} tài khoản` })[item.reason]
   || `đã có trong Thống kê (${item.status === 'error' ? '✗ Lỗi' : '✓ Xong'}${item.status_at ? ' ngày ' + trialDay(item.status_at).split('-').reverse().join('/') : ''})`;
 function previewRows(view, pasted = null, { source = 'gõ', box = null } = {}) {
@@ -947,6 +1049,7 @@ export function mountTrial(container, ctx, flow = '') {
     const remove = event.target.closest('[data-trial-delete]'); if (remove) return deleteRow(view, Number(remove.dataset.trialDelete), remove);
     const edit = event.target.closest('[data-trial-edit]'); if (edit) return editRow(view, Number(edit.dataset.trialEdit));
     const filter = event.target.closest('[data-trial-filter]'); if (filter) { view.filter = filter.dataset.trialFilter; view.selected.clear(); renderArea(view); return; }
+    if (event.target.closest('[data-trial-focus]')) return setFocus(!focusMode);
     const act = event.target.closest('[data-trial-act]')?.dataset.trialAct;
     if (act === 'file') container.querySelector('#trial-file').click();
     else if (act === 'export') exportRows(view);
@@ -956,7 +1059,7 @@ export function mountTrial(container, ctx, flow = '') {
   // <details> toggle does not bubble: listen in the capture phase to remember which days are open.
   on(container, 'toggle', event => {
     if (event.target.classList?.contains('trial-input')) {
-      view.pasteOpen = event.target.open; const hint = event.target.querySelector('summary .subtext'); if (hint) hint.textContent = `Bấm để ${view.pasteOpen ? 'thu gọn' : 'mở'} · hoặc bấm Ctrl+V ở bất kỳ đâu trên trang`;
+      view.pasteOpen = event.target.open; const hint = event.target.querySelector('summary .subtext'); if (hint) hint.textContent = pasteHint(view.pasteOpen);
       if (view.pasteOpen) event.target.querySelector('#trial-paste')?.focus({ preventScroll: true });
       return;
     }
@@ -978,18 +1081,17 @@ export function mountTrial(container, ctx, flow = '') {
   on(container, 'dragover', event => { if (event.target.closest('.trial-input') && event.dataTransfer?.types?.includes('Files')) { event.preventDefault(); event.target.closest('.trial-input').classList.add('dragging'); } });
   on(container, 'dragleave', event => { if (!event.relatedTarget || !event.target.closest('.trial-input')?.contains(event.relatedTarget)) container.querySelector('.trial-input')?.classList.remove('dragging'); });
   on(container, 'drop', event => { const zone = event.target.closest('.trial-input'); if (!zone || !event.dataTransfer?.files?.length) return; event.preventDefault(); zone.classList.remove('dragging'); addFile(view, event.dataTransfer.files[0]); });
-  // Paste in the box (it goes in where the cursor is), or anywhere on the page outside a text field: the preview first.
+  // Paste in the box Dán danh sách only (0.49.0: no longer anywhere on the page): it goes in where the cursor is, then
+  // the preview.
   on(document, 'paste', event => {
-    if (!container.isConnected || document.querySelector('dialog[open]')) return;
     const box = event.target.closest?.('#trial-paste');
-    if (!box && event.target.closest?.('input,textarea,select,[contenteditable="true"]')) return;
+    if (!box || !container.contains(box) || document.querySelector('dialog[open]')) return;
     const file = [...(event.clipboardData?.files || [])][0];
     if (file) { event.preventDefault(); addFile(view, file); return; }
     const text = event.clipboardData?.getData('text/plain') || '';
     if (!text.trim()) return;
-    event.preventDefault();
-    if (box) { box.setRangeText(text, box.selectionStart, box.selectionEnd, 'end'); previewRows(view, box.value, { source: 'dán', box }); }
-    else previewRows(view, text, { source: 'dán' });
+    event.preventDefault(); box.setRangeText(text, box.selectionStart, box.selectionEnd, 'end');
+    previewRows(view, box.value, { source: 'dán', box });
   });
   on(document, 'change', event => { if (event.target.closest?.('#modal-fields') && event.target.matches('[data-trial-day-pick], [data-trial-day-all]')) dayPicks(event); });
   // Other devices and tabs: what they saved shows here (fetched every 15 seconds, and when this tab comes back).
