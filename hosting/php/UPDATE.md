@@ -1,3 +1,7 @@
+# 0.49.1 — Nháp trial: bảng phủ kín bề ngang
+
+Dùng **Cập nhật một chạm**. Không đổi cấu trúc dữ liệu. Chỉ đổi giao diện: `public_html/trial.js`, `public_html/style.css`, `public_html/dark.css`. Sau khi cập nhật, tải lại trang.
+
 # 0.49.0 — Nháp trial: toàn màn hình, kéo độ rộng cột
 
 Dùng **Cập nhật một chạm**. Không đổi cấu trúc dữ liệu. Chỉ đổi giao diện: `public_html/trial.js`, `public_html/style.css`, `public_html/dark.css`. Sau khi cập nhật, tải lại trang.
