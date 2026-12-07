@@ -1091,7 +1091,7 @@ function lookupRenewalNote(string $note,string $at): string {
 }
 function lookupFollowupList(PDO $db): array {
     $since=gmdate('Y-m-d\TH:i:s.000\Z',time()-200*86400);
-    return array_map(fn($r)=>[...$r,'id'=>(int)$r['id'],'family_id'=>(int)$r['family_id']],all($db,'SELECT id,family_id,due_on,action,until_on,acted_at,note,created_at FROM family_followups WHERE created_at>? ORDER BY id DESC LIMIT 2000',[$since]));
+    return array_map(fn($r)=>[...$r,'id'=>(int)$r['id'],'family_id'=>(int)$r['family_id']],all($db,'SELECT id,family_id,due_on,action,until_on,acted_at,note,created_at,hidden_at FROM family_followups WHERE created_at>? ORDER BY id DESC LIMIT 2000',[$since]));
 }
 // The time picked in the dialog, Vietnam time as the field sends it ("2026-12-04T10:13"); not after today.
 function lookupFollowupMoment(mixed $value): array {
@@ -1135,6 +1135,15 @@ function lookupOrderFollowups(PDO $db,array $d): array {
     logEntry($db,$reset?'Cá nhân: xếp '.count($ids).' Family cần xử lý về thứ tự ngày đến hạn':'Cá nhân: sắp xếp '.count($ids).' Family cần xử lý');
     return ['ok'=>true,'order'=>$next];
 }
+// Thống kê → Family đã xử lý (0.50.0), as hideHandled in lookup.js: Xóa takes a Gia hạn / Đổi Family off that list;
+// the row stays (its time is the "lúc 21:07" of the Family's ngày trial).
+function lookupHideHandled(PDO $db,int $id): array {
+    $row=one($db,"SELECT x.id,x.action,x.acted_at,x.note,f.name FROM family_followups x JOIN families f ON f.id=x.family_id WHERE x.id=? AND x.action IN ('renew','switch') AND x.hidden_at=''",[$id]);
+    if(!$row)fail('Không tìm thấy case đã xử lý này. Tải lại trang rồi thử lại.',404);
+    q($db,'UPDATE family_followups SET hidden_at=? WHERE id=?',[lookupNow(),$row['id']]);
+    logEntry($db,'Cá nhân: xóa khỏi Family đã xử lý: '.$row['name'].' ('.($row['action']==='renew'?'gia hạn':'đổi '.$row['note']).' lúc '.substr((string)$row['acted_at'],11,5).' '.lookupDmy(substr((string)$row['acted_at'],0,10)).')');
+    return ['ok'=>true,'id'=>(int)$row['id']];
+}
 function lookupUnholdFamily(PDO $db,int $id): array {
     $r=one($db,"SELECT x.id,f.name FROM family_followups x JOIN families f ON f.id=x.family_id WHERE x.id=? AND x.action='hold'",[$id]);if(!$r)fail('Không tìm thấy lượt hold này.',404);
     q($db,'DELETE FROM family_followups WHERE id=?',[$r['id']]);logEntry($db,"Cá nhân: bỏ hold {$r['name']}");
@@ -1162,6 +1171,7 @@ function lookupSwitchFamily(PDO $db,int $id,array $d): array {
 function lookupAdminRequest(PDO $db,string $route,string $method): void {
     if($route==='/api/family-followups'&&$method==='POST')reply(lookupHoldFamily($db,body()),201);
     if($route==='/api/family-followups/order'&&$method==='PATCH')reply(lookupOrderFollowups($db,body()));
+    if($method==='DELETE'&&preg_match('~^/api/family-followups/(\d+)/handled$~D',$route,$m))reply(lookupHideHandled($db,(int)$m[1]));
     if(preg_match('~^/api/family-followups/(\d+)$~D',$route,$p)&&$method==='DELETE')reply(lookupUnholdFamily($db,(int)$p[1]));
     if(preg_match('~^/api/families/(\d+)/renew$~D',$route,$p)&&$method==='POST')reply(lookupRenewFamily($db,(int)$p[1],body()));
     if(preg_match('~^/api/families/(\d+)/switch$~D',$route,$p)&&$method==='POST')reply(lookupSwitchFamily($db,(int)$p[1],body()));
@@ -1198,6 +1208,7 @@ function lookupAdminRequest(PDO $db,string $route,string $method): void {
 }
 function lookupAuditAction(string $method,string $route): string {
     if($route==='/api/family-followups/order')return 'Sắp xếp Family cần xử lý';
+    if(preg_match('~^/api/family-followups/\d+/handled$~D',$route))return 'Xóa case đã xử lý';
     if($route==='/api/family-followups')return 'Hold Family';
     if(preg_match('~^/api/family-followups/\d+$~D',$route))return 'Bỏ hold Family';
     if(preg_match('~^/api/families/\d+/renew$~D',$route))return 'Gia hạn Family';

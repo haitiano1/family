@@ -541,6 +541,10 @@ html:where([data-theme="dark"]).trial-focus .trial-focus-toggle { color: var(--b
 :where(html[data-theme="dark"]) .followup-group > summary { color: #9abdeb; }
 :where(html[data-theme="dark"]) .followup-group > summary::before { border-right: 2px solid currentColor; border-bottom: 2px solid currentColor; }
 :where(html[data-theme="dark"]) #modal-fields input[readonly] { color: var(--muted); background: var(--surface-soft); }
+:where(html[data-theme="dark"]) .handled-list { border-top: 1px solid var(--border); }
+:where(html[data-theme="dark"]) .handled-item { border-bottom: 1px solid var(--border); }
+:where(html[data-theme="dark"]) .icon-button.handled-delete { color: var(--muted); }
+:where(html[data-theme="dark"]) .icon-button.handled-delete:hover, :where(html[data-theme="dark"]) .icon-button.handled-delete:focus-visible { color: var(--red-fg); background: var(--red-soft); }
 :where(html[data-theme="dark"]) button.followup-grip { border: 0; color: #9aa8bb; background: transparent; box-shadow: none; }
 :where(html[data-theme="dark"]) .followup-grip-icon { color: #9aa8bb; }
 :where(html[data-theme="dark"]) button.followup-grip:hover, :where(html[data-theme="dark"]) button.followup-grip:focus-visible { color: var(--blue-fg); background: var(--blue-soft); }

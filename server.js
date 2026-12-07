@@ -158,6 +158,7 @@ async function handle(req, res) {
     if(req.method==='POST'&&url.pathname==='/api/family-followups')return send(res,201,lookup.holdFamily(await body(req)));
     if(req.method==='PATCH'&&url.pathname==='/api/family-followups/order')return send(res,200,lookup.orderFollowups(await body(req)));
     if(req.method==='DELETE'&&/^\/api\/family-followups\/\d+$/.test(url.pathname))return send(res,200,lookup.unholdFamily(Number(url.pathname.split('/')[3])));
+    if(req.method==='DELETE'&&/^\/api\/family-followups\/\d+\/handled$/.test(url.pathname))return send(res,200,lookup.hideHandled(Number(url.pathname.split('/')[3])));
     if(req.method==='POST'&&/^\/api\/families\/\d+\/renew$/.test(url.pathname))return send(res,200,lookup.renewFamily(Number(url.pathname.split('/')[3]),await body(req)));
     if(req.method==='POST'&&/^\/api\/families\/\d+\/switch$/.test(url.pathname))return send(res,200,lookup.switchFamily(Number(url.pathname.split('/')[3]),await body(req)));
     if(['PATCH','DELETE'].includes(req.method)&&/^\/api\/todos\/\d+$/.test(url.pathname)){const id=Number(url.pathname.split('/')[3]);return send(res,200,req.method==='PATCH'?lookup.saveTodo(id,await body(req)):lookup.deleteTodo(id));}
