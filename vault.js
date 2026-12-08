@@ -91,17 +91,33 @@ export function initVault(db,{fail,email,text,calendarDate,service,commonPasswor
   // Đưa về Kho does (a prepared Family of the Family's service), then the Family changes to it as Đổi Family does with
   // a prepared mail (switchFamily in lookup.js): its password, 2FA, mail khôi phục, Note and Ghi chú come along, and the
   // old mail, its Kho info and its note stay in the archived Family "… · Mail cũ". If any part fails, nothing changes.
+  // The old owner's Gmail and Kho info as a row of Nháp trial → Lưu trữ (0.51.0), before Đổi Family replaces them.
+  function keepOldOwner(familyId,replacement,at,key){
+    const f=one('SELECT f.id,f.name,a.email FROM families f JOIN accounts a ON a.id=f.manager_id WHERE f.id=?',familyId);if(!f)return;
+    const item=one('SELECT * FROM vault_items WHERE family_id=?',f.id);let fields={};if(item){try{fields=read(item,key);}catch{fields={};}}
+    const when=typeof at==='string'&&/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(at)?` lúc ${at.slice(11,16)} ${at.slice(8,10)}/${at.slice(5,7)}/${at.slice(0,4)}`:'';
+    const note=[fields.note,`Family ${f.name} đổi sang ${replacement}${when}`].filter(Boolean).join(' · ').slice(0,500);
+    trial.keep({id:Date.now()*1000+Math.floor(Math.random()*1000),email:f.email,password:String(fields.password||''),recovery:String(fields.recovery_email||''),secret:fields.totp&&typeof fields.totp==='object'?totpText(fields.totp,f.email):String(fields.totp||''),extras:[],status:'',status_at:'',note,hidden:false,kept_at:new Date().toISOString()},key);
+    auditLog(db,`Cá nhân: lưu ${f.email} vào Nháp trial → Lưu trữ (45 ngày)`);
+  }
+  // Đổi Family with the Kho open (0.51.0 also for a typed mail): item = a ✓ account of Nháp trial, or replacement_email.
   async function trialSwitch(data,key){
-    const raw=data?.item;if(!raw||typeof raw!=='object'||Array.isArray(raw))fail('Chọn tài khoản trong Nháp trial.');
+    const raw=data?.item,typed=data?.replacement_email;
+    if(raw!==undefined&&(!raw||typeof raw!=='object'||Array.isArray(raw)))fail('Chọn tài khoản trong Nháp trial.');
+    if(raw===undefined&&typeof typed!=='string')fail('Nhập mail chủ mới hoặc chọn tài khoản trong Nháp trial.');
     const family=Number.isSafeInteger(data.family_id)&&data.family_id>0?one("SELECT id,service FROM families WHERE id=? AND archived_at=''",data.family_id):null;
     if(!family)fail('Không tìm thấy Family đang hoạt động.',404);
     if(!switchFamily)fail('Chưa hỗ trợ đổi mail chủ.',501);
     return await mutate('Đổi Family',()=>{
-      const moved=moveTrial([raw],family.service,key);
-      if(moved.invalid.length)fail(moved.invalid[0].error);
-      const entry=moved.created[0]||moved.existing[0];
-      if(entry.archived)fail('Gmail này thuộc một Family đã lưu trữ. Khôi phục hoặc xóa hẳn Family đó trước.',409);
-      auditLog(db,`Cá nhân: lấy ${entry.email} từ Nháp trial cho Đổi Family`);
+      let entry={email:'',kept:false};
+      if(raw!==undefined){
+        const moved=moveTrial([raw],family.service,key);
+        if(moved.invalid.length)fail(moved.invalid[0].error);
+        entry=moved.created[0]||moved.existing[0];
+        if(entry.archived)fail('Gmail này thuộc một Family đã lưu trữ. Khôi phục hoặc xóa hẳn Family đó trước.',409);
+        auditLog(db,`Cá nhân: lấy ${entry.email} từ Nháp trial cho Đổi Family`);
+      }else entry.email=email(typed);
+      keepOldOwner(family.id,entry.email,data.at,key);
       const result=switchFamily(family.id,{at:data.at,invite_count:data.invite_count,expected_manager_email:data.expected_manager_email,expected_trial_date:data.expected_trial_date,replacement_email:entry.email});
       return {...result,email:entry.email,kept:entry.kept,note:one('SELECT note FROM families WHERE id=?',family.id).note};
     });

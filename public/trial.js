@@ -6,7 +6,21 @@
 // the Kho is open (same password as Kho tài khoản), and backups carry it encrypted. Before, it stayed in one browser.
 import { trialDoc, trialWrite, trialFlowDoc, trialRows, trialArchiveRows, trialStatus, trialMessage, trialOnChange, trialCheck, trialUnlock, trialLock,
   trialTouch, trialExpires, trialPending, trialLegacy, trialLegacyCount, trialToKho, TRIAL_MAX_EXTRAS, TRIAL_NOTE_MAX, TRIAL_ARCHIVE_MAX, TRIAL_DOC_MAX } from './trial-store.js';
-export const TRIAL_FLOWS = { mine: { name: 'Bên tôi', hint: 'Tài khoản trial tôi tự làm cho mình.' }, others: { name: 'Làm cho người khác', hint: 'Tài khoản người khác gửi nhờ làm.' } };
+export const TRIAL_FLOWS = { mine: { name: 'Bên tôi', hint: 'Tài khoản trial tôi tự làm cho mình.' }, others: { name: 'Làm cho người khác', hint: 'Tài khoản người khác gửi nhờ làm.' } , kept: { name: 'Lưu trữ', hint: 'Mail chủ cũ sau Đổi Family ở Family cần xử lý, đủ thông tin để dùng lại; mỗi mail giữ 45 ngày rồi tự mất (bấm Khôi phục để đưa về Bên tôi).' } };
+// Lưu trữ (0.51.0): a built-in flow the server fills itself: Đổi Family keeps the old owner's Gmail, password, 2FA,
+// mail khôi phục and Note there (vault.js keepOldOwner). Each row counts down 45 days from kept_at (HẾT HẠN), then
+// leaves for good; Khôi phục takes it to Bên tôi. Gia hạn puts nothing here.
+export const TRIAL_KEPT_FLOW = 'kept', TRIAL_KEEP_DAYS = 45;
+export function trialKeptLeft(row, today = trialDay(new Date().toISOString())) {
+  const since = trialDay(row.kept_at || ''); if (!since || !today) return TRIAL_KEEP_DAYS;
+  return TRIAL_KEEP_DAYS - Math.round((Date.parse(today + 'T12:00:00Z') - Date.parse(since + 'T12:00:00Z')) / 86400000);
+}
+// The rows still kept (a row without kept_at, pasted or from an older device, starts its 45 days now).
+export function trialKeptRows(rows, now = new Date().toISOString()) {
+  const today = trialDay(now); let changed = false;
+  const live = rows.map(row => { if (row.kept_at) return row; changed = true; return { ...row, kept_at: now }; }).filter(row => trialKeptLeft(row, today) > 0 || !(changed = true));
+  return { rows: live, changed };
+}
 const NAME_MAX = 40, HINT_MAX = 120;
 const LOCKED_SAVE = 'Kho đã khóa nên chưa lưu được. Mở khóa Kho rồi làm lại.';
 // Flows added with + Thêm luồng: key c + base-36 time (never "flows" or "archive", the other storage keys).
@@ -359,6 +373,12 @@ const keyShown = secret => /\s/.test(secret) ? secret : secret.replace(/(.{4})(?
 const copyCell = (value, label, extra = '', shown = value) => value
   ? `<button type="button" class="trial-cell${extra}" data-action="copy-info" data-copy="${escape(JSON.stringify(value))}" data-copy-label="${escape(label)}" title="Bấm để sao chép ${escape(label)}">${escape(shown)}</button>`
   : '<span class="trial-empty">—</span>';
+// HẾT HẠN: còn N ngày (from 45), amber from 14, red from 3.
+function keptCell(row) {
+  const left = trialKeptLeft(row), tone = left <= 3 ? 'is-soon' : left <= 14 ? 'is-near' : '';
+  return `<td class="trial-expire-cell"><span class="trial-expire ${tone}" title="Vào Lưu trữ ${dmyDay(trialDay(row.kept_at))}; tự mất sau ${TRIAL_KEEP_DAYS} ngày">${left <= 1 ? 'Còn 1 ngày' : `Còn ${left} ngày`}</span></td>`;
+}
+const dmyDay = day => day ? `${day.slice(8, 10)}/${day.slice(5, 7)}/${day.slice(0, 4)}` : '';
 function rowHtml(view, row, n, cols, now) {
   const code = row.secret ? totpCode(keyBytes(view, row.secret), now) : '';
   const picked = view.selected.has(row.id), classes = [row.status && 'is-' + row.status, picked && 'is-picked', view.lastCopied === row.id && 'is-copied'].filter(Boolean).join(' ');
@@ -367,9 +387,10 @@ function rowHtml(view, row, n, cols, now) {
     + (cols.recovery ? `<td class="trial-recovery">${copyCell(row.recovery, 'mail khôi phục')}</td>` : '')
     + (cols.secret ? `<td class="trial-key">${copyCell(row.secret, 'khóa 2FA', ' mono', keyShown(row.secret))}</td><td class="trial-code-cell">${code ? `<button type="button" class="trial-code" data-action="copy-info" data-copy="${escape(JSON.stringify(code))}" data-copy-label="mã 2FA" data-code-row="${row.id}" title="Bấm để sao chép mã 2FA">${codeText(code)}</button>` : '<span class="trial-empty">—</span>'}</td>` : '')
     + Array.from({ length: cols.extras }, (_, i) => `<td class="trial-extra">${copyCell(row.extras[i] || '', 'thông tin')}</td>`).join('')
+    + (cols.kept ? keptCell(row) : '')
     + `<td class="trial-state"><div><button type="button" class="trial-ok" data-trial-status="done" data-id="${row.id}" aria-pressed="${row.status === 'done'}" title="Đánh dấu xong" aria-label="Xong: ${escape(row.email)}">✓</button><button type="button" class="trial-bad" data-trial-status="error" data-id="${row.id}" aria-pressed="${row.status === 'error'}" title="Đánh dấu lỗi" aria-label="Lỗi: ${escape(row.email)}">✗</button><span class="trial-kho-slot">${khoHtml(row)}</span></div></td>`
     + `<td class="trial-note-cell"><input class="trial-note" data-id="${row.id}" value="${escape(row.note)}" maxlength="${NOTE_MAX}" placeholder="Ghi chú…" autocomplete="off" aria-label="Ghi chú: ${escape(row.email)}"></td>`
-    + `<td class="trial-actions"><div><button type="button" class="trial-mini" data-trial-edit="${row.id}" title="Sửa dòng" aria-label="Sửa dòng ${n}">✎</button><button type="button" class="trial-mini trial-delete" data-trial-delete="${row.id}" title="Xóa dòng">×</button></div></td></tr>`;
+    + `<td class="trial-actions"><div>${cols.kept ? `<button type="button" class="trial-mini trial-restore" data-trial-restore="${row.id}" title="Khôi phục: đưa về Bên tôi để dùng lại" aria-label="Khôi phục ${escape(row.email)} về Bên tôi">Khôi phục</button>` : ''}<button type="button" class="trial-mini" data-trial-edit="${row.id}" title="Sửa dòng" aria-label="Sửa dòng ${n}">✎</button><button type="button" class="trial-mini trial-delete" data-trial-delete="${row.id}" title="Xóa dòng">×</button></div></td></tr>`;
 }
 function filtersHtml(view) {
   const c = counts(sheetRows(view)), chip = (key, label) => `<button type="button" class="trial-chip${view.filter === key ? ' active' : ''}" data-trial-filter="${key}" aria-pressed="${view.filter === key}">${label} <b>${c[key]}</b></button>`;
@@ -512,8 +533,8 @@ if (typeof document !== 'undefined') {
 function areaHtml(view, now) {
   const rows = sheetRows(view);
   if (!rows.length) return `<div class="trial-blank"><strong>Bảng đang trống.</strong><span>Bấm vào ô Dán danh sách ở trên rồi dán danh sách vào ô, hoặc bấm Nhập file .txt.</span>${view.rows.length ? '<span>Các tài khoản đã làm vẫn nằm trong Thống kê theo ngày ở dưới.</span>' : ''}</div>`;
-  const cols = columnsOf(rows), list = visible(view);
-  const head = `<tr><th class="trial-num" data-col="num"><label class="trial-pick-label"><input type="checkbox" class="trial-pick-all" aria-label="Chọn tất cả dòng đang hiện"><span>#</span></label></th>${headCell('mail', 'GMAIL', 'trial-mail')}${headCell('password', 'MẬT KHẨU')}${cols.recovery ? headCell('recovery', 'MAIL KHÔI PHỤC') : ''}${cols.secret ? headCell('secret', 'KHÓA 2FA') + headCell('code', 'MÃ 2FA', 'trial-code-head', ' <span class="trial-ttl" aria-live="off"></span>') : ''}${Array.from({ length: cols.extras }, (_, i) => headCell(`extra${i + 1}`, `KHÁC ${i + 1}`)).join('')}${headCell('status', 'XONG/LỖI')}${headCell('note', 'GHI CHÚ')}<th data-col="actions"></th></tr>`;
+  const cols = { ...columnsOf(rows), kept: view.flow === TRIAL_KEPT_FLOW }, list = visible(view);
+  const head = `<tr><th class="trial-num" data-col="num"><label class="trial-pick-label"><input type="checkbox" class="trial-pick-all" aria-label="Chọn tất cả dòng đang hiện"><span>#</span></label></th>${headCell('mail', 'GMAIL', 'trial-mail')}${headCell('password', 'MẬT KHẨU')}${cols.recovery ? headCell('recovery', 'MAIL KHÔI PHỤC') : ''}${cols.secret ? headCell('secret', 'KHÓA 2FA') + headCell('code', 'MÃ 2FA', 'trial-code-head', ' <span class="trial-ttl" aria-live="off"></span>') : ''}${Array.from({ length: cols.extras }, (_, i) => headCell(`extra${i + 1}`, `KHÁC ${i + 1}`)).join('')}${cols.kept ? headCell('expires', 'HẾT HẠN') : ''}${headCell('status', 'XONG/LỖI')}${headCell('note', 'GHI CHÚ')}<th data-col="actions"></th></tr>`;
   const body = list.length ? list.map(({ row, n }) => rowHtml(view, row, n, cols, now)).join('') : `<tr><td class="trial-none" colspan="${6 + (cols.recovery ? 1 : 0) + (cols.secret ? 2 : 0) + cols.extras}">Không có dòng nào khớp.</td></tr>`;
   return `<div class="trial-sheet" tabindex="-1"><table class="trial-grid"><thead>${head}</thead><tbody>${body}</tbody></table></div>`;
 }
@@ -641,7 +662,8 @@ function bulk(view, action, button) {
   }
   if (action === 'move') {
     const to = button.dataset.to, name = trialFlows()[to]?.name; if (!name) return;
-    const result = trialMoveRows(view.rows, readRows(to), rows.map(r => r.id));
+    const result = trialMoveRows(view.rows, readRows(to), rows.map(r => r.id)), at = new Date().toISOString();
+    for (const row of result.moved) { if (to === TRIAL_KEPT_FLOW) row.kept_at = at; else delete row.kept_at; } // 45 days from now
     if (!result.moved.length) { view.ctx.toast(`Không chuyển được: ${result.skipped.length} Gmail này đã có ở «${name}».`, 8000); return; }
     // Both sheets are saved together, all or nothing.
     if (!writeStore(to, result.target)) { view.ctx.toast(LOCKED_SAVE, 10000); return; }
@@ -761,8 +783,21 @@ export function trialLinkSwitched(email, familyId, picked = null) {
   return linked;
 }
 
+// Khôi phục (Lưu trữ → Bên tôi): the account goes to the bottom of Bên tôi as a fresh row (Chưa làm), with its note.
+function restoreRow(view, id) {
+  const row = view.rows.find(r => r.id === id); if (!row) return;
+  const result = trialMoveRows(view.rows, readRows('mine'), [id]), name = trialFlows().mine.name;
+  if (!result.moved.length) { view.ctx.toast(`${row.email} đã có ở «${name}» nên vẫn để ở Lưu trữ.`, 7000); return; }
+  const day = dmyDay(trialDay(new Date().toISOString()));
+  for (const moved of result.moved) { delete moved.kept_at; Object.assign(moved, { status: '', status_at: '', note: [moved.note, `khôi phục từ Lưu trữ ${day}`].filter(Boolean).join(' · ').slice(0, NOTE_MAX) }); }
+  if (!writeStore('mine', result.target)) { view.ctx.toast(LOCKED_SAVE, 10000); return; }
+  view.rows = result.source; writeRows(view); view.selected.delete(id); renderArea(view);
+  view.ctx.toast(`Đã khôi phục ${row.email} về «${name}» (cuối danh sách).`, 6000);
+}
 function renderArea(view) {
   if (active !== view) return; // closed meanwhile (the Kho locked while a dialog was open)
+  // Lưu trữ: the rows past their 45 days leave for good (any device that opens it saves that).
+  if (view.flow === TRIAL_KEPT_FLOW) { const kept = trialKeptRows(view.rows); if (kept.changed) { view.rows = kept.rows; writeRows(view); } }
   const old = view.container.querySelector('.trial-sheet'), left = old?.scrollLeft || 0, top = old?.scrollTop || 0, now = Date.now();
   view.container.querySelector('.trial-filters').innerHTML = filtersHtml(view);
   const shown = new Set(visible(view).map(({ row }) => row.id)); view.selected = new Set([...view.selected].filter(id => shown.has(id)));
@@ -813,7 +848,7 @@ function addRows(view, text, source = 'dán') {
   const skipped = why('no-email'), duplicate = why('sheet') + why('stats') + why('repeat'), over = why('over'), added = [];
   if (!plan.add.length && !duplicate && !over) { view.ctx.toast(skipped ? `Không thấy Gmail trong ${skipped} dòng vừa ${source}. Mỗi dòng cần có một địa chỉ mail.` : 'Không có gì để thêm.', 7000); return false; }
   let next = Math.max(0, ...view.rows.map(r => r.id)) + 1;
-  for (const row of plan.add) { const fresh = { id: next++, ...row, status: '', status_at: '', note: '', hidden: false }; view.rows.push(fresh); added.push(fresh); }
+  for (const row of plan.add) { const fresh = { id: next++, ...row, status: '', status_at: '', note: '', hidden: false, ...(view.flow === TRIAL_KEPT_FLOW ? { kept_at: new Date().toISOString() } : {}) }; view.rows.push(fresh); added.push(fresh); }
   writeRows(view);
   if (added.length) { view.filter = 'all'; view.search = ''; const search = view.container.querySelector('#trial-search'); if (search) search.value = ''; }
   renderArea(view);
@@ -1083,6 +1118,7 @@ export function mountTrial(container, ctx, flow = '') {
     const dropOk = event.target.closest('[data-trial-drop-done]'); if (dropOk) return dropDone(view, dropOk.dataset.trialDropDone);
     const remove = event.target.closest('[data-trial-delete]'); if (remove) return deleteRow(view, Number(remove.dataset.trialDelete), remove);
     const edit = event.target.closest('[data-trial-edit]'); if (edit) return editRow(view, Number(edit.dataset.trialEdit));
+    const restore = event.target.closest('[data-trial-restore]'); if (restore) return restoreRow(view, Number(restore.dataset.trialRestore));
     const filter = event.target.closest('[data-trial-filter]'); if (filter) { view.filter = filter.dataset.trialFilter; view.selected.clear(); renderArea(view); return; }
     if (event.target.closest('[data-trial-focus]')) return setFocus(!focusMode);
     const act = event.target.closest('[data-trial-act]')?.dataset.trialAct;
