@@ -13,7 +13,7 @@ export const TRIAL_LEGACY = 'fam-trial-v1';
 export const TRIAL_DOC_MAX = 4 * 1024 * 1024;
 export const TRIAL_MAX_EXTRAS = 6, TRIAL_NOTE_MAX = 500, TRIAL_ARCHIVE_MAX = 5000;
 export const trialFlowDoc = key => 'flow:' + key;
-const DOC_NAME = /^(flows|archive|flow:[a-z][a-z0-9]{1,23})$/, CUSTOM_KEY = /^c[a-z0-9]{6,20}$/, BUILT_IN = ['mine', 'others'];
+const DOC_NAME = /^(flows|archive|flow:[a-z][a-z0-9]{1,23})$/, CUSTOM_KEY = /^c[a-z0-9]{6,20}$/, BUILT_IN = ['mine', 'others', 'kept'];
 const LOCKED_TEXT = 'Kho đã tự khóa. Nhập mật khẩu Kho để mở lại Nháp trial.';
 const PULL_EVERY = 15000, RETRY_AFTER = 8000, BATCH_BYTES = 6 * 1024 * 1024, BATCH_DOCS = 30;
 
@@ -26,13 +26,14 @@ export function trialRow(r) {
   return { id: r.id, email: r.email, password: String(r.password ?? ''), recovery: String(r.recovery ?? ''), secret: String(r.secret ?? ''),
     extras: Array.isArray(r.extras) ? r.extras.map(String).slice(0, TRIAL_MAX_EXTRAS) : [], status, status_at: status && typeof r.status_at === 'string' ? r.status_at : '',
     note: String(r.note ?? '').slice(0, TRIAL_NOTE_MAX), hidden: !!status && r.hidden === true,
-    ...(Number.isSafeInteger(r.family_id) && r.family_id > 0 ? { family_id: r.family_id, kho_at: typeof r.kho_at === 'string' ? r.kho_at : '' } : {}) };
+    ...(Number.isSafeInteger(r.family_id) && r.family_id > 0 ? { family_id: r.family_id, kho_at: typeof r.kho_at === 'string' ? r.kho_at : '' } : {}),
+    ...(typeof r.kept_at === 'string' && r.kept_at ? { kept_at: r.kept_at } : {}) }; // kept_at: since when in Lưu trữ (0.51.0)
 }
 export const trialRows = list => Array.isArray(list) ? list.map(trialRow).filter(Boolean) : [];
 export const trialArchiveRows = list => Array.isArray(list) ? list.filter(r => r && typeof r.email === 'string' && Number.isSafeInteger(r.aid) && typeof r.flow === 'string') : [];
 
 // ---------- Merging what two devices did (pure) ----------
-const ROW_FIELDS = ['email', 'password', 'recovery', 'secret', 'extras', 'status', 'status_at', 'note', 'hidden', 'family_id', 'kho_at'];
+const ROW_FIELDS = ['email', 'password', 'recovery', 'secret', 'extras', 'status', 'status_at', 'note', 'hidden', 'family_id', 'kho_at', 'kept_at'];
 const ARCHIVE_FIELDS = ['flow', 'flow_name', 'archived_at', 'email', 'password', 'recovery', 'secret', 'extras', 'status', 'status_at', 'note', 'family_id', 'kho_at'];
 const same = (a, b) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
 const unchanged = (a, b, fields) => fields.every(f => same(a[f], b[f]));

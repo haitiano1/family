@@ -161,16 +161,46 @@ function vaultTrialToKho(PDO $db,string $key,array $d): array {
 // as Đổi Family does with a prepared mail (lookupSwitchFamily): its password, 2FA, mail khôi phục, Note and Ghi chú come
 // along, and the old mail, its Kho info and its note stay in the archived Family "… · Mail cũ". If any part fails,
 // nothing changes.
+// Nháp trial → Lưu trữ (0.51.0), as keep in vault-trial.js: the old owner's account becomes a row of the built-in flow
+// "kept" (the one document the server writes itself, with the key it holds while the Kho is open), in the same step as
+// Đổi Family. The same Gmail already there is replaced (its 45 days start again).
+function vaultTrialKeep(PDO $db,string $key,array $row): void {
+    // Objects, not arrays: the browser's {} must stay {} (an empty PHP array would come back as []).
+    $name='flow:kept';$saved=one($db,'SELECT name,version,payload FROM vault_trial WHERE name=?',[$name]);$doc=null;
+    if($saved){try{$doc=json_decode(vaultTrialOpen($saved,$key),false,512,JSON_THROW_ON_ERROR);}catch(Throwable){$doc=null;}}
+    if(!($doc instanceof stdClass))$doc=new stdClass();
+    $rows=array_values(array_filter(is_array($doc->rows??null)?$doc->rows:[],fn($r)=>$r instanceof stdClass&&strtolower((string)($r->email??''))!==strtolower($row['email'])));
+    $doc->rows=[...$rows,(object)$row];$text=json_encode($doc,JSON_UNESCAPED_UNICODE|JSON_UNESCAPED_SLASHES|JSON_THROW_ON_ERROR);$now=gmdate('Y-m-d\TH:i:s.v\Z');
+    if(strlen($text)>4*1024*1024)fail('Luồng Lưu trữ của Nháp trial đã đầy. Xóa bớt dòng cũ rồi thử lại.',413);
+    if($saved)q($db,'UPDATE vault_trial SET payload=?,version=version+1,updated_at=? WHERE name=?',[vaultTrialSeal($text,$key,$name),$now,$name]);
+    else q($db,'INSERT INTO vault_trial(name,version,payload,updated_at) VALUES (?,1,?,?)',[$name,vaultTrialSeal($text,$key,$name),$now]);
+}
+// The old owner's Gmail and Kho info as a row of Nháp trial → Lưu trữ, before Đổi Family replaces them.
+function vaultKeepOldOwner(PDO $db,string $key,int $familyId,string $replacement,mixed $at): void {
+    $f=one($db,'SELECT f.id,f.name,a.email FROM families f JOIN accounts a ON a.id=f.manager_id WHERE f.id=?',[$familyId]);if(!$f)return;
+    $item=one($db,'SELECT * FROM vault_items WHERE family_id=?',[$f['id']]);$fields=[];if($item){try{$fields=vaultRead($item,$key);}catch(Throwable){$fields=[];}}
+    $when=is_string($at)&&preg_match('/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/',$at)?' lúc '.substr($at,11,5).' '.substr($at,8,2).'/'.substr($at,5,2).'/'.substr($at,0,4):'';
+    $note=mb_substr(implode(' · ',array_filter([(string)($fields['note']??''),'Family '.$f['name'].' đổi sang '.$replacement.$when],fn($s)=>$s!=='')),0,500);
+    vaultTrialKeep($db,$key,['id'=>(int)(microtime(true)*1000)*1000+random_int(0,999),'email'=>(string)$f['email'],'password'=>(string)($fields['password']??''),'recovery'=>(string)($fields['recovery_email']??''),'secret'=>is_array($fields['totp']??null)?vaultTotpText($fields['totp'],(string)$f['email']):(string)($fields['totp']??''),'extras'=>[],'status'=>'','status_at'=>'','note'=>$note,'hidden'=>false,'kept_at'=>gmdate('Y-m-d\TH:i:s.v\Z')]);
+    logEntry($db,'Cá nhân: lưu '.$f['email'].' vào Nháp trial → Lưu trữ (45 ngày)');
+}
+// Đổi Family with the Kho open (0.51.0 also for a typed mail): item = a ✓ account of Nháp trial, or replacement_email.
 function vaultTrialSwitch(PDO $db,string $key,array $d): array {
-    $raw=$d['item']??null;if(!is_array($raw)||array_is_list($raw))fail('Chọn tài khoản trong Nháp trial.');
+    $raw=$d['item']??null;$typed=$d['replacement_email']??null;
+    if(array_key_exists('item',$d)&&(!is_array($raw)||array_is_list($raw)))fail('Chọn tài khoản trong Nháp trial.');
+    if(!array_key_exists('item',$d)&&!is_string($typed))fail('Nhập mail chủ mới hoặc chọn tài khoản trong Nháp trial.');
     $id=$d['family_id']??null;$family=is_int($id)&&$id>0?one($db,"SELECT id,service FROM families WHERE id=? AND archived_at=''",[$id]):false;
     if(!$family)fail('Không tìm thấy Family đang hoạt động.',404);
-    return vaultMutation($db,'Đổi Family',function()use($db,$key,$d,$raw,$family){
-        $r=vaultTrialMove($db,$key,[$raw],(string)$family['service']);
-        if($r['invalid'])fail($r['invalid'][0]['error']);
-        $entry=$r['created'][0]??$r['existing'][0];
-        if($entry['archived'])fail('Gmail này thuộc một Family đã lưu trữ. Khôi phục hoặc xóa hẳn Family đó trước.',409);
-        logEntry($db,"Cá nhân: lấy {$entry['email']} từ Nháp trial cho Đổi Family");
+    return vaultMutation($db,'Đổi Family',function()use($db,$key,$d,$raw,$typed,$family){
+        $entry=['email'=>'','kept'=>false];
+        if(array_key_exists('item',$d)){
+            $r=vaultTrialMove($db,$key,[$raw],(string)$family['service']);
+            if($r['invalid'])fail($r['invalid'][0]['error']);
+            $entry=$r['created'][0]??$r['existing'][0];
+            if($entry['archived'])fail('Gmail này thuộc một Family đã lưu trữ. Khôi phục hoặc xóa hẳn Family đó trước.',409);
+            logEntry($db,"Cá nhân: lấy {$entry['email']} từ Nháp trial cho Đổi Family");
+        }else $entry['email']=email($typed);
+        vaultKeepOldOwner($db,$key,(int)$family['id'],$entry['email'],$d['at']??null);
         $result=lookupSwitchFamily($db,(int)$family['id'],['at'=>$d['at']??null,'invite_count'=>$d['invite_count']??0,'expected_manager_email'=>$d['expected_manager_email']??null,'expected_trial_date'=>$d['expected_trial_date']??null,'replacement_email'=>$entry['email']]);
         return [...$result,'email'=>$entry['email'],'kept'=>$entry['kept'],'note'=>(string)one($db,'SELECT note FROM families WHERE id=?',[$family['id']])['note']];
     });

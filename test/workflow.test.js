@@ -854,6 +854,9 @@ test('Node Đổi Family từ Nháp trial: the ✓ account, its Kho info and its
  assert.equal(await snapshot(),before,'nothing changed');assert.equal((await a('journal')).total,journal);
  const done=await switchTo(item);
  assert.deepEqual([done.ok,done.reused,done.trial_date,done.email,done.kept,done.waiting_customers,done.note],[true,true,day(-1),'trial.new@example.com',false,1,'trial 21h07\nKhách VIP']);
+ // Lưu trữ (0.51.0): the old owner's account is now a row of Nháp trial → Lưu trữ, with its Kho info.
+ const keptRows=async()=>JSON.parse((await v('vault/trial/sync','POST',{versions:{}})).docs['flow:kept']?.text||'{"rows":[]}').rows;
+ {const kept=await keptRows();assert.equal(kept.length,1);assert.deepEqual([kept[0].email,kept[0].password,kept[0].status,kept[0].note],['owner05@example.com','Old-owner-pass','','Kho cũ · Family Family 05 đổi sang trial.new@example.com lúc 21:07 '+[day(-1).slice(8,10),day(-1).slice(5,7),day(-1).slice(0,4)].join('/')]);assert.ok(Number.isSafeInteger(kept[0].id)&&kept[0].kept_at);assert.equal(kept[0].secret,'');}
  const state=await a('state'),after=state.families.find(x=>x.id===fam.id),old=state.archived_families.find(x=>x.manager_email==='owner05@example.com');
  assert.deepEqual([after.name,after.manager_email,after.trial_date,after.service,after.note,after.kho_note],['Family 05','trial.new@example.com',day(-1),'google_one','trial 21h07\nKhách VIP','trial 21h07 · ghi chú phụ']);
  assert.deepEqual([old.name,old.trial_date,old.note],['Family 05 · Mail cũ',trial,oldNote],'the old mail keeps its note in the archived Family');
@@ -870,6 +873,11 @@ test('Node Đổi Family từ Nháp trial: the ✓ account, its Kho info and its
  const seven=await v('vault/trial/switch','POST',{family_id:named.id,at:day(-1)+'T08:00',invite_count:0,expected_manager_email:'owner07@example.com',expected_trial_date:trial,item:{...item,email:'Trial.Seven@Example.com',trial_date:day(-1)}});
  const renamed=await a('state');assert.equal(seven.name,'trial.seven@example.com');assert.equal(done.name,'Family 05');
  assert.deepEqual([renamed.families.find(x=>x.id===named.id).name,renamed.archived_families.find(x=>x.manager_email==='owner07@example.com').name],['trial.seven@example.com','owner07@example.com · Mail cũ']);
+ // A typed mail through the Kho (0.51.0): the old owner (no Kho info) joins Lưu trữ too.
+ const eight=await a('families','POST',{name:'Family 08',manager_email:'owner08@example.com',trial_date:trial},201);
+ const typed=await v('vault/trial/switch','POST',{family_id:eight.id,at:day(-1)+'T09:30',invite_count:0,expected_manager_email:'owner08@example.com',expected_trial_date:trial,replacement_email:'Typed.New@Example.com'});
+ assert.equal(typed.email,'typed.new@example.com');{const kept=await keptRows();assert.deepEqual(kept.map(r=>[r.email,r.password]).sort(),[['owner05@example.com','Old-owner-pass'],['owner07@example.com',''],['owner08@example.com','']]);}
+ await v('vault/trial/switch','POST',{family_id:eight.id,at:day(-1)+'T09:30',invite_count:0,expected_manager_email:'typed.new@example.com',expected_trial_date:day(-1)},400);
  // The account now owns a Family with customers: it cannot take a second one.
  const other=await a('families','POST',{name:'Family 06',manager_email:'owner06@example.com',trial_date:trial},201);
  await v('vault/trial/switch','POST',{family_id:other.id,at:day(0)+'T08:00',invite_count:0,expected_manager_email:'owner06@example.com',expected_trial_date:trial,item},409);

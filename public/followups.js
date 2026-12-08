@@ -111,14 +111,19 @@ function change(ctx, f) {
       const picked = trialSwitchPick(data.trial_pick);
       if (!picked) throw Error('Tài khoản Nháp trial vừa thay đổi hoặc Kho vừa khóa. Chọn lại tài khoản.');
       const result = await trialSwitch({ family_id: f.id, ...base, item: trialKhoItem(picked.row) });
-      trialLinkSwitched(result.email, f.id, { flow: picked.flow, id: picked.row.id }); queueSheetSync();
-      ctx.toast(`Đã đổi ${f.name} sang ${result.email} từ Nháp trial${renamed(result)}, ngày trial ${dmy(result.trial_date)}. Kho đã có mật khẩu, 2FA, mail khôi phục và Note của mail mới${result.note ? `; ghi chú Family: ${result.note.split('\n')[0]}` : ''}. Mail cũ giữ trong Family lưu trữ.${waiting(result)}`, 9000);
+      trialLinkSwitched(result.email, f.id, { flow: picked.flow, id: picked.row.id }); trialTouch(true); queueSheetSync();
+      ctx.toast(`Đã đổi ${f.name} sang ${result.email} từ Nháp trial${renamed(result)}, ngày trial ${dmy(result.trial_date)}. Kho đã có mật khẩu, 2FA, mail khôi phục và Note của mail mới${result.note ? `; ghi chú Family: ${result.note.split('\n')[0]}` : ''}. Mail cũ ${f.manager_email} đã vào Nháp trial → Lưu trữ (giữ 45 ngày).${waiting(result)}`, 9000);
       if (result.invite_mails?.mails?.length) return { after: () => showInviteMails(ctx, result.invite_mails) };
       return;
     }
-    const result = await ctx.post(`families/${f.id}/switch`, { replacement_email: data.replacement_email, ...base }), mail = String(data.replacement_email).trim().toLowerCase();
+    // With a Kho, Đổi Family goes through it (0.51.0) so the old owner's account is kept in Nháp trial → Lưu trữ.
+    const mail = String(data.replacement_email).trim().toLowerCase(), kho = trialStatus();
+    if (kho === 'failed') throw Error(trialMessage() || 'Chưa đọc được Kho. Tải lại trang rồi thử lại.');
+    if (kho !== 'ready' && kho !== 'unconfigured') throw Error('Mở Kho trước (ô mật khẩu Kho ở trên) để lưu mail cũ vào Nháp trial → Lưu trữ, rồi bấm Đổi Family.');
+    const result = kho === 'ready' ? await trialSwitch({ family_id: f.id, replacement_email: mail, ...base }) : await ctx.post(`families/${f.id}/switch`, { replacement_email: data.replacement_email, ...base });
     if (result.reused) trialLinkSwitched(mail, f.id);
-    ctx.toast(`Đã đổi ${f.name} sang ${mail}${renamed(result)}, ngày trial ${dmy(result.trial_date)}.${waiting(result)}`, 7000);
+    if (kho === 'ready') { trialTouch(true); queueSheetSync(); }
+    ctx.toast(`Đã đổi ${f.name} sang ${mail}${renamed(result)}, ngày trial ${dmy(result.trial_date)}.${kho === 'ready' ? ` Mail cũ ${f.manager_email} đã vào Nháp trial → Lưu trữ (giữ 45 ngày).` : ''}${waiting(result)}`, 8000);
     if (result.invite_mails?.mails?.length) return { after: () => showInviteMails(ctx, result.invite_mails) };
   }, 'Đổi Family');
   watchMoment(day => `Ngày trial mới của Family: ${dmy(day)}; lần đến hạn tiếp theo ${dmy(familyDue(day))}.`);
@@ -129,15 +134,17 @@ function change(ctx, f) {
 }
 // What Đổi Family does, under the fields: the name (follows the new mail when it was the old one), the customers, the
 // Kho info (empty for a typed mail, the account's own for one from Nháp trial).
+// Lưu trữ (0.51.0): with a Kho, the old owner's account is kept in Nháp trial → Lưu trữ for 45 days.
+const keptNote = f => trialStatus() === 'unconfigured' ? '' : ` Mail cũ ${f.manager_email} cùng mật khẩu, 2FA, mail khôi phục và Note vào Nháp trial → Lưu trữ, giữ 45 ngày${trialStatus() === 'ready' ? '' : ' (cần mở Kho ở trên trước khi bấm Đổi Family)'}.`;
 function switchNote(ctx, f, row, typed = '') {
   const customers = (ctx.state.members || []).filter(m => m.family_id === f.id && m.membership_status !== 'invited').length;
   const guests = customers ? `${customers} khách; khách nhận link vào nhóm mới khi tra cứu Gmail` : '';
   const named = familyNamedAfter(f.name, f.manager_email), mail = String(row ? row.email : typed).trim().toLowerCase();
   const stay = (named ? `Tên Family đổi theo mail chủ mới${/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(mail) ? ` thành «${familyNameForOwner(f.name, f.manager_email, mail)}»` : ''}${guests ? `; giữ nguyên ${guests}` : ''}.`
     : `Family giữ nguyên tên${guests ? ` và ${guests}` : ''}.`) + ' Link và mail mời của chủ cũ được bỏ.';
-  if (!row) return `${stay} Trong Kho, Family hiện mail mới và ngày trial mới; mật khẩu, 2FA, mail khôi phục và Note để trống để bạn tự nhập.`;
+  if (!row) return `${stay} Trong Kho, Family hiện mail mới và ngày trial mới; mật khẩu, 2FA, mail khôi phục và Note để trống để bạn tự nhập.${keptNote(f)}`;
   const note = row.note.trim();
-  return `${stay} Trong Kho, Family nhận mật khẩu, 2FA, mail khôi phục và Note của tài khoản này${note ? `; ghi chú «${note}» thành ghi chú Family` : ''}. Mail cũ cùng thông tin Kho và ghi chú cũ được giữ trong Family lưu trữ «${f.name} · Mail cũ».`;
+  return `${stay} Trong Kho, Family nhận mật khẩu, 2FA, mail khôi phục và Note của tài khoản này${note ? `; ghi chú «${note}» thành ghi chú Family` : ''}. Mail cũ cùng thông tin Kho và ghi chú cũ được giữ trong Family lưu trữ «${f.name} · Mail cũ».${keptNote(f)}`;
 }
 
 // ---------- Đổi Family: Lấy từ Nháp trial (0.47.0) ----------

@@ -3,7 +3,8 @@
 // AES-256-GCM as the Kho records), so the computer and the phone see the same data once the Kho is open, and it is
 // part of backups in encrypted form. Every document has a version: a save names the version it started from and
 // nothing is written when another device saved in between; the browser then merges both and saves again.
-// The server never reads the documents: it checks they are JSON objects of a sane size and stores them as given.
+// The server does not read the documents (it checks they are JSON objects of a sane size and stores them as given),
+// with one exception: Đổi Family adds the old owner's account to the built-in flow Lưu trữ itself (keep, 0.51.0).
 import {seal,open,TRIAL_DOC,TRIAL_DOC_MAX} from './vault-crypto.js';
 export const TRIAL_DOCS_MAX=60, TRIAL_BATCH_MAX=30;
 const aad=name=>'family-vault-trial-v1:'+name;
@@ -29,6 +30,18 @@ export function initVaultTrial(db,{fail}){
     for(const row of db.prepare('SELECT name,version,payload FROM vault_trial ORDER BY id').all()){present.add(row.name);if(versions.get(row.name)!==row.version)docs[row.name]={version:row.version,text:read(row,key)};}
     return {docs,deleted:known.filter(([name,version])=>version>0&&!present.has(name)).map(([name])=>name)};
   }
+  // Nháp trial → Lưu trữ (0.51.0): Đổi Family keeps the old owner's account as a row of the built-in flow "kept", with
+  // the key the server holds while the Kho is open, in the same step as the switch. The same Gmail already there is
+  // replaced (its 45 days start again). Browsers merge the new version like any other save from another device.
+  function keep(row,key){
+    const name='flow:kept',saved=one('SELECT name,version,payload FROM vault_trial WHERE name=?',name);
+    let doc={};if(saved){try{doc=JSON.parse(read(saved,key));}catch{doc={};}}if(!plain(doc))doc={};
+    const rows=(Array.isArray(doc.rows)?doc.rows:[]).filter(r=>String(r?.email||'').toLowerCase()!==row.email.toLowerCase());
+    const text=JSON.stringify({...doc,rows:[...rows,row]}),now=new Date().toISOString();
+    if(Buffer.byteLength(text)>TRIAL_DOC_MAX)fail('Luồng Lưu trữ của Nháp trial đã đầy. Xóa bớt dòng cũ rồi thử lại.',413);
+    if(saved)run('UPDATE vault_trial SET payload=?,version=version+1,updated_at=? WHERE name=?',trialSeal(text,key,name),now,name);
+    else run('INSERT INTO vault_trial(name,version,payload,updated_at) VALUES (?,1,?,?)',name,trialSeal(text,key,name),now);
+  }
   // All documents of one save are written together or not at all: a move between flows never duplicates or loses rows.
   function save(data,key){
     if(!plain(data.docs))invalid();const entries=Object.entries(data.docs);
@@ -51,5 +64,5 @@ export function initVaultTrial(db,{fail}){
       db.exec('RELEASE vault_trial_save');return {ok:true,versions};
     }catch(error){try{db.exec('ROLLBACK TO vault_trial_save; RELEASE vault_trial_save');}catch{}throw error;}
   }
-  return {sync,save};
+  return {sync,save,keep};
 }

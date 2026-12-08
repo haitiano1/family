@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { randomBytes } from 'node:crypto';
-import { parseTrialText, trialImportPlan, secretKey, totpCode, trialDays, trialGroupText, trialDay, trialMoveRows, trialFlowsFrom, trialSlug, trialKhoItem, trialSwitchRows, trialSwitchLabel, TRIAL_CUSTOM_MAX, TRIAL_SWITCH_DAYS, TRIAL_SWITCH_FLOW } from '../public/trial.js';
+import { parseTrialText, trialImportPlan, secretKey, totpCode, trialDays, trialGroupText, trialDay, trialMoveRows, trialFlowsFrom, trialSlug, trialKhoItem, trialSwitchRows, trialSwitchLabel, TRIAL_CUSTOM_MAX, TRIAL_SWITCH_DAYS, TRIAL_SWITCH_FLOW, TRIAL_KEPT_FLOW, TRIAL_KEEP_DAYS, trialKeptLeft, trialKeptRows, TRIAL_FLOWS } from '../public/trial.js';
 import { trialRows } from '../public/trial-store.js';
 import { normalizeTotp } from '../vault-crypto.js';
 import { totp } from '../vault-crypto.js';
@@ -106,7 +106,7 @@ test('Nháp trial moves picked accounts to the bottom of the other flow, keeping
 // Luồng: the two built-in flows (renamed in 0.34.0 or not) come first, then flows added with + Thêm luồng.
 test('Nháp trial lists built-in flows, then added flows in the order made', () => {
   const plain = trialFlowsFrom({});
-  assert.deepEqual(Object.keys(plain), ['mine', 'others']);
+  assert.deepEqual(Object.keys(plain), ['mine', 'others', 'kept']);
   assert.equal(plain.mine.name, 'Bên tôi');
   assert.equal(plain.constructor, undefined, 'a key from the address bar is never a flow by accident');
   // 0.34.0 kept only renamed built-in flows here, in the same shape.
@@ -119,9 +119,9 @@ test('Nháp trial lists built-in flows, then added flows in the order made', () 
     cmb2x9k2cd: { name: '   ', custom: true, at: 30 }, cmb2x9k3ef: { name: 'no marker', at: 40 }
   });
   assert.deepEqual(Object.entries(flows).map(([key, f]) => [key, f.name, f.custom]), [
-    ['mine', 'Bên tôi', false], ['others', 'Làm cho người khác', false], ['cmb2x9k0zz', 'Khách lẻ', true], ['cmb2x9k1ab', 'Làm cho CTV', true]]);
+    ['mine', 'Bên tôi', false], ['others', 'Làm cho người khác', false], ['kept', 'Lưu trữ', false], ['cmb2x9k0zz', 'Khách lẻ', true], ['cmb2x9k1ab', 'Làm cho CTV', true]]);
   const many = Object.fromEntries(Array.from({ length: TRIAL_CUSTOM_MAX + 3 }, (_, i) => ['cflow' + String(i).padStart(3, '0'), { name: 'Luồng ' + i, custom: true, at: i }]));
-  assert.equal(Object.keys(trialFlowsFrom(many)).length, 2 + TRIAL_CUSTOM_MAX);
+  assert.equal(Object.keys(trialFlowsFrom(many)).length, 3 + TRIAL_CUSTOM_MAX);
 });
 
 test('Nháp trial names export files after the flow', () => {
@@ -176,4 +176,14 @@ test('Đổi Family lists the ✓ accounts of the last month that no Family with
   assert.deepEqual(trialSwitchRows(flows, { family, families, members, today: '2026-12-05' })[0].rows.map(r => r.id), [2, 6, 1, 9], '04/11 is still within a month of 05/12');
   assert.equal(trialSwitchLabel(flows[0].rows[1]), 'moi.nhat@gmail.com · ✓ 21:07 05/12 · trial 21h07');
   assert.equal(trialSwitchLabel(row(1, 'a@gmail.com', 'x')), 'a@gmail.com');
+});
+
+test('Lưu trữ counts 45 days down from kept_at, then the row leaves', () => {
+  const at = '2026-12-01T03:00:00.000Z'; // 10:00 on 01/12 in Vietnam
+  assert.deepEqual([TRIAL_KEPT_FLOW, TRIAL_KEEP_DAYS, TRIAL_FLOWS.kept.name], ['kept', 45, 'Lưu trữ']);
+  assert.deepEqual(['2026-12-01', '2026-12-02', '2027-01-14', '2027-01-15'].map(day => trialKeptLeft({ kept_at: at }, day)), [45, 44, 1, 0]);
+  const { rows, changed } = trialKeptRows([{ id: 1, kept_at: at }, { id: 2, kept_at: '2026-10-01T03:00:00.000Z' }, { id: 3 }], '2026-12-02T03:00:00.000Z');
+  assert.ok(changed); assert.deepEqual(rows.map(r => [r.id, r.kept_at]), [[1, at], [3, '2026-12-02T03:00:00.000Z']], 'past 45 days gone; no kept_at starts now');
+  assert.equal(trialKeptRows([{ id: 1, kept_at: at }], '2026-12-02T03:00:00.000Z').changed, false);
+  assert.equal(trialRows([{ id: 1, email: 'a@b.co', kept_at: at }])[0].kept_at, at, 'kept_at survives the store');
 });

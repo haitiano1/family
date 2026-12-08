@@ -351,6 +351,10 @@
 :where(html[data-theme="dark"]) .trial-chip:hover { border-color: #3e516b; }
 :where(html[data-theme="dark"]) .trial-chip.active { background: #1d4ed8; border-color: #8badf3; color: #ffffff; }
 :where(html[data-theme="dark"]) .trial-chip:focus-visible { outline: 3px solid #84a9ff; }
+:where(html[data-theme="dark"]) .trial-expire { background: var(--green-soft); color: var(--green); }
+:where(html[data-theme="dark"]) .trial-expire.is-near { background: var(--amber-soft); color: var(--amber); }
+:where(html[data-theme="dark"]) .trial-expire.is-soon { background: var(--red-soft); color: var(--red-fg); }
+:where(html[data-theme="dark"]) button.trial-mini.trial-restore { color: var(--blue-fg); }
 :where(html[data-theme="dark"]) .icon-button.trial-focus-toggle { border: 1px solid var(--border); background: var(--surface); color: var(--muted); }
 :where(html[data-theme="dark"]) .icon-button.trial-focus-toggle:hover, :where(html[data-theme="dark"]) .icon-button.trial-focus-toggle:focus-visible { color: var(--blue-fg); border-color: var(--blue-fg); }
 :where(html[data-theme="dark"]) .trial-focus-toggle svg { fill: none; stroke: currentColor; }
