@@ -1,9 +1,11 @@
-**Thống kê → Family đã xử lý:** xem lại bạn đã xử lý từng Family ra sao.
+**Nháp trial: luồng Lưu trữ cho mail chủ cũ.**
 
-- Trang **Thống kê** có thêm mục **Family đã xử lý**. Mục này liệt kê các lần **Gia hạn** và **Đổi Family** bạn đã làm ở Family cần xử lý, mới nhất trước, gom theo ngày (Hôm nay, Hôm qua…) kèm số gia hạn và số đổi Family.
-- **Gia hạn:** ghi rõ gia hạn lúc mấy giờ, ngày nào, ngày trial mới và ngày đến hạn tiếp theo.
-- **Đổi Family:** ghi rõ đổi lúc mấy giờ, từ mail chủ nào sang mail chủ nào.
-- Mục này dùng chung bộ lọc tháng và ô tìm kiếm của trang Thống kê. Có thể tìm theo tên Family hoặc mail.
-- Nút **×** xóa một case khỏi danh sách. Family không bị thay đổi gì, và giờ «lúc …» của ngày trial vẫn hiện ở trang Family và ở Family cần xử lý tháng sau.
+- Nháp trial có thêm luồng cố định **Lưu trữ**, cạnh Bên tôi và Làm cho người khác. Luồng này không xóa được.
+- Mỗi lần **Đổi Family** ở Family cần xử lý (gõ mail mới hay lấy từ Nháp trial), **mail chủ cũ** tự vào Lưu trữ cùng mật khẩu, 2FA, mail khôi phục và Note đang có trong Kho. Ghi chú của dòng ghi rõ Family nào, đổi sang mail nào, lúc mấy giờ.
+- **Gia hạn** thì không có gì vào Lưu trữ.
+- Bảng Lưu trữ giống Bên tôi (mã 2FA chạy, ✓ ✗, ghi chú, sửa, xóa), thêm cột **HẾT HẠN**: «Còn 45 ngày», mỗi ngày giảm 1. Còn từ 14 ngày trở xuống thì chữ màu vàng, từ 3 ngày trở xuống thì màu đỏ. Hết 45 ngày, dòng tự mất hẳn.
+- Nút **Khôi phục** đưa mail về cuối Bên tôi (trạng thái Chưa làm, giữ ghi chú) để dùng lại.
+- Một mail vào Lưu trữ lần nữa thì dòng cũ được thay mới và đếm lại 45 ngày.
+- Để lưu được mật khẩu và 2FA, **Đổi Family cần mở Kho**: hộp thoại có sẵn ô mật khẩu Kho, mở ngay tại đó rồi bấm Đổi Family. Chưa từng tạo Kho thì vẫn đổi như cũ.
 
-Dùng Cập nhật một chạm. Lần tải trang đầu sau khi cập nhật sẽ tự thêm một cột vào bảng dữ liệu; dữ liệu cũ và file sao lưu cũ vẫn dùng được.
+Dùng Cập nhật một chạm. Không đổi cấu trúc dữ liệu.

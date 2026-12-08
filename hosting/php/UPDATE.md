@@ -1,3 +1,7 @@
+# 0.51.0 — Nháp trial: luồng Lưu trữ
+
+Dùng **Cập nhật một chạm**. Không đổi cấu trúc dữ liệu: luồng Lưu trữ là một tài liệu Nháp trial (`flow:kept`) mã hóa bằng khóa Kho như các luồng khác. Đổi `family-private/vault.php` (`/api/vault/trial/switch` nhận cả mail gõ tay và lưu mail cũ vào Lưu trữ) và các file giao diện trong `public_html`. Sau khi cập nhật, tải lại trang.
+
 # 0.50.0 — Thống kê: Family đã xử lý
 
 Dùng **Cập nhật một chạm**. Lần tải trang đầu sau khi cập nhật tự thêm cột `hidden_at` vào bảng `family_followups` (phiên bản bảng tra cứu 16); dữ liệu cũ giữ nguyên, file sao lưu cũ vẫn khôi phục được. Đổi `family-private/lookup.php`, `core.php`, `business.php`, `lookup.sql` (thêm `DELETE /api/family-followups/{id}/handled`) và các file giao diện trong `public_html`. Sau khi cập nhật, tải lại trang.
