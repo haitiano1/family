@@ -1,11 +1,15 @@
-**Nháp trial: chọn bằng quét chuột, hoàn tác (Ctrl+Z), ✗ xuống cuối bảng.**
+**Nháp trial không cần mật khẩu Kho, thêm Log; Quét chuột copy được như cũ; bấm mail ở Family mở Kho.**
 
-- **Chế độ chọn**: nút mới trên thanh lọc để đổi qua lại giữa hai chế độ. Chế độ bạn chọn được nhớ trên từng máy và dùng cho mọi luồng.
-  - *Truyền thống* là cách đang dùng: tích ô vuông ở từng dòng, giữ Shift để chọn liền mạch.
-  - *Quét chuột*: giữ chuột trên một dòng rồi kéo lên hoặc xuống để chọn các dòng đi qua. Kéo ngược lại thì bỏ bớt dòng. Giữ Ctrl (⌘ trên Mac) khi kéo để chọn thêm mà không bỏ các dòng đã chọn. Kéo gần mép bảng thì bảng tự cuộn. Bấm vào ô mà không kéo thì vẫn sao chép như cũ. Trên điện thoại, kéo ở cột số thứ tự.
-- **Hoàn tác**: bấm Ctrl+Z (⌘Z) hoặc nút ↶ để lùi lại thao tác vừa làm: thêm, sửa, ✓ ✗, ghi chú, xóa, chuyển luồng, Khôi phục, Xóa nháp. Ctrl+Y, Ctrl+Shift+Z hoặc nút ↷ để làm lại. Lùi được tối đa 50 bước, khi trang còn mở. Đưa chuột lên nút ↶ để xem bước sẽ lùi.
-  - Khi đang gõ trong một ô, Ctrl+Z chỉ hoàn tác chữ trong ô đó.
-  - Nếu bảng vừa bị đổi từ máy khác, từ Kho hoặc từ Family cần xử lý, app không lùi bước để khỏi ghi đè thay đổi đó, và lịch sử hoàn tác bắt đầu lại.
-- **✗ lỗi**: đánh ✗ thì tài khoản tự chuyển xuống cuối bảng.
+- **Nháp trial không cần mật khẩu Kho**: mở Tiện ích → Nháp trial là dùng ngay, chỉ cần đăng nhập web.
+  - Lần đầu sau khi cập nhật: nhập mật khẩu Kho **một lần** để chuyển dữ liệu Nháp trial cũ sang khóa riêng. Sau đó không hỏi nữa, trên mọi máy.
+  - Kho tự khóa sau 30 phút hay bấm Khóa Kho không còn đóng Nháp trial. Dòng trạng thái ghi «Đã lưu», thêm «Kho mở đến …» khi Kho đang mở.
+  - **Đưa về Kho** và **Đổi Family** vẫn cần Kho vì chúng ghi thông tin vào Kho tài khoản: khi Kho đang khóa, hộp thoại có sẵn ô mật khẩu Kho, bấm nút là tự mở Kho rồi làm luôn.
+  - Lưu ý: dữ liệu Nháp trial vẫn được mã hóa trên máy chủ, nhưng giờ chỉ còn được bảo vệ bằng mật khẩu đăng nhập web. File sao lưu chứa cả khóa này, nên giữ file sao lưu cẩn thận. Kho tài khoản vẫn cần mật khẩu Kho như cũ.
+- **Log**: nút **Log** trên thanh của bảng. Ghi lại mọi thao tác ở Nháp trial và Mail trial lưu trữ, mới nhất trước, kèm dữ liệu trước đó.
+  - Dòng bị xóa hiện đủ Gmail, mật khẩu, mail khôi phục, 2FA, ghi chú. Có nút **Copy** (cả dòng, tab giữa các cột) và **Thêm lại** (về cuối bảng của luồng cũ).
+  - Dòng bị sửa hiện giá trị cũ → mới, có nút Copy bản cũ. Dòng thêm nhầm cũng hiện rõ.
+  - Hoàn tác, làm lại, thêm/đổi tên/xóa luồng cũng được ghi. Log lưu trên máy chủ (mã hóa), máy tính và điện thoại thấy giống nhau, giữ khoảng 3000 thao tác gần nhất.
+- **Quét chuột**: bấm một ô vẫn copy ô đó như chế độ Truyền thống. Thêm **Ctrl+C** (⌘C): copy các dòng đang chọn, như nút Copy dòng (dùng được ở cả hai chế độ).
+- **Family**: bấm vào mail quản lý trong Danh sách Family để mở thông tin tài khoản đó trong Kho tài khoản. Icon bên cạnh vẫn copy mail như cũ.
 
-Dùng Cập nhật một chạm. Không đổi cấu trúc dữ liệu.
+Dùng Cập nhật một chạm. Không đổi cấu trúc bảng dữ liệu.
