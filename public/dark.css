@@ -353,6 +353,16 @@
 :where(html[data-theme="dark"]) .trial-chip:focus-visible { outline: 3px solid #84a9ff; }
 :where(html[data-theme="dark"]) .trial-select-mode[aria-pressed="true"] { color: var(--blue-fg); border-color: var(--blue-fg); background: var(--blue-soft); }
 :where(html[data-theme="dark"]) .icon-button.trial-history { border: 1px solid var(--border); background: var(--surface); color: var(--text); }
+:where(html[data-theme="dark"]) .trial-log-entry { border: 1px solid var(--border); background: #18202d; }
+:where(html[data-theme="dark"]) .trial-log-kind { color: #acbcd9; }
+:where(html[data-theme="dark"]) .trial-log-kind.is-removed { color: #dd948f; }
+:where(html[data-theme="dark"]) .trial-log-kind.is-added { color: #65be8b; }
+:where(html[data-theme="dark"]) .trial-log-kind.is-changed { color: #98b5ec; }
+:where(html[data-theme="dark"]) .trial-log-flow { color: #98a6be; }
+:where(html[data-theme="dark"]) .trial-log-row { background: #161e2b; border: 1px solid #24334c; }
+:where(html[data-theme="dark"]) .trial-log-fields { color: #acbcd9; }
+:where(html[data-theme="dark"]) .trial-log-fields del { color: #dd948f; }
+:where(html[data-theme="dark"]) .trial-log-fields ins { color: #65be8b; text-decoration: none; }
 :where(html[data-theme="dark"]) .trial-expire { background: var(--green-soft); color: var(--green); }
 :where(html[data-theme="dark"]) .trial-expire.is-near { background: var(--amber-soft); color: var(--amber); }
 :where(html[data-theme="dark"]) .trial-expire.is-soon { background: var(--red-soft); color: var(--red-fg); }
@@ -542,6 +552,8 @@ html:where([data-theme="dark"]).trial-focus .trial-focus-toggle { color: var(--b
 :where(html[data-theme="dark"]) .followup-mail { color: #bbcce5; }
 :where(html[data-theme="dark"]) .followup-mail-link { color: #98b5ec; text-decoration: none; }
 :where(html[data-theme="dark"]) .followup-mail-link:hover { text-decoration: underline; }
+:where(html[data-theme="dark"]) .family-mail-link { color: inherit; text-decoration: none; }
+:where(html[data-theme="dark"]) .family-mail-link:hover, :where(html[data-theme="dark"]) .family-mail-link:focus-visible { color: #98b5ec; text-decoration: underline; }
 :where(html[data-theme="dark"]) .followup-meta { color: var(--muted); }
 :where(html[data-theme="dark"]) .followup-empty { color: var(--muted); }
 :where(html[data-theme="dark"]) .followup-group > summary { color: #9abdeb; }

@@ -8,6 +8,8 @@ import path from 'node:path';
 import { once } from 'node:events';
 import { DatabaseSync } from 'node:sqlite';
 import { expiry, today } from '../domain.js';
+import { unwrapMaster } from '../vault-crypto.js';
+import { trialSeal, trialOpen } from '../vault-trial.js';
 
 async function fixture(prepare, environment={}) {
   const dir = mkdtempSync(path.join(tmpdir(), 'fam-test-')); if (prepare) prepare(dir);
@@ -729,7 +731,7 @@ test('Node vault enforces separate access, encrypts credentials and backups, rev
  const f=await fixture();try{const a=f.admin;
 
  const client=await vaultTestClient(()=>f.base,undefined),v=client.request,privatePassword='Vault-test-password',seed='GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ',secretPassword=' Account-Pass ! ';
- assert.deepEqual(await v('vault/status'),{configured:false,unlocked:false,session_expires:null});await v('vault/items','GET',undefined,423);
+ assert.deepEqual(await v('vault/status'),{configured:false,unlocked:false,session_expires:null,trial_open:true});await v('vault/items','GET',undefined,423);
  await v('vault/setup','POST',{password:'123456789',confirm_password:'123456789'},400);await v('vault/setup','POST',{password:privatePassword,confirm_password:'different'},400);
  const opened=await v('vault/setup','POST',{password:privatePassword,confirm_password:privatePassword});assert.ok(opened.session_expires>Date.now()+29*60000&&opened.session_expires<=Date.now()+30*60000);assert.equal((await v('vault/status')).session_expires,opened.session_expires);assert.equal((await v('vault/status')).unlocked,true);await v('vault/setup','POST',{password:privatePassword,confirm_password:privatePassword},409);
  const fields={email:'private-only@example.com',label:'Private family label',note:'Private note that must stay encrypted',password:secretPassword,totp:seed.toLowerCase().match(/.{1,4}/g).join(' '),recovery_email:'private-recovery@example.com'},item=await v('vault/items','POST',fields);
@@ -748,10 +750,13 @@ test('Node vault enforces separate access, encrypts credentials and backups, rev
  }finally{await f.close();}
 });
 
-test('Node Nháp trial lives in the Kho: encrypted, versioned saves written all or nothing, no journal, carried by backups',async()=>{
+test('Node Nháp trial: encrypted with its own key (no Kho password), versioned saves written all or nothing, no journal, carried by backups',async()=>{
  const f=await fixture();try{const a=f.admin;
  const client=await vaultTestClient(()=>f.base,undefined),v=client.request,password='Trial-kho-password';
- await v('vault/trial/sync','POST',{versions:{}},423);await v('vault/trial/save','POST',{docs:{flows:{version:0,text:'{}'}}},423);
+ // 0.53.0: Nháp trial needs only the site login, also before any Kho exists.
+ assert.deepEqual(await v('vault/trial/sync','POST',{versions:{}}).then(r=>[r.docs,r.session_expires,r.kho_configured]),[{},null,false]);
+ assert.deepEqual((await v('vault/trial/save','POST',{docs:{archive:{version:0,text:'{"rows":[]}'}}})).versions,{archive:1});
+ assert.deepEqual((await v('vault/trial/save','POST',{docs:{archive:{version:1,text:null}}})).versions,{archive:0});
  await v('vault/setup','POST',{password,confirm_password:password});
  assert.deepEqual((await v('vault/trial/sync','POST',{versions:{}})).docs,{});
  const mine=JSON.stringify({rows:[{id:1,email:'demo.trial@example.com',password:'Trial-secret-pass',note:'Ghi chú riêng'}]}),flows=JSON.stringify({flows:{cdemo12345:{name:'CTV riêng',custom:true,at:1}}});
@@ -762,7 +767,7 @@ test('Node Nháp trial lives in the Kho: encrypted, versioned saves written all 
  assert.deepEqual(await v('vault/trial/sync','POST',{versions:{'flow:mine':1,flows:1,'flow:cgone12345':4}}).then(r=>[r.docs,r.deleted]),[{},['flow:cgone12345']]);
  // Another device saved first: nothing of this save is written, the current document comes back.
  const stale=await v('vault/trial/save','POST',{docs:{'flow:mine':{version:0,text:'{"rows":[]}'},archive:{version:0,text:'{"rows":[]}'}}});
- assert.deepEqual(stale,{ok:false,conflicts:{'flow:mine':{version:1,text:mine}},session_expires:stale.session_expires,server_time:stale.server_time});
+ assert.deepEqual(stale,{ok:false,conflicts:{'flow:mine':{version:1,text:mine}},session_expires:stale.session_expires,kho_configured:true,server_time:stale.server_time});
  assert.equal('archive' in (await v('vault/trial/sync','POST',{versions:{}})).docs,false);
  assert.deepEqual((await v('vault/trial/save','POST',{docs:{'flow:mine':{version:1,text:'{"rows":[]}'},archive:{version:0,text:'{"rows":[]}'}}})).versions,{'flow:mine':2,archive:1});
  assert.deepEqual((await v('vault/trial/save','POST',{docs:{'flow:mine':{version:2,text:null}}})).versions,{'flow:mine':0});
@@ -772,19 +777,41 @@ test('Node Nháp trial lives in the Kho: encrypted, versioned saves written all 
  await v('vault/trial/sync','POST',{versions:{'flow:mine':'1'}},400);
  await v('vault/trial/save','POST',{docs:{'flow:mine':{version:0,text:mine}}});
  // Only ciphertext anywhere outside the Kho: database, state, journal, backup.
- {const db=new DatabaseSync(path.join(f.dir,'family.sqlite'));try{const rows=db.prepare('SELECT * FROM vault_trial').all();assert.equal(rows.length,3);for(const r of rows)for(const secret of ['demo.trial','Trial-secret-pass','Ghi chú','CTV riêng'])assert.equal(r.payload.includes(secret),false);}finally{db.close();}}
+ {const db=new DatabaseSync(path.join(f.dir,'family.sqlite'));try{const rows=db.prepare('SELECT * FROM vault_trial').all();assert.equal(rows.length,3);assert.equal(Buffer.from(db.prepare("SELECT value FROM lookup_settings WHERE name='trial_key'").get().value,'base64').length,32);for(const r of rows)for(const secret of ['demo.trial','Trial-secret-pass','Ghi chú','CTV riêng'])assert.equal(r.payload.includes(secret),false);}finally{db.close();}}
  const backup=await a('backup');assert.equal(backup.tables.vault_trial.length,3);
  for(const data of [backup,await a('state'),await a('journal')])for(const secret of ['demo.trial','Trial-secret-pass','Ghi chú','CTV riêng'])assert.equal(JSON.stringify(data).includes(secret),false);
+ assert.equal(JSON.stringify(await a('state')).includes(backup.tables.lookup_settings.find(r=>r.name==='trial_key').value),false,'the trial key is never shown');
  await v('vault/setup','POST',{password,confirm_password:password},409);
- await v('vault/lock','POST',{});await v('vault/trial/sync','POST',{versions:{}},423);
+ // Kho locked: Nháp trial still opens and saves; Đưa về Kho still needs the Kho.
+ await v('vault/lock','POST',{});{const r=await v('vault/trial/sync','POST',{versions:{}});assert.equal(r.docs['flow:mine'].text,mine);assert.equal(r.session_expires,null);assert.equal(r.kho_configured,true);}
+ await v('vault/trial/to-kho','POST',{service:'youtube',items:[{email:'new@example.com'}]},423);
  // The backup restores into an empty app and opens with the same Kho password; a broken trial row is refused.
  const target=await fixture();try{
   const broken=structuredClone(backup);broken.tables.vault_trial[0].name='flow:BAD';await target.admin('restore','POST',broken,400);
-  const noKho=structuredClone(backup);noKho.tables.vault_meta=[];noKho.tables.vault_items=[];await target.admin('restore','POST',noKho,400);
+  const noKey=structuredClone(backup);noKey.tables.vault_meta=[];noKey.tables.vault_items=[];noKey.tables.lookup_settings=noKey.tables.lookup_settings.filter(r=>r.name!=='trial_key');await target.admin('restore','POST',noKey,400);
   const older=structuredClone(backup);delete older.tables.vault_trial;await target.admin('restore','POST',older);
   const other=await vaultTestClient(()=>target.base);await other.request('vault/unlock','POST',{password});assert.deepEqual((await other.request('vault/trial/sync','POST',{versions:{}})).docs,{});
  }finally{await target.close();}
- const copy=await fixture();try{await copy.admin('restore','POST',backup);const other=await vaultTestClient(()=>copy.base);await other.request('vault/unlock','POST',{password});const docs=(await other.request('vault/trial/sync','POST',{versions:{}})).docs;assert.equal(docs['flow:mine'].text,mine);assert.equal(docs.flows.text,flows);await copy.admin('restore','POST',backup,409);}finally{await copy.close();}
+ const copy=await fixture();try{await copy.admin('restore','POST',backup);const other=await vaultTestClient(()=>copy.base);assert.equal((await other.request('vault/trial/sync','POST',{versions:{}})).docs['flow:mine'].text,mine,'restored Nháp trial opens without the Kho');await other.request('vault/unlock','POST',{password});const docs=(await other.request('vault/trial/sync','POST',{versions:{}})).docs;assert.equal(docs['flow:mine'].text,mine);assert.equal(docs.flows.text,flows);await copy.admin('restore','POST',backup,409);}finally{await copy.close();}
+ }finally{await f.close();}
+});
+
+test('Node Nháp trial sealed with the Kho key (before 0.53.0) moves to its own key the first time the Kho is open',async()=>{
+ const f=await fixture();try{
+ const client=await vaultTestClient(()=>f.base,undefined),v=client.request,password='Trial-move-password',mine=JSON.stringify({rows:[{id:1,email:'move.trial@example.com',password:'Move-secret'}]});
+ await v('vault/setup','POST',{password,confirm_password:password});await v('vault/trial/save','POST',{docs:{'flow:mine':{version:0,text:mine}}});await v('vault/lock','POST',{});
+ // Turn the database back into the 0.52 shape: documents sealed with the Kho key, no trial key.
+ {const db=new DatabaseSync(path.join(f.dir,'family.sqlite'));try{
+  const kho=unwrapMaster(password,JSON.parse(db.prepare("SELECT value FROM vault_meta WHERE name='config'").get().value)),own=Buffer.from(db.prepare("SELECT value FROM lookup_settings WHERE name='trial_key'").get().value,'base64');
+  for(const r of db.prepare('SELECT id,name,payload FROM vault_trial').all())db.prepare('UPDATE vault_trial SET payload=? WHERE id=?').run(trialSeal(trialOpen(r.payload,own,r.name),kho,r.name),r.id);
+  db.exec("DELETE FROM lookup_settings WHERE name='trial_key'");}finally{db.close();}}
+ assert.equal((await v('vault/status')).trial_open,false);
+ await v('vault/trial/sync','POST',{versions:{}},423);await v('vault/trial/save','POST',{docs:{archive:{version:0,text:'{}'}}},423);
+ await v('vault/unlock','POST',{password});assert.equal((await v('vault/trial/sync','POST',{versions:{}})).docs['flow:mine'].text,mine);
+ await v('vault/lock','POST',{});assert.equal((await v('vault/status')).trial_open,true);
+ const after=await v('vault/trial/sync','POST',{versions:{}});assert.equal(after.docs['flow:mine'].text,mine);assert.equal(after.docs['flow:mine'].version,1);
+ // Log (0.53.0): two documents of its own.
+ assert.deepEqual((await v('vault/trial/save','POST',{docs:{log:{version:0,text:'{"entries":[]}'},'log-old':{version:0,text:'{"entries":[]}'}}})).versions,{log:1,'log-old':1});await v('vault/trial/save','POST',{docs:{'log-new':{version:0,text:'{}'}}},400);
  }finally{await f.close();}
 });
 

@@ -1075,6 +1075,30 @@ td[data-column="family"] .plan-text { font-weight: 650; color: var(--ink-strong)
 .trial-select-mode[aria-pressed="true"] { color: var(--blue); border-color: var(--blue); background: var(--blue-soft); }
 .icon-button.trial-history { flex: 0 0 auto; width: 38px; height: 38px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface); color: var(--text); font-size: 18px; line-height: 1; }
 .icon-button.trial-history:disabled { opacity: .4; cursor: default; }
+/* Log Nháp trial (0.53.0): every change, with the data as it was. */
+.trial-log-open { flex: 0 0 auto; height: 38px; }
+#modal:has(.trial-log-box) { width: min(820px, calc(100vw - 32px)); }
+#modal:has(.trial-log-box) #cancel-modal { display: none; }
+.trial-log-box { max-height: min(64dvh, 640px); overflow: auto; overscroll-behavior: contain; }
+.trial-log { list-style: none; margin: 10px 0 12px; padding: 0; display: grid; gap: 10px; }
+.trial-log-entry { border: 1px solid var(--border); border-radius: 12px; padding: 10px 12px; background: #fbfcfe; }
+.trial-log-head { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 12px; align-items: baseline; }
+.trial-log-head strong::first-letter { text-transform: uppercase; }
+.trial-log-kind { margin: 8px 0 4px; font-size: 13px; font-weight: 650; color: #44516a; }
+.trial-log-kind.is-removed { color: #b4232c; }
+.trial-log-kind.is-added { color: #16794a; }
+.trial-log-kind.is-changed { color: #1f4fb5; }
+.trial-log-flow { font-weight: 500; color: #5d6a80; }
+.trial-log-rows { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.trial-log-row { display: flex; gap: 8px; align-items: flex-start; justify-content: space-between; padding: 6px 8px; border-radius: 8px; background: white; border: 1px solid #edf0f5; }
+.trial-log-data { min-width: 0; display: grid; gap: 2px; }
+.trial-log-data strong { overflow-wrap: anywhere; }
+.trial-log-fields { display: flex; flex-wrap: wrap; gap: 2px 12px; font-size: 13px; color: #44516a; }
+.trial-log-fields span { overflow-wrap: anywhere; }
+.trial-log-fields del { color: #b4232c; }
+.trial-log-fields ins { color: #16794a; text-decoration: none; font-weight: 600; }
+.trial-log-actions { display: flex; gap: 6px; flex: 0 0 auto; }
+@media (max-width: 640px) { .trial-log-row { flex-direction: column; } }
 html.trial-sweep .trial-grid tbody tr[data-row] { cursor: default; }
 html.trial-sweep .trial-grid td.trial-num { touch-action: none; }
 html.trial-sweeping, html.trial-sweeping * { user-select: none !important; -webkit-user-select: none !important; }
@@ -1462,6 +1486,9 @@ html.trial-resizing, html.trial-resizing * { cursor: col-resize !important; user
 .followup-mail { display: flex; align-items: center; gap: 2px; min-width: 0; color: #334155; font-size: 13.5px; }
 .followup-mail-link { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #1f4fb5; text-decoration: none; }
 .followup-mail-link:hover { text-decoration: underline; }
+/* Family list (0.53.0): the owner mail opens its account in the Kho; the icon beside it still copies. */
+.family-mail-link { color: inherit; text-decoration: none; cursor: pointer; border-radius: 3px; }
+.family-mail-link:hover, .family-mail-link:focus-visible { color: #1f4fb5; text-decoration: underline; text-underline-offset: 3px; }
 .followup-meta { margin: 0; color: var(--muted); font-size: 12.5px; }
 .followup-actions { display: flex; flex-wrap: nowrap; justify-content: flex-end; gap: 6px; }
 .followup-actions > button { min-height: 32px; white-space: nowrap; }

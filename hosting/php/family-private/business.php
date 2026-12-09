@@ -220,7 +220,7 @@ function restoreBackup(PDO $db,array $d): array {
     if($d['version']<6&&(!empty($d['tables']['vault_meta'])||!empty($d['tables']['vault_items'])))fail('Sao lưu chứa kho mã hóa cần định dạng phiên bản 6.');
     if($d['version']<6){$d['tables']['vault_meta']=[];$d['tables']['vault_items']=[];}
     if($d['version']<7)$d['tables']['vault_items']=array_map(fn($row)=>[...$row,'family_id'=>null],$d['tables']['vault_items']);
-    try{vaultValidateBackup($d['tables']['vault_meta']??[], $d['tables']['vault_items']??[], $d['tables']['vault_trial']);}catch(Throwable $e){fail('Phần kho mã hóa trong sao lưu không hợp lệ.');}
+    try{$trialKey=false;foreach(($d['tables']['lookup_settings']??[]) as $r)if(is_array($r)&&($r['name']??null)==='trial_key'&&is_string($r['value']??null)&&strlen((string)base64_decode($r['value'],true))===32)$trialKey=true;vaultValidateBackup($d['tables']['vault_meta']??[], $d['tables']['vault_items']??[], $d['tables']['vault_trial'],$trialKey);}catch(Throwable $e){fail('Phần kho mã hóa trong sao lưu không hợp lệ.');}
     foreach(BACKUP_TABLES as $t) {if (!is_array($d['tables'][$t]??null) || !array_is_list($d['tables'][$t])) fail('File sao lưu thiếu bảng dữ liệu.');if (!in_array($t,['logs','audit_events','lookup_codes','lookup_settings'],true) && one($db,"SELECT COUNT(*) AS n FROM `$t`")['n']) fail('Chỉ khôi phục vào ứng dụng đang trống để không ghi đè dữ liệu hiện có.',409);}
     try {return transaction($db,function()use($db,$d){
         foreach(['lookup_codes','lookup_settings','lookup_sessions','lookup_attempts','vault_notes'] as $t)q($db,"DELETE FROM `$t`");

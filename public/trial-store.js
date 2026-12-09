@@ -5,16 +5,19 @@
 // The data is a few JSON documents: "flows" ({flows: names}), "archive" ({rows}) and "flow:<key>" ({rows}). This
 // module keeps them in memory while the Kho is open, so reads stay instant. A change is saved in the background
 // (changes made together go in one save, written all or nothing), and a save that crosses one from another device
-// is merged row by row and field by field instead of overwriting it. When the Kho locks (30 minutes, Khóa kho or
-// another tab), the data leaves the page; changes not saved yet wait in the page until the Kho is opened again.
+// is merged row by row and field by field instead of overwriting it.
 // The first time a browser opens it, what that browser kept itself is added once (a Gmail already there is skipped)
 // and then removed from the browser.
+// Since 0.53.0 Nháp trial has a key of its own (see trialKey in vault.js): the site login is enough, the Kho password
+// is asked only once after the update (documents still sealed with the Kho key move to the new key) and for what
+// writes Kho accounts (Đưa về Kho, Đổi Family). The Kho locking (30 minutes, Khóa kho, another tab) no longer closes
+// Nháp trial; it only turns those two off until the Kho is opened again.
 export const TRIAL_LEGACY = 'fam-trial-v1';
 export const TRIAL_DOC_MAX = 4 * 1024 * 1024;
 export const TRIAL_MAX_EXTRAS = 6, TRIAL_NOTE_MAX = 500, TRIAL_ARCHIVE_MAX = 5000;
 export const trialFlowDoc = key => 'flow:' + key;
-const DOC_NAME = /^(flows|archive|flow:[a-z][a-z0-9]{1,23})$/, CUSTOM_KEY = /^c[a-z0-9]{6,20}$/, BUILT_IN = ['mine', 'others', 'kept'];
-const LOCKED_TEXT = 'Kho đã tự khóa. Nhập mật khẩu Kho để mở lại Nháp trial.';
+const DOC_NAME = /^(flows|archive|log|log-old|flow:[a-z][a-z0-9]{1,23})$/, CUSTOM_KEY = /^c[a-z0-9]{6,20}$/, BUILT_IN = ['mine', 'others', 'kept'];
+const LOCKED_TEXT = 'Lần đầu sau khi cập nhật: nhập mật khẩu Kho một lần để Nháp trial không cần mật khẩu nữa.';
 const PULL_EVERY = 15000, RETRY_AFTER = 8000, BATCH_BYTES = 6 * 1024 * 1024, BATCH_DOCS = 30;
 
 // ---------- Rows ----------
@@ -98,10 +101,37 @@ export function trialMergeNames(base, local, remote) {
   }
   return out;
 }
+// ---------- Log (0.53.0) ----------
+// Every change made in Nháp trial, with the data as it was: "log" holds the newest TRIAL_LOG_RECENT entries (saved
+// with each change, so it stays small), older ones move to "log-old" in one go (TRIAL_LOG_MAX entries at most).
+export const TRIAL_LOG = 'log', TRIAL_LOG_OLD = 'log-old', TRIAL_LOG_RECENT = 60, TRIAL_LOG_MAX = 3000, TRIAL_LOG_CHARS = 3e6;
+const LOG_FIELDS = ['email', 'password', 'recovery', 'secret', 'extras', 'status', 'note', 'hidden', 'family_id'];
+// Two versions of a sheet (rows by id): accounts added, removed (whole, as they were), and changed (as they were, with
+// the fields that changed and their new values). Order alone is not a change.
+export function trialLogDiff(before, after) {
+  const B = new Map(trialRows(before).map(r => [r.id, r])), A = new Map(trialRows(after).map(r => [r.id, r])), added = [], removed = [], changed = [];
+  for (const [id, r] of A) {
+    const b = B.get(id); if (!b) { added.push(r); continue; }
+    const fields = LOG_FIELDS.filter(f => !same(b[f], r[f]));
+    if (fields.length) changed.push({ before: b, after: Object.fromEntries(fields.map(f => [f, r[f] ?? null])) });
+  }
+  for (const [id, r] of B) if (!A.has(id)) removed.push(r);
+  return { added, removed, changed };
+}
+// Entries of two devices: each side's new ones are kept; one moved away (to log-old) or dropped on either side stays out.
+export function trialMergeLog(base, local, remote) {
+  const ids = list => new Set((Array.isArray(list) ? list : []).map(e => e?.id)), B = ids(base), L = ids(local), R = ids(remote), out = new Map();
+  for (const e of [...(Array.isArray(remote) ? remote : []), ...(Array.isArray(local) ? local : [])]) {
+    if (!e || !Number.isSafeInteger(e.id) || out.has(e.id) || (B.has(e.id) && (!L.has(e.id) || !R.has(e.id)))) continue;
+    out.set(e.id, e);
+  }
+  return [...out.values()].sort((a, b) => a.id - b.id);
+}
 // One document: null when it is gone. A flow removed on one side stays removed (its accounts went to Mail trial lưu trữ).
 export function trialMergeDoc(name, base, local, remote) {
   if (base && (!local || !remote)) return null;
   if (!local || !remote) return local || remote || null;
+  if (name === TRIAL_LOG || name === TRIAL_LOG_OLD) return { ...remote, ...local, entries: trialMergeLog(base?.entries, local.entries, remote.entries) };
   if (name === 'flows') return { ...remote, ...local, flows: trialMergeNames(base?.flows, local.flows, remote.flows) };
   return { ...remote, ...local, rows: name === 'archive' ? trialMergeList(base?.rows, local.rows, remote.rows, 'aid', ARCHIVE_FIELDS) : trialMergeList(base?.rows, local.rows, remote.rows) };
 }
@@ -157,8 +187,9 @@ export function trialAdoptLegacy(current, legacy) {
 }
 
 // ---------- The documents of this page ----------
-// status: idle (not asked yet), checking, loading, ready, locked, unconfigured (no Kho password yet), failed.
-let status = 'idle', message = '', docs = new Map(), work = new Map(), dirty = new Set(), inFlight = false, adopting = null;
+// status: idle (not asked yet), checking, loading, ready, locked (only before the one-time move to its own key), failed.
+// The Kho itself (for Đưa về Kho, Đổi Family): khoConfigured, and expires while it is open; a change emits 'kho'.
+let khoConfigured = false, status = 'idle', message = '', docs = new Map(), work = new Map(), dirty = new Set(), inFlight = false, adopting = null;
 let expires = 0, offset = 0, lastPull = 0, conflicts = 0, saveTimer = 0, retryTimer = 0, expireTimer = 0, opening = null, queue = Promise.resolve();
 const listeners = new Set(), browser = typeof window !== 'undefined';
 const channel = browser && typeof BroadcastChannel === 'function' ? new BroadcastChannel('fam-trial') : null;
@@ -174,8 +205,10 @@ export const trialOnChange = listener => { listeners.add(listener); return () =>
 export const trialStatus = () => status;
 export const trialMessage = () => message;
 export const trialPending = () => inFlight || dirty.size > 0;
-// When the Kho locks by itself, on this device's clock.
+// When the Kho locks by itself, on this device's clock (0: the Kho is not open).
 export const trialExpires = () => expires ? expires - offset : 0;
+export const trialKhoOpen = () => !!expires && trialExpires() > Date.now();
+export const trialKhoConfigured = () => khoConfigured;
 export const trialDoc = name => work.has(name) ? work.get(name) : null;
 // Changes a document (null removes it) and saves it shortly; false when the Kho is not open.
 export function trialWrite(name, data) {
@@ -194,17 +227,23 @@ async function call(path, data) {
   if (!response.ok) throw Object.assign(Error(value.error || 'Máy chủ không trả lời. Thử lại sau.'), { status: response.status });
   return value;
 }
+// What the server says of the Kho: open until when (null: closed), and whether it exists.
 function session(result) {
   if (Number.isFinite(result?.server_time)) offset = result.server_time - Date.now();
-  if (!Number.isFinite(result?.session_expires)) return;
-  expires = result.session_expires; clearTimeout(expireTimer);
-  expireTimer = setTimeout(expired, Math.min(2 ** 31 - 1, Math.max(1000, trialExpires() - Date.now() + 500)));
+  const was = [expires, khoConfigured].join();
+  if (typeof result?.kho_configured === 'boolean') khoConfigured = result.kho_configured;
+  else if (typeof result?.configured === 'boolean') khoConfigured = result.configured;
+  if (result && 'session_expires' in result) {
+    expires = Number.isFinite(result.session_expires) ? result.session_expires : 0; clearTimeout(expireTimer);
+    if (expires) { khoConfigured = true; expireTimer = setTimeout(expired, Math.min(2 ** 31 - 1, Math.max(1000, trialExpires() - Date.now() + 500))); }
+  }
+  if ([expires, khoConfigured].join() !== was) emit('kho');
 }
+function khoClosed() { if (!expires) return; expires = 0; clearTimeout(expireTimer); emit('kho'); }
 // The 30 minutes are up, unless the Kho was opened again meanwhile (Kho tài khoản, another tab): that keeps going.
 async function expired() {
-  if (status !== 'ready') return;
-  try { const state = await call('status'); if (state.unlocked) { session(state); return; } } catch { /* treat as locked */ }
-  lock('Kho đã tự khóa sau 30 phút. Nhập mật khẩu Kho để mở lại Nháp trial.');
+  try { const state = await call('status'); if (state.unlocked) { session(state); return; } } catch { /* treat as closed */ }
+  khoClosed();
 }
 function lock(text = LOCKED_TEXT) {
   clearTimeout(expireTimer); clearTimeout(saveTimer); clearTimeout(retryTimer);
@@ -215,7 +254,7 @@ function lock(text = LOCKED_TEXT) {
   emit('locked');
 }
 function failed(error) {
-  if (error?.locked) { lock(); return; }
+  if (error?.locked) { lock(error.message); return; }
   message = error?.message || 'Chưa lưu được.'; emit('error', message);
   clearTimeout(retryTimer); retryTimer = setTimeout(() => { if (status === 'ready' && dirty.size) scheduleSave(0); }, RETRY_AFTER);
 }
@@ -305,16 +344,11 @@ function adopt() {
   scheduleSave(0);
 }
 
-// Asks the server once whether the Kho is open; opens Nháp trial right away when it is.
+// Opens Nháp trial (the site login is enough); locked only until the Kho password is given once after the update.
 export function trialOpen() {
   if (!['idle', 'failed'].includes(status)) return opening || Promise.resolve();
   status = 'checking'; emit('checking');
-  opening = run(async () => {
-    const state = await call('status');
-    if (!state.configured) { status = 'unconfigured'; emit('unconfigured'); return; }
-    if (!state.unlocked) { status = 'locked'; message = ''; emit('locked'); return; }
-    await reopen();
-  }).catch(error => { if (error?.locked) { status = 'idle'; lock(''); return; } status = 'failed'; message = error.message; emit('failed', message); }).finally(() => { opening = null; });
+  opening = run(reopen).catch(error => { if (error?.locked) { status = 'idle'; lock(error.message); return; } status = 'failed'; message = error.message; emit('failed', message); }).finally(() => { opening = null; });
   return opening;
 }
 // The Kho is open (here, in Kho tài khoản or in another tab): load, or bring changes made before it locked up to date.
@@ -324,30 +358,29 @@ async function reopen() {
 }
 export async function trialUnlock(password) {
   session(await call('unlock', { password }));
-  await run(reopen).catch(error => { if (error?.locked) lock(); else { status = 'failed'; message = error.message; emit('failed', message); } throw error; });
+  await run(reopen).catch(error => { if (error?.locked) lock(error.message); else { status = 'failed'; message = error.message; emit('failed', message); } throw error; });
   channel?.postMessage('opened');
 }
 // Đưa về Kho (0.39.0): ✓ accounts become Families with their sign-in info in the Kho (see trialToKho in vault.js).
 export async function trialToKho(payload) {
   try { return await call('trial/to-kho', payload); }
-  catch (error) { if (error?.locked) lock(); throw error; }
+  catch (error) { if (error?.locked) khoClosed(); throw error; }
 }
 // Đổi Family from Nháp trial (0.47.0): a ✓ account becomes the Family's new owner, Kho info and note included
 // (see trialSwitch in vault.js).
 export async function trialSwitch(payload) {
   try { return await call('trial/switch', payload); }
-  catch (error) { if (error?.locked) lock(); throw error; }
+  catch (error) { if (error?.locked) khoClosed(); throw error; }
 }
-// Khóa Kho from Nháp trial: saves what is waiting first, then locks the Kho for every page and tab.
+// Khóa Kho from Nháp trial: locks the Kho for every page and tab; Nháp trial itself stays open.
 export async function trialLock() {
-  if (status === 'ready' && dirty.size) await run(save).catch(() => {});
-  try { await call('lock', {}); } finally { lock(''); channel?.postMessage('locked'); }
+  try { await call('lock', {}); } finally { khoClosed(); channel?.postMessage('locked'); }
 }
 // Called while Nháp trial or Mail trial lưu trữ is on screen: fetches what other devices saved (every 15 s at most).
 export function trialTouch(force = false) {
   if (status === 'idle' || (force && status === 'failed')) { trialOpen(); return; }
   if (status !== 'ready' || (!force && Date.now() - lastPull < PULL_EVERY)) return;
-  lastPull = Date.now(); run(pull).catch(error => { if (error?.locked) lock(); });
+  lastPull = Date.now(); run(pull).catch(error => { if (error?.locked) lock(error.message); });
 }
 // Asks again (at most every 15 s unless forced) whether the Kho is open: it may have been opened in Kho tài khoản
 // or in another tab since this page saw it locked.
@@ -356,21 +389,22 @@ export function trialCheck(force = false) {
   if (!force && Date.now() - lastCheck < PULL_EVERY) return;
   lastCheck = Date.now();
   if (status === 'idle' || status === 'failed') trialOpen();
-  else if (status === 'locked' || status === 'unconfigured') reopenIfOpen();
+  else reopenIfOpen();
 }
+// Asks whether the Kho is open now: Đưa về Kho / Đổi Family follow, and a Nháp trial waiting for its one-time move opens.
 function reopenIfOpen() {
-  if (status !== 'locked' && status !== 'unconfigured') return;
-  run(async () => { const state = await call('status'); if (!state.unlocked) return; session(state); await reopen(); })
-    .catch(error => { if (!error?.locked) { status = 'failed'; message = error.message; emit('failed', message); } });
+  if (status !== 'locked' && status !== 'ready') return;
+  run(async () => { const state = await call('status'); session(state); if (status === 'locked' && (state.unlocked || state.trial_open)) await reopen(); })
+    .catch(error => { if (error?.locked) return; if (status === 'locked') { status = 'failed'; message = error.message; emit('failed', message); } });
 }
 if (browser) {
   if (channel) channel.onmessage = event => {
-    if (event.data === 'saved' && status === 'ready') run(pull).catch(error => { if (error?.locked) lock(); });
-    else if (event.data === 'locked') lock('');
+    if (event.data === 'saved' && status === 'ready') run(pull).catch(error => { if (error?.locked) lock(error.message); });
+    else if (event.data === 'locked') khoClosed();
     else if (event.data === 'opened') reopenIfOpen();
   };
-  // Kho tài khoản locked (Khóa kho, its own 30 minutes) or opened: the same Kho, so Nháp trial follows.
-  document.addEventListener('family-vault-locked', () => { if (status === 'ready') lock(''); });
+  // Kho tài khoản locked (Khóa kho, its own 30 minutes) or opened: Đưa về Kho and Đổi Family follow; Nháp trial stays.
+  document.addEventListener('family-vault-locked', khoClosed);
   document.addEventListener('family-vault-state', event => { if (event.detail?.unlocked) { reopenIfOpen(); channel?.postMessage('opened'); } });
   window.addEventListener('beforeunload', event => { if (trialPending()) { event.preventDefault(); event.returnValue = ''; } });
 }

@@ -23,7 +23,7 @@ export function restoreCustomers(db,data,fail) {
   if(data.version<6&&(data.tables.vault_meta?.length||data.tables.vault_items?.length))fail('Sao lưu chứa kho mã hóa cần định dạng phiên bản 6.');
   if(data.version<6)data={...data,tables:{...data.tables,vault_meta:[],vault_items:[]}};
   if(data.version<7)data={...data,tables:{...data.tables,vault_items:data.tables.vault_items.map(row=>({...row,family_id:null}))}};
-  try{validateVaultBackup(data.tables.vault_meta,data.tables.vault_items,data.tables.vault_trial);}catch{fail('Phần kho mã hóa trong sao lưu không hợp lệ.');}
+  try{validateVaultBackup(data.tables.vault_meta,data.tables.vault_items,data.tables.vault_trial,Array.isArray(data.tables.lookup_settings)&&data.tables.lookup_settings.some(r=>r?.name==='trial_key'&&typeof r.value==='string'&&Buffer.from(r.value,'base64').length===32));}catch{fail('Phần kho mã hóa trong sao lưu không hợp lệ.');}
   // Codes are generated per active customer and page settings carry no customer data, so they do not make an app non-empty.
   if (tables.filter(t=>!['logs','audit_events','lookup_codes','lookup_settings'].includes(t)).some(t=>db.prepare(`SELECT COUNT(*) AS n FROM ${t}`).get().n)) fail('Chỉ khôi phục vào ứng dụng đang trống để không ghi đè dữ liệu hiện có.',409);
   db.exec('SAVEPOINT backup_restore');
