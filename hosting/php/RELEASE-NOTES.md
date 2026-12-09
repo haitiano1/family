@@ -1,3 +1,35 @@
+**Nháp trial cần mật khẩu Kho trở lại; mỗi luồng có công tắc Không khoá luồng.**
+
+- **Nháp trial mở bằng mật khẩu Kho** như trước bản 0.53.0, và tự khóa sau 30 phút cùng Kho.
+- **Không khoá luồng**: công tắc ngay dưới tên luồng. Bật thì luồng đó **không tự khóa** khi đang mở, kể cả khi Kho đã tự khóa sau 30 phút. Bạn làm việc liền mạch, không bị khóa giữa chừng.
+  - Kho tài khoản vẫn tự khóa như cũ. Đưa về Kho và Đổi Family khi Kho đã khóa sẽ hỏi mật khẩu Kho ngay trong hộp thoại.
+  - Các luồng không bật công tắc vẫn khóa theo Kho. Mở chúng lúc Kho đã khóa thì phải nhập mật khẩu.
+  - Đóng tab hoặc rời luồng thì luồng tự khóa sau tối đa 30 phút.
+  - Bấm **Khóa Kho** trong Nháp trial sẽ khóa ngay cả Kho lẫn Nháp trial, kể cả luồng đang bật công tắc.
+
+Dùng Cập nhật một chạm. Không đổi cấu trúc bảng dữ liệu.
+
+---
+
+**Nháp trial: luồng Không lưu data.**
+
+- Khi **Thêm luồng**, có ô **Không lưu data**. Luồng đã có thì bấm bút chì (Sửa luồng) để bật hoặc tắt.
+- Bật thì ở luồng đó, xóa mail, Xóa nháp hay xóa cả luồng đều **xóa hẳn**: không vào Mail trial lưu trữ, không ghi vào Log.
+- Luồng có nhãn đỏ «Không lưu data» để dễ nhận ra. Lỡ xóa nhầm thì chỉ còn Ctrl+Z khi trang còn mở.
+- Luồng Lưu trữ không có lựa chọn này.
+
+---
+
+**Thống kê: Family đã xử lý nằm dưới cùng và thu gọn. Lưu trữ: Khôi phục tại chỗ.**
+
+- Mục **Family đã xử lý** chuyển xuống dưới **Lịch sử gia hạn** và **Khách mua mới**.
+- Mục này thu gọn sẵn, dòng tiêu đề hiện số case (ví dụ «Family đã xử lý · 12 case»). Bấm vào mới xổ danh sách.
+- **Nháp trial → Lưu trữ**: bấm **Khôi phục** thì mail ở lại Lưu trữ (không chuyển sang Bên tôi nữa). Nút đổi thành **Đã khôi phục**, mail lên đầu danh sách. Mail vẫn đếm ngược và tự mất khi hết 45 ngày. Bấm nhầm thì Ctrl+Z.
+
+Dùng Cập nhật một chạm. Không đổi cấu trúc dữ liệu.
+
+---
+
 **Nháp trial không cần mật khẩu Kho, thêm Log; Quét chuột copy được như cũ; bấm mail ở Family mở Kho.**
 
 - **Nháp trial không cần mật khẩu Kho**: mở Tiện ích → Nháp trial là dùng ngay, chỉ cần đăng nhập web.

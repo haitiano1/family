@@ -23,10 +23,20 @@ export function initVault(db,{fail,email,text,calendarDate,service,commonPasswor
   }
   function trialKeyNow(kho){db.exec('BEGIN IMMEDIATE');try{const key=trialKey(kho);db.exec('COMMIT');return key;}catch(error){try{db.exec('ROLLBACK');}catch{}throw error;}}
   const token=req=>{const value=(req.headers.cookie||'').split(';').map(s=>s.trim()).find(s=>s.startsWith('fam_vault='))?.slice(10);return value&&value.length<5000?value:'';};
-  function cookie(res,value,close=false){res.setHeader('Set-Cookie',`fam_vault=${value}; HttpOnly; SameSite=Strict; Path=/api/vault; Max-Age=${close?0:VAULT_SESSION_MS/1000}${secure?'; Secure':''}`);}
+  const addCookie=(res,line)=>{const prev=res.getHeader('Set-Cookie');res.setHeader('Set-Cookie',[...(prev?[].concat(prev):[]),line]);};
+  function cookie(res,value,close=false){addCookie(res,`fam_vault=${value}; HttpOnly; SameSite=Strict; Path=/api/vault; Max-Age=${close?0:VAULT_SESSION_MS/1000}${secure?'; Secure':''}`);}
+  // Nháp trial session (0.55.0): opened with the Kho password like the Kho, 30 minutes too, but kept going (trial/keep)
+  // while a flow with «Không khoá luồng» is on screen; the Kho itself still locks on its own 30 minutes.
+  const trialToken=req=>{const value=(req.headers.cookie||'').split(';').map(s=>s.trim()).find(s=>s.startsWith('fam_trial='))?.slice(10);return value&&value.length<200?value:'';};
+  const trialHash=raw=>fingerprint('family-trial-session\0'+raw);
+  function trialPass(req){const raw=trialToken(req);if(!raw)return null;const row=one('SELECT expires_at FROM vault_sessions WHERE token_hash=?',trialHash(raw));return row&&row.expires_at>Date.now()?{expires:row.expires_at}:null;}
+  function issueTrial(req,res,expires,out={}){const raw=randomBytes(32).toString('base64url'),old=trialToken(req);out.raw=raw;if(old)run('DELETE FROM vault_sessions WHERE token_hash=?',trialHash(old));run('INSERT INTO vault_sessions(token_hash,expires_at) VALUES (?,?)',trialHash(raw),expires);addCookie(res,`fam_trial=${raw}; HttpOnly; SameSite=Strict; Path=/api/vault; Max-Age=${24*3600}${secure?'; Secure':''}`);return expires;}
+  function closeTrial(req,res){const old=trialToken(req);if(old)run('DELETE FROM vault_sessions WHERE token_hash=?',trialHash(old));addCookie(res,`fam_trial=; HttpOnly; SameSite=Strict; Path=/api/vault; Max-Age=0${secure?'; Secure':''}`);}
+  // A flow marked «Không khoá luồng» in the flows document (sealed with the trial key).
+  function trialNoLock(flow,key){if(typeof flow!=='string'||!/^[a-z][a-z0-9]{1,23}$/.test(flow))return false;const row=one("SELECT name,payload FROM vault_trial WHERE name='flows'");if(!row)return false;try{return JSON.parse(trialOpen(row.payload,key,row.name))?.flows?.[flow]?.nolock===true;}catch{return false;}}
   function authorize(req){const raw=token(req),config=meta();if(!raw||!config)return null;const row=one('SELECT expires_at FROM vault_sessions WHERE token_hash=?',fingerprint(raw));if(!row||row.expires_at<=Date.now())return null;try{const info=JSON.parse(open(JSON.parse(Buffer.from(raw,'base64url').toString()),sessionKey,'family-vault-session-v1'));const key=Buffer.from(info.key,'base64');if(key.length!==32||info.config_hash!==fingerprint(config)||info.expires!==row.expires_at)return null;return {key,expires:info.expires};}catch{return null;}}
   function requireOpen(req){const auth=authorize(req);if(!auth)fail('Kho đã khóa. Nhập mật khẩu kho để mở lại.',423);return auth;}
-  function issueSession(req,res,key){const expires=Date.now()+VAULT_SESSION_MS,raw=Buffer.from(JSON.stringify(seal(JSON.stringify({key:key.toString('base64'),expires,config_hash:fingerprint(meta())}),sessionKey,'family-vault-session-v1'))).toString('base64url');run('DELETE FROM vault_sessions WHERE token_hash=? OR expires_at<=?',fingerprint(token(req)),Date.now());run('INSERT INTO vault_sessions(token_hash,expires_at) VALUES (?,?)',fingerprint(raw),expires);cookie(res,raw);return {ok:true,session_expires:expires};}
+  function issueSession(req,res,key){const expires=Date.now()+VAULT_SESSION_MS,raw=Buffer.from(JSON.stringify(seal(JSON.stringify({key:key.toString('base64'),expires,config_hash:fingerprint(meta())}),sessionKey,'family-vault-session-v1'))).toString('base64url');run('DELETE FROM vault_sessions WHERE token_hash=? OR expires_at<=?',fingerprint(token(req)),Date.now());run('INSERT INTO vault_sessions(token_hash,expires_at) VALUES (?,?)',fingerprint(raw),expires);cookie(res,raw);return {ok:true,session_expires:expires,trial_expires:issueTrial(req,res,expires)};}
   function passwordKey(password){if(Date.now()>windowEnd){attempts=0;windowEnd=Date.now()+10*60000;}if(attempts>=10)fail('Đã thử nhiều lần. Chờ 10 phút rồi mở kho lại.',429);if(typeof password!=='string'||Buffer.byteLength(password)>512){attempts++;fail('Mật khẩu kho không đúng.',403);}try{const key=unwrapMaster(password,JSON.parse(meta()));attempts=0;return key;}catch{attempts++;fail('Mật khẩu kho không đúng.',403);}}
   function fields(data){const address=email(data.email);return {email:address,label:text(data.label,200),note:text(data.note,1000),password:textPassword(data.password),totp:normalizeTotp(data.totp||''),recovery_email:data.recovery_email?email(data.recovery_email):''};}
   function textPassword(value){if(typeof value!=='string'||[...value].length>2048||Buffer.byteLength(value)>8192)fail('Mật khẩu tài khoản không hợp lệ.');return value;}
@@ -139,18 +149,24 @@ export function initVault(db,{fail,email,text,calendarDate,service,commonPasswor
   }
   return async function route(req,res,path,data={}){
     const method=req.method,config=meta();
-    if(method==='GET'&&path==='/api/vault/status'){const auth=authorize(req);return {configured:!!config,unlocked:!!auth,session_expires:auth?.expires||null,trial_open:!!one("SELECT value FROM lookup_settings WHERE name='trial_key'")||!one('SELECT id FROM vault_trial LIMIT 1')};}
+    if(method==='GET'&&path==='/api/vault/status'){const auth=authorize(req);return {configured:!!config,unlocked:!!auth,session_expires:auth?.expires||null,trial_expires:trialPass(req)?.expires||null,trial_open:!!one("SELECT value FROM lookup_settings WHERE name='trial_key'")||!one('SELECT id FROM vault_trial LIMIT 1')};}
     if(method==='POST'&&path==='/api/vault/setup'){
       if(config||one('SELECT id FROM vault_items LIMIT 1'))fail('Kho đã có mật khẩu. Chọn Mở kho.',409);validVaultPassword(data.password,commonPassword);if(data.confirm_password!==data.password)fail('Hai mật khẩu kho chưa giống nhau.');
       const key=randomBytes(32);try{return await mutate('Tạo mật khẩu kho',()=>{run("INSERT INTO vault_meta(name,value) VALUES ('config',?)",JSON.stringify(wrapMaster(data.password,key)));auditLog(db,'Cá nhân: tạo kho tài khoản đã mã hóa');return issueSession(req,res,key);});}finally{key.fill(0);}
     }
     if(method==='POST'&&path==='/api/vault/unlock'){if(!config)fail('Tạo mật khẩu kho lần đầu.');const key=passwordKey(data.password);try{await bindLinks(key);syncNotes(key);return issueSession(req,res,key);}finally{key.fill(0);}}
-    if(method==='POST'&&path==='/api/vault/lock'){run('DELETE FROM vault_sessions WHERE token_hash=?',fingerprint(token(req)));cookie(res,'',true);return {ok:true};}
-    // Nháp trial: the site login is enough (0.53.0); kho tells the page whether Đưa về Kho / Đổi Family can go now.
-    if(method==='POST'&&(path==='/api/vault/trial/sync'||path==='/api/vault/trial/save')){
-      const open=authorize(req),key=trialKeyNow(open?.key);
-      if(!key)fail('Lần đầu sau khi cập nhật: nhập mật khẩu Kho một lần để Nháp trial không cần mật khẩu nữa.',423);
-      return {...(path.endsWith('/sync')?trial.sync(data,key):trial.save(data,key)),session_expires:open?.expires||null,kho_configured:!!config,server_time:Date.now()};
+    if(method==='POST'&&path==='/api/vault/lock'){run('DELETE FROM vault_sessions WHERE token_hash=?',fingerprint(token(req)));cookie(res,'',true);if(data?.trial===true)closeTrial(req,res);return {ok:true};}
+    // Nháp trial (0.55.0): the Kho open, or a Nháp trial session (opened with the Kho password, kept going on a flow with
+    // «Không khoá luồng»). Sealed with the trial key (0.53.0); kho_configured tells whether Đưa về Kho / Đổi Family can go.
+    if(method==='POST'&&['/api/vault/trial/sync','/api/vault/trial/save','/api/vault/trial/keep'].includes(path)){
+      const open=authorize(req),fresh={};let pass=trialPass(req);
+      if(!open&&!pass)fail('Nháp trial đã khóa. Nhập mật khẩu Kho để mở.',423);
+      if(open&&(!pass||pass.expires<open.expires))pass={expires:issueTrial(req,res,open.expires,fresh)};
+      const key=trialKeyNow(open?.key);
+      if(!key)fail('Nhập mật khẩu Kho để mở Nháp trial.',423);
+      if(path.endsWith('/keep')){const nolock=trialNoLock(data?.flow,key);if(nolock){pass={expires:Date.now()+VAULT_SESSION_MS};run('UPDATE vault_sessions SET expires_at=? WHERE token_hash=?',pass.expires,trialHash(fresh.raw||trialToken(req)));}
+        return {ok:true,nolock,trial_expires:pass.expires,session_expires:open?.expires||null,kho_configured:!!config,server_time:Date.now()};}
+      return {...(path.endsWith('/sync')?trial.sync(data,key):trial.save(data,key)),session_expires:open?.expires||null,trial_expires:pass.expires,kho_configured:!!config,server_time:Date.now()};
     }
     const auth=requireOpen(req);try{
       const result=await (async()=>{

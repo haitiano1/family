@@ -731,7 +731,7 @@ test('Node vault enforces separate access, encrypts credentials and backups, rev
  const f=await fixture();try{const a=f.admin;
 
  const client=await vaultTestClient(()=>f.base,undefined),v=client.request,privatePassword='Vault-test-password',seed='GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ',secretPassword=' Account-Pass ! ';
- assert.deepEqual(await v('vault/status'),{configured:false,unlocked:false,session_expires:null,trial_open:true});await v('vault/items','GET',undefined,423);
+ assert.deepEqual(await v('vault/status'),{configured:false,unlocked:false,session_expires:null,trial_expires:null,trial_open:true});await v('vault/items','GET',undefined,423);
  await v('vault/setup','POST',{password:'123456789',confirm_password:'123456789'},400);await v('vault/setup','POST',{password:privatePassword,confirm_password:'different'},400);
  const opened=await v('vault/setup','POST',{password:privatePassword,confirm_password:privatePassword});assert.ok(opened.session_expires>Date.now()+29*60000&&opened.session_expires<=Date.now()+30*60000);assert.equal((await v('vault/status')).session_expires,opened.session_expires);assert.equal((await v('vault/status')).unlocked,true);await v('vault/setup','POST',{password:privatePassword,confirm_password:privatePassword},409);
  const fields={email:'private-only@example.com',label:'Private family label',note:'Private note that must stay encrypted',password:secretPassword,totp:seed.toLowerCase().match(/.{1,4}/g).join(' '),recovery_email:'private-recovery@example.com'},item=await v('vault/items','POST',fields);
@@ -750,14 +750,12 @@ test('Node vault enforces separate access, encrypts credentials and backups, rev
  }finally{await f.close();}
 });
 
-test('Node Nháp trial: encrypted with its own key (no Kho password), versioned saves written all or nothing, no journal, carried by backups',async()=>{
+test('Node Nháp trial: its own key, opened with the Kho password (own session), versioned saves written all or nothing, no journal, carried by backups',async()=>{
  const f=await fixture();try{const a=f.admin;
  const client=await vaultTestClient(()=>f.base,undefined),v=client.request,password='Trial-kho-password';
- // 0.53.0: Nháp trial needs only the site login, also before any Kho exists.
- assert.deepEqual(await v('vault/trial/sync','POST',{versions:{}}).then(r=>[r.docs,r.session_expires,r.kho_configured]),[{},null,false]);
- assert.deepEqual((await v('vault/trial/save','POST',{docs:{archive:{version:0,text:'{"rows":[]}'}}})).versions,{archive:1});
- assert.deepEqual((await v('vault/trial/save','POST',{docs:{archive:{version:1,text:null}}})).versions,{archive:0});
- await v('vault/setup','POST',{password,confirm_password:password});
+ // 0.55.0: Nháp trial opens with the Kho password again.
+ await v('vault/trial/sync','POST',{versions:{}},423);await v('vault/trial/save','POST',{docs:{archive:{version:0,text:'{}'}}},423);
+ const opened=await v('vault/setup','POST',{password,confirm_password:password});assert.equal(opened.trial_expires,opened.session_expires);
  assert.deepEqual((await v('vault/trial/sync','POST',{versions:{}})).docs,{});
  const mine=JSON.stringify({rows:[{id:1,email:'demo.trial@example.com',password:'Trial-secret-pass',note:'Ghi chú riêng'}]}),flows=JSON.stringify({flows:{cdemo12345:{name:'CTV riêng',custom:true,at:1}}});
  const journal=(await a('journal')).total,saved=await v('vault/trial/save','POST',{docs:{'flow:mine':{version:0,text:mine},flows:{version:0,text:flows}}});
@@ -767,7 +765,7 @@ test('Node Nháp trial: encrypted with its own key (no Kho password), versioned 
  assert.deepEqual(await v('vault/trial/sync','POST',{versions:{'flow:mine':1,flows:1,'flow:cgone12345':4}}).then(r=>[r.docs,r.deleted]),[{},['flow:cgone12345']]);
  // Another device saved first: nothing of this save is written, the current document comes back.
  const stale=await v('vault/trial/save','POST',{docs:{'flow:mine':{version:0,text:'{"rows":[]}'},archive:{version:0,text:'{"rows":[]}'}}});
- assert.deepEqual(stale,{ok:false,conflicts:{'flow:mine':{version:1,text:mine}},session_expires:stale.session_expires,kho_configured:true,server_time:stale.server_time});
+ assert.deepEqual(stale,{ok:false,conflicts:{'flow:mine':{version:1,text:mine}},session_expires:stale.session_expires,trial_expires:stale.trial_expires,kho_configured:true,server_time:stale.server_time});
  assert.equal('archive' in (await v('vault/trial/sync','POST',{versions:{}})).docs,false);
  assert.deepEqual((await v('vault/trial/save','POST',{docs:{'flow:mine':{version:1,text:'{"rows":[]}'},archive:{version:0,text:'{"rows":[]}'}}})).versions,{'flow:mine':2,archive:1});
  assert.deepEqual((await v('vault/trial/save','POST',{docs:{'flow:mine':{version:2,text:null}}})).versions,{'flow:mine':0});
@@ -782,9 +780,11 @@ test('Node Nháp trial: encrypted with its own key (no Kho password), versioned 
  for(const data of [backup,await a('state'),await a('journal')])for(const secret of ['demo.trial','Trial-secret-pass','Ghi chú','CTV riêng'])assert.equal(JSON.stringify(data).includes(secret),false);
  assert.equal(JSON.stringify(await a('state')).includes(backup.tables.lookup_settings.find(r=>r.name==='trial_key').value),false,'the trial key is never shown');
  await v('vault/setup','POST',{password,confirm_password:password},409);
- // Kho locked: Nháp trial still opens and saves; Đưa về Kho still needs the Kho.
- await v('vault/lock','POST',{});{const r=await v('vault/trial/sync','POST',{versions:{}});assert.equal(r.docs['flow:mine'].text,mine);assert.equal(r.session_expires,null);assert.equal(r.kho_configured,true);}
+ // Kho locked: its Nháp trial session (the same 30 minutes) still reads, the page locks every flow but «Không khoá
+ // luồng»; Đưa về Kho needs the Kho; Khóa Kho from Nháp trial (trial: true) closes both.
+ await v('vault/lock','POST',{});{const r=await v('vault/trial/sync','POST',{versions:{}});assert.equal(r.docs['flow:mine'].text,mine);assert.equal(r.session_expires,null);assert.ok(r.trial_expires>Date.now());assert.equal(r.kho_configured,true);}
  await v('vault/trial/to-kho','POST',{service:'youtube',items:[{email:'new@example.com'}]},423);
+ await v('vault/lock','POST',{trial:true});await v('vault/trial/sync','POST',{versions:{}},423);await v('vault/unlock','POST',{password});await v('vault/lock','POST',{});
  // The backup restores into an empty app and opens with the same Kho password; a broken trial row is refused.
  const target=await fixture();try{
   const broken=structuredClone(backup);broken.tables.vault_trial[0].name='flow:BAD';await target.admin('restore','POST',broken,400);
@@ -792,7 +792,25 @@ test('Node Nháp trial: encrypted with its own key (no Kho password), versioned 
   const older=structuredClone(backup);delete older.tables.vault_trial;await target.admin('restore','POST',older);
   const other=await vaultTestClient(()=>target.base);await other.request('vault/unlock','POST',{password});assert.deepEqual((await other.request('vault/trial/sync','POST',{versions:{}})).docs,{});
  }finally{await target.close();}
- const copy=await fixture();try{await copy.admin('restore','POST',backup);const other=await vaultTestClient(()=>copy.base);assert.equal((await other.request('vault/trial/sync','POST',{versions:{}})).docs['flow:mine'].text,mine,'restored Nháp trial opens without the Kho');await other.request('vault/unlock','POST',{password});const docs=(await other.request('vault/trial/sync','POST',{versions:{}})).docs;assert.equal(docs['flow:mine'].text,mine);assert.equal(docs.flows.text,flows);await copy.admin('restore','POST',backup,409);}finally{await copy.close();}
+ const copy=await fixture();try{await copy.admin('restore','POST',backup);const other=await vaultTestClient(()=>copy.base);await other.request('vault/trial/sync','POST',{versions:{}},423);await other.request('vault/unlock','POST',{password});const docs=(await other.request('vault/trial/sync','POST',{versions:{}})).docs;assert.equal(docs['flow:mine'].text,mine);assert.equal(docs.flows.text,flows);await copy.admin('restore','POST',backup,409);}finally{await copy.close();}
+ }finally{await f.close();}
+});
+
+test('Node Không khoá luồng: a flow marked nolock keeps Nháp trial open past 30 minutes; the Kho still locks',async()=>{
+ const f=await fixture();try{
+ const client=await vaultTestClient(()=>f.base,undefined),v=client.request,password='Trial-keep-password';
+ await v('vault/setup','POST',{password,confirm_password:password});
+ await v('vault/trial/save','POST',{docs:{flows:{version:0,text:JSON.stringify({flows:{mine:{nolock:true},cflow12345:{name:'CTV',custom:true,at:1}}})}}});
+ await v('vault/lock','POST',{});
+ // Nearly over: keep on a nolock flow moves Nháp trial's 30 minutes on; on another flow it does not.
+ {const db=new DatabaseSync(path.join(f.dir,'family.sqlite'));try{db.prepare('UPDATE vault_sessions SET expires_at=?').run(Date.now()+5000);}finally{db.close();}}
+ const other=await v('vault/trial/keep','POST',{flow:'cflow12345'});assert.equal(other.nolock,false);assert.ok(other.trial_expires<Date.now()+10000);
+ await v('vault/trial/keep','POST',{flow:'Mine'}).then(r=>assert.equal(r.nolock,false));
+ const kept=await v('vault/trial/keep','POST',{flow:'mine'});assert.equal(kept.nolock,true);assert.ok(kept.trial_expires>Date.now()+29*60000);assert.equal(kept.session_expires,null);
+ {const db=new DatabaseSync(path.join(f.dir,'family.sqlite'));try{db.prepare('UPDATE vault_sessions SET expires_at=? WHERE expires_at<?').run(0,Date.now()+20000);}finally{db.close();}}
+ assert.ok((await v('vault/trial/sync','POST',{versions:{}})).docs.flows,'still open after the old 30 minutes');
+ assert.equal((await v('vault/status')).unlocked,false);await v('vault/items','GET',undefined,423);
+ await v('vault/lock','POST',{trial:true});await v('vault/trial/keep','POST',{flow:'mine'},423);
  }finally{await f.close();}
 });
 

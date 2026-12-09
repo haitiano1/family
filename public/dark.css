@@ -366,6 +366,7 @@
 :where(html[data-theme="dark"]) .trial-expire { background: var(--green-soft); color: var(--green); }
 :where(html[data-theme="dark"]) .trial-expire.is-near { background: var(--amber-soft); color: var(--amber); }
 :where(html[data-theme="dark"]) .trial-expire.is-soon { background: var(--red-soft); color: var(--red-fg); }
+:where(html[data-theme="dark"]) .trial-mini.trial-restore.is-restored { color: var(--green); background: var(--green-soft); border-color: transparent; }
 :where(html[data-theme="dark"]) button.trial-mini.trial-restore { color: var(--blue-fg); }
 :where(html[data-theme="dark"]) .icon-button.trial-focus-toggle { border: 1px solid var(--border); background: var(--surface); color: var(--muted); }
 :where(html[data-theme="dark"]) .icon-button.trial-focus-toggle:hover, :where(html[data-theme="dark"]) .icon-button.trial-focus-toggle:focus-visible { color: var(--blue-fg); border-color: var(--blue-fg); }
@@ -438,6 +439,10 @@ html:where([data-theme="dark"]).trial-focus .trial-focus-toggle { color: var(--b
 :where(html[data-theme="dark"]) .trial-rename:hover { background: #1f2835; color: #8badf3; }
 :where(html[data-theme="dark"]) .trial-rename:focus-visible { outline: 2px solid #7c9fe3; }
 :where(html[data-theme="dark"]) .trial-rename svg { fill: none; stroke: currentColor; }
+:where(html[data-theme="dark"]) .trial-nolock-track { background: #2d3543; }
+:where(html[data-theme="dark"]) .trial-nolock-track::after { background: #161e2b; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.55); }
+:where(html[data-theme="dark"]) .trial-nolock input:checked + .trial-nolock-track { background: var(--green); }
+:where(html[data-theme="dark"]) .trial-nolock input:focus-visible + .trial-nolock-track { outline: 2px solid var(--blue-fg); }
 :where(html[data-theme="dark"]) .trial-flow-icon { background: #1c2431; color: #8badf3; }
 :where(html[data-theme="dark"]) .trial-flow-icon svg, :where(html[data-theme="dark"]) .trial-switch svg { fill: none; stroke: currentColor; }
 :where(html[data-theme="dark"]) .trial-flow-stats { background: #1a222f; }
@@ -559,6 +564,7 @@ html:where([data-theme="dark"]).trial-focus .trial-focus-toggle { color: var(--b
 :where(html[data-theme="dark"]) .followup-group > summary { color: #9abdeb; }
 :where(html[data-theme="dark"]) .followup-group > summary::before { border-right: 2px solid currentColor; border-bottom: 2px solid currentColor; }
 :where(html[data-theme="dark"]) #modal-fields input[readonly] { color: var(--muted); background: var(--surface-soft); }
+:where(html[data-theme="dark"]) .handled-count { color: var(--muted, #98a6be); }
 :where(html[data-theme="dark"]) .handled-list { border-top: 1px solid var(--border); }
 :where(html[data-theme="dark"]) .handled-item { border-bottom: 1px solid var(--border); }
 :where(html[data-theme="dark"]) .icon-button.handled-delete { color: var(--muted); }

@@ -31,12 +31,25 @@ function vaultValidateBackup(array $meta,array $items,array $trial=[],bool $tria
 function vaultMeta(PDO $db): string {return one($db,"SELECT value FROM vault_meta WHERE name='config'")['value']??'';}
 function vaultToken(): string {$raw=$_COOKIE['fam_vault']??'';return is_string($raw)&&strlen($raw)<5000?$raw:'';}
 function vaultSessionKey(array $c): string {return hash('sha256',"family-vault-session\0".$c['db_password']."\0".$c['access_password']."\0".$c['public_origin'],true);}
+// Nháp trial session (0.55.0): opened with the Kho password like the Kho, 30 minutes too, but kept going (trial/keep)
+// while a flow with «Không khoá luồng» is on screen; the Kho itself still locks on its own 30 minutes.
+function vaultTrialToken(): string {$raw=$_COOKIE['fam_trial']??'';return is_string($raw)&&strlen($raw)<200?$raw:'';}
+function vaultTrialHash(string $raw): string {return hash('sha256',"family-trial-session\0".$raw);}
+function vaultTrialPass(PDO $db): ?array {$raw=vaultTrialToken();if($raw==='')return null;$row=one($db,'SELECT expires_at FROM vault_sessions WHERE token_hash=?',[vaultTrialHash($raw)]);return $row&&(int)$row['expires_at']>microtime(true)*1000?['expires'=>(int)$row['expires_at']]:null;}
+function vaultTrialCookie(array $c,string $value,bool $close=false): void {setcookie('fam_trial',$value,['expires'=>$close?1:time()+86400,'path'=>'/api/vault','secure'=>$c['secure'],'httponly'=>true,'samesite'=>'Strict']);}
+function vaultIssueTrial(PDO $db,array $c,int $expires,?string &$raw=null): int {$raw=rtrim(strtr(base64_encode(random_bytes(32)),'+/','-_'),'=');$old=vaultTrialToken();if($old!=='')q($db,'DELETE FROM vault_sessions WHERE token_hash=?',[vaultTrialHash($old)]);q($db,'INSERT INTO vault_sessions(token_hash,expires_at) VALUES (?,?)',[vaultTrialHash($raw),$expires]);vaultTrialCookie($c,$raw);return $expires;}
+function vaultCloseTrial(PDO $db,array $c): void {$old=vaultTrialToken();if($old!=='')q($db,'DELETE FROM vault_sessions WHERE token_hash=?',[vaultTrialHash($old)]);vaultTrialCookie($c,'',true);}
+// A flow marked «Không khoá luồng» in the flows document (sealed with the trial key).
+function vaultTrialNoLock(PDO $db,mixed $flow,string $key): bool {
+    if(!is_string($flow)||!preg_match('~^[a-z][a-z0-9]{1,23}$~D',$flow))return false;$row=one($db,"SELECT name,payload FROM vault_trial WHERE name='flows'");if(!$row)return false;
+    try{$e=json_decode($row['payload'],true,512,JSON_THROW_ON_ERROR);$doc=json_decode(vaultOpen($e,$key,'family-vault-trial-v1:flows',VAULT_TRIAL_MAX),true,512,JSON_THROW_ON_ERROR);return ($doc['flows'][$flow]['nolock']??null)===true;}catch(Throwable){return false;}
+}
 function vaultCookie(array $c,string $value,bool $close=false): void {setcookie('fam_vault',$value,['expires'=>$close?1:time()+(int)(VAULT_SESSION_MS/1000),'path'=>'/api/vault','secure'=>$c['secure'],'httponly'=>true,'samesite'=>'Strict']);}
 function vaultAuthorize(PDO $db,array $c): array|false {
     $raw=vaultToken();$meta=vaultMeta($db);if(!$raw||!$meta)return false;$row=one($db,'SELECT expires_at FROM vault_sessions WHERE token_hash=?',[hash('sha256',$raw)]);if(!$row||$row['expires_at']<=microtime(true)*1000)return false;
     try{$e=json_decode(base64_decode(strtr($raw,'-_','+/'),true),true,512,JSON_THROW_ON_ERROR);$info=json_decode(vaultOpen($e,vaultSessionKey($c),'family-vault-session-v1'),true,512,JSON_THROW_ON_ERROR);$key=vaultBytes($info['key']??null,32);if(($info['config_hash']??'')!==hash('sha256',$meta)||($info['expires']??null)!==$row['expires_at'])return false;return ['key'=>$key,'expires'=>$info['expires']];}catch(Throwable $e){return false;}
 }
-function vaultIssueSession(PDO $db,array $c,string $key): array {$expires=(int)floor(microtime(true)*1000)+VAULT_SESSION_MS;$data=json_encode(['key'=>base64_encode($key),'expires'=>$expires,'config_hash'=>hash('sha256',vaultMeta($db))],JSON_THROW_ON_ERROR);$raw=rtrim(strtr(base64_encode(json_encode(vaultSeal($data,vaultSessionKey($c),'family-vault-session-v1'),JSON_THROW_ON_ERROR)),'+/','-_'),'=');q($db,'DELETE FROM vault_sessions WHERE token_hash=? OR expires_at<=?',[hash('sha256',vaultToken()),(int)floor(microtime(true)*1000)]);q($db,'INSERT INTO vault_sessions(token_hash,expires_at) VALUES (?,?)',[hash('sha256',$raw),$expires]);vaultCookie($c,$raw);return ['ok'=>true,'session_expires'=>$expires];}
+function vaultIssueSession(PDO $db,array $c,string $key): array {$expires=(int)floor(microtime(true)*1000)+VAULT_SESSION_MS;$data=json_encode(['key'=>base64_encode($key),'expires'=>$expires,'config_hash'=>hash('sha256',vaultMeta($db))],JSON_THROW_ON_ERROR);$raw=rtrim(strtr(base64_encode(json_encode(vaultSeal($data,vaultSessionKey($c),'family-vault-session-v1'),JSON_THROW_ON_ERROR)),'+/','-_'),'=');q($db,'DELETE FROM vault_sessions WHERE token_hash=? OR expires_at<=?',[hash('sha256',vaultToken()),(int)floor(microtime(true)*1000)]);q($db,'INSERT INTO vault_sessions(token_hash,expires_at) VALUES (?,?)',[hash('sha256',$raw),$expires]);vaultCookie($c,$raw);return ['ok'=>true,'session_expires'=>$expires,'trial_expires'=>vaultIssueTrial($db,$c,$expires)];}
 function vaultPasswordKey(PDO $db,mixed $password): string {
     $record=one($db,"SELECT value FROM app_meta WHERE name='vault_attempts'");$a=$record?json_decode($record['value'],true):['end'=>0,'count'=>0];if(time()>$a['end'])$a=['end'=>time()+600,'count'=>0];if($a['count']>=10)fail('Đã thử nhiều lần. Chờ 10 phút rồi mở kho lại.',429);
     try{if(!is_string($password)||strlen($password)>512)throw new RuntimeException('Invalid password');$key=vaultUnwrap($password,json_decode(vaultMeta($db),true,512,JSON_THROW_ON_ERROR));q($db,"DELETE FROM app_meta WHERE name='vault_attempts'");return $key;}catch(Throwable $e){$a['count']++;q($db,"INSERT INTO app_meta(name,value) VALUES ('vault_attempts',?) ON DUPLICATE KEY UPDATE value=VALUES(value)",[json_encode($a)]);fail('Mật khẩu kho không đúng.',403);}
@@ -228,19 +241,25 @@ function vaultRequest(PDO $db,array $c,string $route,string $method): never {
     $GLOBALS['vault_db']=$db;
     if(!function_exists('openssl_encrypt')||!in_array('aes-256-gcm',openssl_get_cipher_methods(),true))fail('Kho cần extension OpenSSL. Bật OpenSSL trong PHP Configuration của website.',503);
     $meta=vaultMeta($db);
-    if($method==='GET'&&$route==='/api/vault/status'){$auth=vaultAuthorize($db,$c);reply(['configured'=>$meta!=='','unlocked'=>(bool)$auth,'session_expires'=>$auth['expires']??null,'trial_open'=>(bool)one($db,"SELECT value FROM lookup_settings WHERE name='trial_key'")||!one($db,'SELECT id FROM vault_trial LIMIT 1')]);}
+    if($method==='GET'&&$route==='/api/vault/status'){$auth=vaultAuthorize($db,$c);reply(['configured'=>$meta!=='','unlocked'=>(bool)$auth,'session_expires'=>$auth['expires']??null,'trial_expires'=>vaultTrialPass($db)['expires']??null,'trial_open'=>(bool)one($db,"SELECT value FROM lookup_settings WHERE name='trial_key'")||!one($db,'SELECT id FROM vault_trial LIMIT 1')]);}
     $d=in_array($method,['POST','PATCH','DELETE'],true)?body(str_starts_with($route,'/api/vault/import')?2000000:(str_starts_with($route,'/api/vault/trial/')?12000000:32768)):[];
     if($method==='POST'&&$route==='/api/vault/setup'){
         if($meta||one($db,'SELECT id FROM vault_items LIMIT 1'))fail('Kho đã có mật khẩu. Chọn Mở kho.',409);$password=vaultPassword($d['password']??null,$c['access_password']);if(($d['confirm_password']??null)!==$password)fail('Hai mật khẩu kho chưa giống nhau.');$key=random_bytes(32);
         reply(vaultMutation($db,'Tạo mật khẩu kho',function()use($db,$c,$password,$key){q($db,"INSERT INTO vault_meta(name,value) VALUES ('config',?)",[json_encode(vaultWrap($password,$key),JSON_THROW_ON_ERROR)]);logEntry($db,'Cá nhân: tạo kho tài khoản đã mã hóa');return vaultIssueSession($db,$c,$key);}));
     }
     if($method==='POST'&&$route==='/api/vault/unlock'){if(!$meta)fail('Tạo mật khẩu kho lần đầu.');$key=vaultPasswordKey($db,$d['password']??null);vaultBindLinks($db,$key);vaultSyncNotes($db,$key);reply(vaultIssueSession($db,$c,$key));}
-    if($method==='POST'&&$route==='/api/vault/lock'){q($db,'DELETE FROM vault_sessions WHERE token_hash=?',[hash('sha256',vaultToken())]);vaultCookie($c,'',true);reply(['ok'=>true]);}
-    // Nháp trial: the site login is enough (0.53.0); kho_configured tells the page whether Đưa về Kho / Đổi Family need the Kho.
-    if($method==='POST'&&($route==='/api/vault/trial/sync'||$route==='/api/vault/trial/save')){
-        $open=vaultAuthorize($db,$c);$trialKey=vaultTrialKey($db,$open?$open['key']:null);
-        if($trialKey===null)fail('Lần đầu sau khi cập nhật: nhập mật khẩu Kho một lần để Nháp trial không cần mật khẩu nữa.',423);
-        reply([...($route==='/api/vault/trial/sync'?vaultTrialSync($db,$trialKey,$d):vaultTrialSave($db,$trialKey,$d)),'session_expires'=>$open?$open['expires']:null,'kho_configured'=>$meta!=='','server_time'=>(int)floor(microtime(true)*1000)]);
+    if($method==='POST'&&$route==='/api/vault/lock'){q($db,'DELETE FROM vault_sessions WHERE token_hash=?',[hash('sha256',vaultToken())]);vaultCookie($c,'',true);if(($d['trial']??null)===true)vaultCloseTrial($db,$c);reply(['ok'=>true]);}
+    // Nháp trial (0.55.0): the Kho open, or a Nháp trial session (opened with the Kho password, kept going on a flow with
+    // «Không khoá luồng»). Sealed with the trial key (0.53.0); kho_configured tells whether Đưa về Kho / Đổi Family can go.
+    if($method==='POST'&&in_array($route,['/api/vault/trial/sync','/api/vault/trial/save','/api/vault/trial/keep'],true)){
+        $open=vaultAuthorize($db,$c);$pass=vaultTrialPass($db);$fresh=null;
+        if(!$open&&!$pass)fail('Nháp trial đã khóa. Nhập mật khẩu Kho để mở.',423);
+        if($open&&(!$pass||$pass['expires']<$open['expires']))$pass=['expires'=>vaultIssueTrial($db,$c,$open['expires'],$fresh)];
+        $trialKey=vaultTrialKey($db,$open?$open['key']:null);
+        if($trialKey===null)fail('Nhập mật khẩu Kho để mở Nháp trial.',423);
+        if($route==='/api/vault/trial/keep'){$nolock=vaultTrialNoLock($db,$d['flow']??null,$trialKey);if($nolock){$pass=['expires'=>(int)floor(microtime(true)*1000)+VAULT_SESSION_MS];q($db,'UPDATE vault_sessions SET expires_at=? WHERE token_hash=?',[$pass['expires'],vaultTrialHash($fresh??vaultTrialToken())]);}
+            reply(['ok'=>true,'nolock'=>$nolock,'trial_expires'=>$pass['expires'],'session_expires'=>$open?$open['expires']:null,'kho_configured'=>$meta!=='','server_time'=>(int)floor(microtime(true)*1000)]);}
+        reply([...($route==='/api/vault/trial/sync'?vaultTrialSync($db,$trialKey,$d):vaultTrialSave($db,$trialKey,$d)),'session_expires'=>$open?$open['expires']:null,'trial_expires'=>$pass['expires'],'kho_configured'=>$meta!=='','server_time'=>(int)floor(microtime(true)*1000)]);
     }
     $auth=vaultAuthorize($db,$c);if(!$auth)fail('Kho đã khóa. Nhập mật khẩu kho để mở lại.',423);$key=$auth['key'];
     if($method==='POST'&&$route==='/api/vault/trial/to-kho')vaultReplySynced($db,$key,vaultTrialToKho($db,$key,$d));

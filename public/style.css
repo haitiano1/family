@@ -1106,6 +1106,7 @@ html.trial-sweeping, html.trial-sweeping * { user-select: none !important; -webk
 .trial-expire { display: inline-flex; padding: 3px 9px; border-radius: 999px; background: var(--green-soft); color: var(--green); font-size: 12px; font-weight: 650; white-space: nowrap; }
 .trial-expire.is-near { background: var(--amber-soft); color: var(--amber); }
 .trial-expire.is-soon { background: var(--red-soft); color: var(--red); }
+.trial-mini.trial-restore.is-restored { display: inline-flex; align-items: center; color: var(--green); background: var(--green-soft); border-color: transparent; cursor: default; }
 button.trial-mini.trial-restore { width: auto; padding: 0 9px; font-size: 12px; font-weight: 650; color: var(--blue); white-space: nowrap; }
 /* Toàn màn hình (0.49.0): the icon at the end of the bar; Dán danh sách and the sheet over the whole screen. */
 .trial-focus-name { display: none; }
@@ -1227,6 +1228,20 @@ html.trial-resizing, html.trial-resizing * { cursor: col-resize !important; user
 .trial-rename svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .trial-title { display: flex; align-items: center; gap: 8px; }
 .trial-title .trial-rename { width: 32px; height: 32px; }
+/* Không khoá luồng (0.55.0): a switch under the flow's description */
+.trial-nolock-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin: 10px 0 4px; }
+.trial-nolock-row .subtext { margin: 0; }
+.trial-nolock { display: inline-flex; align-items: center; gap: 8px; font-weight: 650; cursor: pointer; user-select: none; }
+.trial-nolock input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.trial-nolock-track { position: relative; width: 40px; height: 22px; border-radius: 999px; background: #cfd6e2; transition: background .15s; flex: 0 0 auto; }
+.trial-nolock-track::after { content: ""; position: absolute; top: 3px; left: 3px; width: 16px; height: 16px; border-radius: 50%; background: white; box-shadow: 0 1px 3px rgb(0 0 0 / 25%); transition: transform .15s; }
+.trial-nolock input:checked + .trial-nolock-track { background: var(--green); }
+.trial-nolock input:checked + .trial-nolock-track::after { transform: translateX(18px); }
+.trial-nolock input:focus-visible + .trial-nolock-track { outline: 2px solid var(--blue); outline-offset: 2px; }
+/* Không lưu data (0.54.0) */
+.trial-nokeep { font-size: 12px; font-weight: 650; letter-spacing: 0; white-space: nowrap; vertical-align: middle; }
+.trial-nokeep-field .check-label { font-weight: 650; }
+.trial-nokeep-field .subtext { margin: 4px 0 0; }
 .trial-title .trial-rename svg { width: 18px; height: 18px; }
 .trial-flow-icon { width: 46px; height: 46px; border-radius: 12px; display: grid; place-items: center; background: #eef4ff; color: #1d4ed8; }
 .trial-flow-icon svg, .trial-switch svg { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
@@ -1506,6 +1521,7 @@ html.trial-resizing, html.trial-resizing * { cursor: col-resize !important; user
 .followup-trial .trial-unlock-row button { min-width: 96px; }
 #modal-fields input[readonly] { color: var(--muted); background: var(--surface-soft); }
 /* Thống kê → Family đã xử lý (0.50.0): a block per day, one line per Gia hạn / Đổi Family, × on the right. */
+.handled-count { font-weight: 500; color: var(--muted, #5d6a80); font-size: 14px; }
 .handled-total { margin: 0 0 10px; }
 .handled-day + .handled-day { margin-top: 16px; }
 .handled-day h3 { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; margin: 0 0 6px; font-size: 14px; }

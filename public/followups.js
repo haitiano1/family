@@ -163,7 +163,7 @@ const modalField = name => document.querySelector(`#modal-fields [name="${name}"
 function trialPickHtml(ctx, f) {
   const { state, escape } = ctx, status = trialStatus(), title = '<label for="field-trial_pick">Lấy từ Nháp trial</label>';
   if (!trialKhoConfigured()) return ''; // no Kho: Đổi Family by typing only (picking writes Kho info)
-  // The Kho closed: its password here (0.53.0: the list of Nháp trial shows anyway; Đổi Family opens the Kho with it).
+  // The Kho closed: its password here (Đổi Family opens the Kho with it; Nháp trial opens with it too).
   const kho = trialKhoOpen() ? '' : '<label for="followup-kho-password">Mật khẩu Kho</label><div class="trial-unlock-row"><input id="followup-kho-password" type="password" maxlength="128" autocomplete="current-password" placeholder="Mật khẩu Kho" aria-describedby="followup-kho-help"><button type="button" class="secondary" data-followup-kho-open>Mở Kho</button></div>'
     + '<p class="subtext" id="followup-kho-help" role="status">Kho đang khóa: Đổi Family cần Kho để lưu mail cũ vào Nháp trial → Lưu trữ. Nhập mật khẩu ở đây (bấm Đổi Family là tự mở).</p>';
   if (status === 'ready') {
@@ -173,7 +173,7 @@ function trialPickHtml(ctx, f) {
       + groups.map(g => `<optgroup label="${escape(g.name)}">${g.rows.map(r => `<option value="${g.key}:${r.id}">${escape(trialSwitchLabel(r))}</option>`).join('')}</optgroup>`).join('')
       + `</select><p class="subtext">Tài khoản ✓ ở luồng Bên tôi trong ${TRIAL_SWITCH_DAYS} ngày gần đây, mới nhất trước. Chọn là tự điền mail chủ mới và giờ ✓.</p>${kho}`;
   }
-  if (status === 'locked') return `<label>Lấy từ Nháp trial</label><p class="subtext">Lần đầu sau khi cập nhật: mở Kho một lần để Nháp trial không cần mật khẩu nữa.</p>${kho}`;
+  if (status === 'locked') return `<label>Lấy từ Nháp trial</label><p class="subtext">Nháp trial đang khóa: mở Kho (ô dưới) để chọn tài khoản ✓, hoặc tự nhập mail chủ mới.</p>${kho}`;
   if (status === 'failed') return `<label>Lấy từ Nháp trial</label><p class="subtext">Chưa mở được Nháp trial: ${escape(trialMessage() || 'lỗi kết nối.')} <button type="button" class="secondary tiny" data-followup-trial-retry>Thử lại</button></p>${kho}`;
   return `<label>Lấy từ Nháp trial</label><p class="subtext">Đang mở Nháp trial…</p>${kho}`;
 }
