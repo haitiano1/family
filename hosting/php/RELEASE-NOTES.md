@@ -1,3 +1,16 @@
+**Nháp trial cần mật khẩu Kho trở lại; mỗi luồng có công tắc Không khoá luồng.**
+
+- **Nháp trial mở bằng mật khẩu Kho** như trước bản 0.53.0, và tự khóa sau 30 phút cùng Kho.
+- **Không khoá luồng**: công tắc ngay dưới tên luồng. Bật thì luồng đó **không tự khóa** khi đang mở, kể cả khi Kho đã tự khóa sau 30 phút. Bạn làm việc liền mạch, không bị khóa giữa chừng.
+  - Kho tài khoản vẫn tự khóa như cũ. Đưa về Kho và Đổi Family khi Kho đã khóa sẽ hỏi mật khẩu Kho ngay trong hộp thoại.
+  - Các luồng không bật công tắc vẫn khóa theo Kho. Mở chúng lúc Kho đã khóa thì phải nhập mật khẩu.
+  - Đóng tab hoặc rời luồng thì luồng tự khóa sau tối đa 30 phút.
+  - Bấm **Khóa Kho** trong Nháp trial sẽ khóa ngay cả Kho lẫn Nháp trial, kể cả luồng đang bật công tắc.
+
+Dùng Cập nhật một chạm. Không đổi cấu trúc bảng dữ liệu.
+
+---
+
 **Nháp trial: luồng Không lưu data.**
 
 - Khi **Thêm luồng**, có ô **Không lưu data**. Luồng đã có thì bấm bút chì (Sửa luồng) để bật hoặc tắt.
