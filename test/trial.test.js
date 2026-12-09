@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { randomBytes } from 'node:crypto';
-import { parseTrialText, trialImportPlan, secretKey, totpCode, trialDays, trialGroupText, trialDay, trialMoveRows, trialFlowsFrom, trialSlug, trialKhoItem, trialSwitchRows, trialSwitchLabel, TRIAL_CUSTOM_MAX, TRIAL_SWITCH_DAYS, TRIAL_SWITCH_FLOW, TRIAL_KEPT_FLOW, TRIAL_KEEP_DAYS, trialKeptLeft, trialKeptRows, TRIAL_FLOWS } from '../public/trial.js';
+import { trialKeyIssue, trialKeyTypo, parseTrialText, trialImportPlan, secretKey, totpCode, trialDays, trialGroupText, trialDay, trialMoveRows, trialFlowsFrom, trialSlug, trialKhoItem, trialSwitchRows, trialSwitchLabel, TRIAL_CUSTOM_MAX, TRIAL_SWITCH_DAYS, TRIAL_SWITCH_FLOW, TRIAL_KEPT_FLOW, TRIAL_KEEP_DAYS, trialKeptLeft, trialKeptRows, TRIAL_FLOWS } from '../public/trial.js';
 import { trialRows } from '../public/trial-store.js';
 import { normalizeTotp } from '../vault-crypto.js';
 import { totp } from '../vault-crypto.js';
@@ -198,4 +198,15 @@ test('Mốc (0.56.0): a row keeps its divider time through the store', async () 
   const { trialRows } = await import('../public/trial-store.js');
   assert.equal(trialRows([{ id: 1, email: 'a.demo@example.com', mark_at: '2026-12-09T16:07:00.000Z' }])[0].mark_at, '2026-12-09T16:07:00.000Z');
   assert.equal('mark_at' in trialRows([{ id: 2, email: 'b.demo@example.com', mark_at: 5 }])[0], false);
+});
+
+test('Cảnh báo khóa 2FA (0.58.0): a key with a wrong letter or one too many/few is flagged; real keys are not', () => {
+  const good = 'ggrk d3av cynm 5y7c jo4r fojw ppnn ieun';
+  for (const key of [good, 'JBSWY3DPEHPK3PXP', good.replace(/ /g, '').toUpperCase()]) assert.equal(trialKeyIssue(key), '', key);
+  assert.match(trialKeyIssue(good.slice(0, -1)), /thiếu hoặc thừa/);
+  assert.match(trialKeyIssue(good + 'a'), /thiếu hoặc thừa/);
+  assert.match(trialKeyIssue('ggrk d3av cynm 5y1c jo4r fojw ppnn ieun'), /ký tự không hợp lệ: 1/);
+  assert.match(trialKeyIssue('abcd efgh'), /quá ngắn/);
+  assert.match(trialKeyTypo('ggrk d3av cynm 5y1c jo4r fojw ppnn ieun'), /không hợp lệ/);
+  for (const text of ['noahqifa1115', 'sebastianijeka4754', 'khach.demo@gmail.com', '0872811807', 'Ghi chú bình thường']) assert.equal(trialKeyTypo(text), '', text);
 });

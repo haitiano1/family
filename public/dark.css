@@ -603,6 +603,29 @@ html:where([data-theme="dark"]).trial-focus .trial-focus-toggle { color: var(--b
   :where(html[data-theme="dark"]) .app-sidebar .primary-nav > a.active, :where(html[data-theme="dark"]) .app-sidebar .primary-nav > .nav-more:has(a.active) > .nav-more-toggle { background: none; color: var(--blue-dark); }
   :where(html[data-theme="dark"]) .app-sidebar .primary-nav > a.active > svg, :where(html[data-theme="dark"]) .app-sidebar .primary-nav > .nav-more:has(a.active) > .nav-more-toggle > svg { background: var(--blue-soft); }
 }
+:where(html[data-theme="dark"]) .trial-grid tr.is-cursor > td { box-shadow: inset 0 2px 0 var(--blue-fg), inset 0 -2px 0 var(--blue-fg); }
+:where(html[data-theme="dark"]) .trial-grid tr.is-cursor > td.trial-num { box-shadow: inset 3px 0 0 var(--blue-fg), inset 0 2px 0 var(--blue-fg), inset 0 -2px 0 var(--blue-fg); }
+:where(html[data-theme="dark"]) table.trial-keys th, :where(html[data-theme="dark"]) table.trial-keys td { border-bottom: 1px solid var(--border); }
+:where(html[data-theme="dark"]) table.trial-keys th { color: #98a6be; }
+:where(html[data-theme="dark"]) table.trial-keys kbd, :where(html[data-theme="dark"]) .trial-board kbd { border: 1px solid #2d3d56; border-bottom-width: 2px; background: #19212e; color: #d4e3fb; }
+:where(html[data-theme="dark"]) .trial-grid td.trial-key.is-bad, :where(html[data-theme="dark"]) .trial-grid td.trial-extra.is-bad { background: #1e2633 !important; box-shadow: inset 0 0 0 1px #652e31; }
+:where(html[data-theme="dark"]) .trial-key-warn { color: #dd948f; }
+:where(html[data-theme="dark"]) .trial-preview td.is-bad { background: #1e2633; color: #dd948f; }
+:where(html[data-theme="dark"]) .trial-preview-warn { background: #1e2633; color: #e9aaa6; }
+@media (max-width: 700px) {
+  :where(html[data-theme="dark"]) .trial-sheet { border: 0; background: transparent; }
+  :where(html[data-theme="dark"]) .trial-sheet .trial-grid tbody tr[data-row] { border: 1px solid #283750; background: #161e2b; }
+  :where(html[data-theme="dark"]) .trial-sheet .trial-grid tbody tr[data-row] > td { border: 0; background: transparent !important; box-shadow: none; }
+  :where(html[data-theme="dark"]) .trial-sheet .trial-grid tbody tr.is-done[data-row] { background: #1a2330; border-color: #0a482a; box-shadow: inset 4px 0 0 #1fa74e; }
+  :where(html[data-theme="dark"]) .trial-sheet .trial-grid tbody tr.is-error[data-row] { background: #1c2432; border-color: #5e2d2f; box-shadow: inset 4px 0 0 #d27d73; }
+  :where(html[data-theme="dark"]) .trial-sheet .trial-grid tbody tr.is-picked[data-row] { background: #1c2739; border-color: #2f4571; }
+  :where(html[data-theme="dark"]) .trial-sheet .trial-grid tbody tr.is-cursor[data-row] { border-color: var(--blue-fg); box-shadow: 0 0 0 2px var(--blue-fg); }
+  :where(html[data-theme="dark"]) .trial-sheet .trial-grid tbody tr.is-cursor[data-row] > td { box-shadow: none; }
+  :where(html[data-theme="dark"]) .trial-sheet .trial-grid tbody tr.drop-before[data-row] { box-shadow: 0 -4px 0 var(--blue-fg); }
+  :where(html[data-theme="dark"]) .trial-sheet .trial-grid tbody tr.drop-after[data-row] { box-shadow: 0 4px 0 var(--blue-fg); }
+  :where(html[data-theme="dark"]) .trial-sheet .trial-grid td.trial-pass::before, :where(html[data-theme="dark"]) .trial-sheet .trial-grid td.trial-key::before, :where(html[data-theme="dark"]) .trial-sheet .trial-grid td.trial-recovery::before, :where(html[data-theme="dark"]) .trial-sheet .trial-grid td.trial-extra::before { color: #828fa3; }
+  :where(html[data-theme="dark"]) .trial-sheet .trial-grid input.trial-note { border-color: #283750; background: #161e2b; }
+}
 /* sync-status.css */
 :where(html[data-theme="dark"]) .sheet-health { color: #9fb9db; background: #19212e; border: 1px solid #283750; }
 :where(html[data-theme="dark"]) .sheet-health-dot { background: currentColor; }

@@ -1792,3 +1792,71 @@ dialog { border-radius: 26px; }
   button:not(:disabled):active, .link-button:active { transform: none; }
   .task-grid .task-card:hover { transform: none; }
 }
+
+/* Phím tắt (0.58.0): the row the keys act on */
+.trial-grid tr.is-cursor > td { box-shadow: inset 0 2px 0 var(--blue), inset 0 -2px 0 var(--blue); }
+.trial-grid tr.is-cursor > td.trial-num { box-shadow: inset 3px 0 0 var(--blue), inset 0 2px 0 var(--blue), inset 0 -2px 0 var(--blue); }
+.trial-keys-open { flex: 0 0 auto; height: 38px; min-width: 38px; font-size: 17px; }
+table.trial-keys { width: 100%; border-collapse: collapse; margin-top: 8px; }
+table.trial-keys th, table.trial-keys td { padding: 7px 8px; border-bottom: 1px solid var(--border); text-align: left; vertical-align: top; font-size: 14px; }
+table.trial-keys { table-layout: fixed; }
+table.trial-keys th { width: 40%; white-space: normal; font-weight: 500; color: #5d6a80; text-transform: none; letter-spacing: 0; }
+table.trial-keys td { white-space: normal; overflow-wrap: anywhere; }
+#modal:has(table.trial-keys) { width: min(680px, calc(100vw - 32px)); }
+#modal:has(table.trial-keys) #cancel-modal { display: none; }
+table.trial-keys kbd { text-transform: none; margin: 1px 0; }
+table.trial-keys kbd, .trial-board kbd { display: inline-block; min-width: 22px; padding: 1px 7px; border: 1px solid #cfd6e2; border-bottom-width: 2px; border-radius: 6px; background: #f8fafc; color: #1e293b; font: 600 12.5px/1.6 ui-monospace, SFMono-Regular, Menlo, monospace; text-align: center; }
+/* Cảnh báo khóa 2FA (0.58.0) */
+.trial-grid td.trial-key.is-bad, .trial-grid td.trial-extra.is-bad { background: #fdecec !important; box-shadow: inset 0 0 0 1px #f3b4b4; }
+.trial-key-warn { display: block; margin-top: 2px; color: #b4232c; font-size: 11px; font-weight: 700; white-space: nowrap; }
+.trial-preview td.is-bad { background: #fdecec; color: #b4232c; font-weight: 600; }
+.trial-preview-warn { margin: 8px 0; padding: 8px 10px; border-radius: 8px; background: #fdecec; color: #8f1d24; font-size: 14px; }
+
+/* Nháp trial on phones (0.58.0): one card per account instead of a wide table. Row 1: #, Gmail, ✎ ×; row 2: mật
+   khẩu and the 2FA code (large); then khóa 2FA, the other columns, ✓ ✗ and the note. */
+@media (max-width: 700px) {
+  .trial-sheet { overflow-x: hidden; border: 0; background: transparent; scrollbar-gutter: auto; }
+  .trial-sheet .trial-grid, .trial-sheet .trial-grid.trial-grid-fixed { display: block; width: 100% !important; min-width: 0 !important; table-layout: auto; white-space: normal; }
+  .trial-sheet .trial-grid colgroup, .trial-sheet .trial-grid thead { display: none; }
+  .trial-sheet .trial-grid tbody { display: block; }
+  .trial-sheet .trial-grid tbody tr[data-row] { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; column-gap: 8px; row-gap: 4px; margin: 0 0 10px; padding: 8px 10px 10px; border: 1px solid #dfe5ee; border-radius: 12px; background: #fff; }
+  .trial-sheet .trial-grid tbody tr[data-row] > td { display: block; position: static; width: auto !important; min-width: 0 !important; max-width: none !important; height: auto; padding: 0; border: 0; background: transparent !important; box-shadow: none; overflow: visible; white-space: normal; }
+  .trial-sheet .trial-grid tbody tr.is-done[data-row] { background: #eefaf2; border-color: #b7e3c6; box-shadow: inset 4px 0 0 #16a34a; }
+  .trial-sheet .trial-grid tbody tr.is-error[data-row] { background: #fdf0f0; border-color: #f1c4c4; box-shadow: inset 4px 0 0 #dc2626; }
+  .trial-sheet .trial-grid tbody tr.is-picked[data-row] { background: #e6efff; border-color: #9dbbf5; }
+  .trial-sheet .trial-grid tbody tr.is-cursor[data-row] { border-color: var(--blue); box-shadow: 0 0 0 2px var(--blue); }
+  .trial-sheet .trial-grid tbody tr.is-cursor[data-row] > td { box-shadow: none; }
+  .trial-sheet .trial-grid tbody tr.drop-before[data-row] { box-shadow: 0 -4px 0 var(--blue); }
+  .trial-sheet .trial-grid tbody tr.drop-after[data-row] { box-shadow: 0 4px 0 var(--blue); }
+  .trial-sheet .trial-grid td.trial-num { order: 1; align-self: center; }
+  .trial-sheet .trial-grid td.trial-mail { order: 2; align-self: center; font-size: 15px; font-weight: 700; overflow-wrap: anywhere; }
+  .trial-sheet .trial-grid td.trial-actions { order: 3; align-self: center; }
+  .trial-sheet .trial-grid td.trial-pass { order: 4; grid-column: 1 / 3; }
+  .trial-sheet .trial-grid td.trial-code-cell { order: 5; align-self: end; justify-self: end; }
+  .trial-sheet .trial-grid td.trial-key { order: 6; grid-column: 1 / -1; }
+  .trial-sheet .trial-grid td.trial-recovery { order: 7; grid-column: 1 / -1; }
+  .trial-sheet .trial-grid td.trial-extra { order: 8; grid-column: 1 / -1; }
+  .trial-sheet .trial-grid td.trial-expire-cell { order: 9; grid-column: 1 / -1; }
+  .trial-sheet .trial-grid td.trial-state { order: 10; grid-column: 1 / -1; }
+  .trial-sheet .trial-grid td.trial-note-cell { order: 11; grid-column: 1 / -1; }
+  .trial-sheet .trial-grid td.trial-pass::before, .trial-sheet .trial-grid td.trial-key::before, .trial-sheet .trial-grid td.trial-recovery::before, .trial-sheet .trial-grid td.trial-extra::before { display: block; margin-bottom: 1px; color: #7a879b; font-size: 10.5px; font-weight: 700; letter-spacing: .4px; text-transform: uppercase; }
+  .trial-sheet .trial-grid td.trial-pass::before { content: "Mật khẩu"; }
+  .trial-sheet .trial-grid td.trial-key::before { content: "Khóa 2FA"; }
+  .trial-sheet .trial-grid td.trial-recovery::before { content: "Mail khôi phục"; }
+  .trial-sheet .trial-grid td.trial-extra::before { content: "Thông tin thêm"; }
+  .trial-sheet .trial-grid td.trial-extra:not(:has(.trial-cell:not(:empty))) { display: none; }
+  .trial-sheet .trial-grid td.trial-pass .trial-cell { font-size: 15px; }
+  .trial-sheet .trial-grid td.trial-key .trial-cell { font-size: 12px; overflow-wrap: anywhere; }
+  .trial-sheet .trial-grid .trial-code { font-size: 22px; padding: 4px 10px; }
+  .trial-sheet .trial-grid td.trial-state > div { flex-wrap: wrap; }
+  .trial-sheet .trial-grid td.trial-state .trial-ok, .trial-sheet .trial-grid td.trial-state [data-trial-status="error"] { min-width: 44px; height: 36px; }
+  .trial-sheet .trial-grid input.trial-note { width: 100%; height: 36px; border-color: #dfe5ee; background: #fff; }
+  .trial-sheet .trial-grid tr.trial-mark-row { display: block; margin: 0 0 10px; }
+  .trial-sheet .trial-grid tr.trial-mark-row > td { display: block; }
+  .trial-sheet .trial-grid tr.trial-mark-row .trial-mark { border-radius: 10px; }
+  .trial-sheet .trial-grid tr:not([data-row]):not(.trial-mark-row) { display: block; }
+  .trial-sheet .trial-grid td.trial-none { display: block; height: auto; padding: 18px; }
+  .trial-grid tr.is-sent[data-row] { opacity: .55; }
+  .trial-grid tr.is-sent[data-row] > td:not(.trial-num):not(.trial-actions) { opacity: 1; }
+  .trial-grip { opacity: .7; }
+}

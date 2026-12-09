@@ -117,6 +117,26 @@ export function secretKey(text) {
   const compact = String(text ?? '').replace(/[\s-]/g, '').replace(/=+$/, '').toUpperCase();
   return /^[A-Z2-7]{16,128}$/.test(compact) ? compact : '';
 }
+// Cảnh báo khóa 2FA (0.58.0): a key with a wrong character, or one too many or too few (its last letter then carries
+// bits that a real key never has), gives codes that never work: say so before it is sent. '' when it looks right.
+export function trialKeyIssue(text) {
+  const compact = String(text ?? '').replace(/[\s-]/g, '').replace(/=+$/, '').toUpperCase();
+  if (!compact) return '';
+  const odd = [...new Set(compact.match(/[^A-Z2-7]/g) || [])];
+  if (odd.length) return `Khóa 2FA có ký tự không hợp lệ: ${odd.slice(0, 6).join(' ')} (chỉ có chữ A–Z và số 2–7).`;
+  if (compact.length < 16) return `Khóa 2FA quá ngắn (${compact.length} ký tự; khóa Google có 32).`;
+  const left = compact.length * 5 % 8, last = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567'.indexOf(compact.at(-1));
+  if ([1, 3, 6].includes(compact.length % 8) || (left && (last & ((1 << left) - 1))))
+    return `Khóa 2FA có vẻ thiếu hoặc thừa ký tự (${compact.length} ký tự; khóa Google có 32).`;
+  return '';
+}
+// A text in Thông tin thêm that is nearly a 2FA key (groups of letters with a 0, 1, 8 or 9 typed in).
+export function trialKeyTypo(text) {
+  const raw = String(text ?? '').trim(), compact = raw.replace(/[\s-]/g, '');
+  if (!/^[a-z0-9]{16,128}$/i.test(compact) || /@/.test(raw) || !/[0189]/.test(compact) || /^\d+$/.test(compact)) return '';
+  if (!(/\s/.test(raw) || /^[a-z2-7]*[0189][a-z2-7]*$/i.test(compact)) || (compact.match(/[0189]/g) || []).length > 3) return '';
+  return trialKeyIssue(compact);
+}
 const isGrouped = text => { const parts = String(text).trim().split(/\s+/); return parts.length >= 4 && parts.every(p => /^[a-z2-7]{1,8}$/i.test(p)) && !!secretKey(text); };
 function otpauthKey(text) {
   if (!/^otpauth:\/\/totp\//i.test(text)) return '';
@@ -378,6 +398,97 @@ function logEntryHtml(entry) {
   }).join('');
   return `<li class="trial-log-entry"><div class="trial-log-head"><strong>${escape(entry.label)}</strong><span class="subtext">${escape(when)}</span></div>${(entry.notes || []).map(n => `<p class="trial-log-kind">${escape(n)}</p>`).join('')}${parts}</li>`;
 }
+// ---------- Phím tắt (0.58.0) ----------
+// A cursor row (blue outline) that the keys act on: ↑ ↓ move it, Space/Enter ✓ and go to the next row, X ✗, 1 2 3 copy
+// Gmail / mật khẩu / mã 2FA, C the whole row, S picks it, M sets a Mốc, N the note, E edits it, ? shows the list.
+// Not while typing in a box or with a dialog open. A click on a row puts the cursor there.
+const KEYS = [
+  ['↑ ↓', 'Đi lên / xuống một dòng (dòng đang chọn có viền xanh). Lần đầu bấm ↓ là tới dòng mới đầu tiên dưới mốc cuối.'],
+  ['Shift + ↑ ↓', 'Đi lên / xuống và chọn luôn các dòng đi qua (như tick).'],
+  ['Home / End', 'Về dòng đầu / dòng cuối bảng.'],
+  ['Space hoặc Enter', '✓ Xong dòng này rồi tự xuống dòng tiếp theo. Bấm lại trên dòng đã ✓ là bỏ ✓.'],
+  ['X', '✗ Lỗi (dòng xuống cuối bảng), con trỏ sang dòng kế tiếp.'],
+  ['1', 'Copy Gmail.'], ['2', 'Copy mật khẩu.'], ['3', 'Copy mã 2FA đang hiện.'],
+  ['C', 'Copy cả dòng (tab giữa các cột), như Copy cả dòng.'],
+  ['S', 'Chọn / bỏ chọn dòng này (tick ô ở cột #).'],
+  ['M', 'Đặt / bỏ mốc «Đã làm đến đây» dưới dòng này.'],
+  ['N', 'Gõ ghi chú cho dòng này (Enter hoặc Esc để thoát ô ghi chú).'],
+  ['E', 'Sửa dòng này.'],
+  ['Esc', 'Bỏ chọn tất cả.'],
+  ['Ctrl + C', 'Copy các dòng đang chọn (cả dòng).'],
+  ['Ctrl + Z / Ctrl + Y', 'Hoàn tác / làm lại.'],
+  ['?', 'Mở bảng phím tắt này.'],
+];
+function showKeys(view) {
+  view.ctx.modal('Phím tắt Nháp trial', `<p class="subtext">Dùng khi không gõ trong ô nào. Các phím chạy trên dòng có viền xanh (bấm chuột vào một dòng là chọn dòng đó).</p><table class="trial-keys"><tbody>${KEYS.map(([k, text]) => `<tr><th>${k.split(' ').map(part => /^[+/]$|^hoặc$/.test(part) ? escape(part) : `<kbd>${escape(part)}</kbd>`).join(' ')}</th><td>${escape(text)}</td></tr>`).join('')}</tbody></table>`, () => {}, 'Đóng');
+}
+function cursorTo(view, id, extend = false) {
+  const prev = view.cursor; view.cursor = id;
+  if (extend) { if (prev != null) view.selected.add(prev); view.selected.add(id); view.lastPick = id; syncPicks(view); }
+  const sheet = view.container.querySelector('.trial-sheet');
+  sheet?.querySelectorAll('tr.is-cursor').forEach(tr => tr.classList.remove('is-cursor'));
+  const tr = sheet?.querySelector(`tr[data-row="${id}"]`); if (!tr) return;
+  tr.classList.add('is-cursor');
+  // In view, below the sheet's header (and on the page).
+  const head = sheet.querySelector('thead')?.offsetHeight || 0, box = sheet.getBoundingClientRect(), r = tr.getBoundingClientRect();
+  if (r.top < box.top + head) sheet.scrollTop -= box.top + head - r.top + 4; else if (r.bottom > box.bottom) sheet.scrollTop += r.bottom - box.bottom + 4;
+  const page = tr.getBoundingClientRect(); if (page.top < 0 || page.bottom > innerHeight) tr.scrollIntoView({ block: 'nearest' });
+}
+function keyOnRow(view, event) {
+  const list = visible(view).map(({ row }) => row); if (!list.length) return false;
+  let at = list.findIndex(r => r.id === view.cursor);
+  const key = event.key, lower = key.length === 1 ? key.toLowerCase() : key;
+  const go = to => { cursorTo(view, list[Math.max(0, Math.min(list.length - 1, to))].id, event.shiftKey); return true; };
+  if (key === 'ArrowDown' || key === 'ArrowUp') {
+    if (at < 0) { const sent = view.sent || new Set(), first = list.findIndex(r => !sent.has(r.id)); return go(key === 'ArrowDown' ? Math.max(0, first) : list.length - 1); }
+    return go(at + (key === 'ArrowDown' ? 1 : -1));
+  }
+  if (key === 'Home') return go(0);
+  if (key === 'End') return go(list.length - 1);
+  if (key === 'Escape') { if (!view.selected.size) return false; view.selected.clear(); syncPicks(view); return true; }
+  if (key === '?') { showKeys(view); return true; }
+  if (at < 0) return false;
+  const row = list[at], next = list[at + 1] || list[at - 1];
+  if (key === ' ' || key === 'Enter') {
+    const done = row.status !== 'done'; setStatus(view, row.id, 'done');
+    if (done && list[at + 1]) cursorTo(view, list[at + 1].id); else cursorTo(view, row.id);
+    return true;
+  }
+  if (lower === 'x') { const after = row.status !== 'error' ? next : row; setStatus(view, row.id, 'error'); if (after) cursorTo(view, after.id); return true; }
+  if (['1', '2', '3'].includes(key)) {
+    const value = key === '1' ? row.email : key === '2' ? row.password : row.secret ? totpCode(keyBytes(view, row.secret)) : '';
+    if (!value) { view.ctx.toast(key === '3' ? 'Dòng này chưa có khóa 2FA.' : 'Ô này trống.', 2500); return true; }
+    copyText(view, value, `Đã copy ${key === '1' ? 'Gmail' : key === '2' ? 'mật khẩu' : `mã 2FA ${value}`}.`); return true;
+  }
+  if (lower === 'c') { const rows = sheetRows(view); copyText(view, lineOf(row, columnsOf(rows), !!row.note.trim()), 'Đã copy cả dòng.'); return true; }
+  if (lower === 's') { if (view.selected.has(row.id)) view.selected.delete(row.id); else view.selected.add(row.id); view.lastPick = row.id; syncPicks(view); return true; }
+  if (lower === 'm') { toggleMark(view, row.id); cursorTo(view, row.id); return true; }
+  if (lower === 'n') { const note = view.container.querySelector(`.trial-note[data-id="${row.id}"]`); if (!note) return false; note.focus(); note.select(); return true; }
+  if (lower === 'e') { editRow(view, row.id); return true; }
+  return false;
+}
+if (typeof document !== 'undefined') {
+  document.addEventListener('keydown', event => {
+    const view = active;
+    if (!view?.rows || !view.flow || !view.container.isConnected || event.ctrlKey || event.metaKey || event.altKey || event.isComposing) return;
+    if (event.target.closest?.('input, textarea, select, button[data-trial-col-grip], [contenteditable="true"]') || document.querySelector('dialog[open]')) {
+      // Esc or Enter in a note: back to the sheet, the cursor on that row.
+      if (['Escape', 'Enter'].includes(event.key) && event.target.matches?.('.trial-note') && view.container.contains(event.target)) { const id = Number(event.target.dataset.id); event.target.blur(); cursorTo(view, id); }
+      return;
+    }
+    if (!view.container.querySelector('.trial-grid')) return;
+    // Space / Enter on a button outside the sheet presses it; inside the sheet (a copied cell keeps the focus) they are
+    // the shortcuts: the focus leaves the button so it is not pressed as well.
+    const button = event.target.closest?.('button, a, summary');
+    if ((event.key === ' ' || event.key === 'Enter') && button && !button.closest('.trial-grid')) return;
+    if (keyOnRow(view, event)) { event.preventDefault(); if (button?.closest('.trial-grid')) button.blur(); }
+  });
+  document.addEventListener('pointerdown', event => {
+    const tr = event.target.closest?.('.trial-grid tbody tr[data-row]'), view = active;
+    if (!tr || !view?.rows || !view.container.contains(tr)) return;
+    const id = Number(tr.dataset.row); if (view.cursor !== id) { view.cursor = id; view.container.querySelectorAll('.trial-grid tr.is-cursor').forEach(x => x.classList.remove('is-cursor')); tr.classList.add('is-cursor'); }
+  });
+}
 function showLog(view) {
   logShown = LOG_PAGE;
   const html = () => { const all = logEntries(), shown = all.slice(0, logShown); return all.length
@@ -530,6 +641,7 @@ function visible(view) {
   return sheetRows(view).map((row, i) => ({ row, n: i + 1 })).filter(({ row }) => (view.filter === 'all' || (view.filter === 'todo' ? !row.status : row.status === view.filter))
     && (!q || [row.email, row.recovery, row.note, ...row.extras].some(v => v.toLowerCase().includes(q))));
 }
+const keyIssue = (view, secret) => { view.issues ??= new Map(); if (!view.issues.has(secret)) view.issues.set(secret, trialKeyIssue(secret)); return view.issues.get(secret); };
 function keyBytes(view, secret) {
   let bytes = view.keys.get(secret);
   if (!bytes) { bytes = base32Bytes(secretKey(secret)); view.keys.set(secret, bytes); }
@@ -548,13 +660,13 @@ function keptCell(row) {
 }
 const dmyDay = day => day ? `${day.slice(8, 10)}/${day.slice(5, 7)}/${day.slice(0, 4)}` : '';
 function rowHtml(view, row, n, cols, now) {
-  const code = row.secret ? totpCode(keyBytes(view, row.secret), now) : '';
-  const picked = view.selected.has(row.id), classes = [row.status && 'is-' + row.status, picked && 'is-picked', view.lastCopied === row.id && 'is-copied', view.sent?.has(row.id) && 'is-sent'].filter(Boolean).join(' ');
+  const code = row.secret ? totpCode(keyBytes(view, row.secret), now) : '', issue = row.secret ? keyIssue(view, row.secret) : '';
+  const picked = view.selected.has(row.id), classes = [row.status && 'is-' + row.status, picked && 'is-picked', view.lastCopied === row.id && 'is-copied', view.sent?.has(row.id) && 'is-sent', view.cursor === row.id && 'is-cursor'].filter(Boolean).join(' ');
   return `<tr data-row="${row.id}"${classes ? ` class="${classes}"` : ''}><td class="trial-num"><div class="trial-num-box"><button type="button" class="trial-grip" data-trial-grip="${row.id}" title="Kéo để di chuyển dòng (đang chọn nhiều dòng thì kéo cả nhóm)" aria-label="Di chuyển dòng ${n}">⠿</button><label class="trial-pick-label"><input type="checkbox" class="trial-pick" data-id="${row.id}"${picked ? ' checked' : ''} aria-label="Chọn ${escape(row.email)}"><span>${n}</span></label></div></td>`
     + `<td class="trial-mail">${copyCell(row.email, 'Gmail')}</td><td class="trial-pass">${copyCell(row.password, 'mật khẩu', ' mono')}</td>`
     + (cols.recovery ? `<td class="trial-recovery">${copyCell(row.recovery, 'mail khôi phục')}</td>` : '')
-    + (cols.secret ? `<td class="trial-key">${copyCell(row.secret, 'khóa 2FA', ' mono', keyShown(row.secret))}</td><td class="trial-code-cell">${code ? `<button type="button" class="trial-code" data-action="copy-info" data-copy="${escape(JSON.stringify(code))}" data-copy-label="mã 2FA" data-code-row="${row.id}" title="Bấm để sao chép mã 2FA">${codeText(code)}</button>` : '<span class="trial-empty">—</span>'}</td>` : '')
-    + Array.from({ length: cols.extras }, (_, i) => `<td class="trial-extra">${copyCell(row.extras[i] || '', 'thông tin')}</td>`).join('')
+    + (cols.secret ? `<td class="trial-key${issue ? ' is-bad' : ''}"${issue ? ` title="${escape(issue)}"` : ''}>${copyCell(row.secret, 'khóa 2FA', ' mono', keyShown(row.secret))}${issue ? '<span class="trial-key-warn" aria-hidden="true">⚠ Khóa nghi lỗi</span>' : ''}</td><td class="trial-code-cell">${code ? `<button type="button" class="trial-code" data-action="copy-info" data-copy="${escape(JSON.stringify(code))}" data-copy-label="mã 2FA" data-code-row="${row.id}" title="Bấm để sao chép mã 2FA">${codeText(code)}</button>` : '<span class="trial-empty">—</span>'}</td>` : '')
+    + Array.from({ length: cols.extras }, (_, i) => { const typo = trialKeyTypo(row.extras[i]); return `<td class="trial-extra${typo ? ' is-bad' : ''}"${typo ? ` title="Giống khóa 2FA gõ sai. ${escape(typo)}"` : ''}>${copyCell(row.extras[i] || '', 'thông tin')}${typo ? '<span class="trial-key-warn" aria-hidden="true">⚠ Giống khóa 2FA gõ sai</span>' : ''}</td>`; }).join('')
     + (cols.kept ? keptCell(row) : '')
     + `<td class="trial-state"><div><button type="button" class="trial-ok" data-trial-status="done" data-id="${row.id}" aria-pressed="${row.status === 'done'}" title="Đánh dấu xong" aria-label="Xong: ${escape(row.email)}">✓</button><button type="button" class="trial-bad" data-trial-status="error" data-id="${row.id}" aria-pressed="${row.status === 'error'}" title="Đánh dấu lỗi" aria-label="Lỗi: ${escape(row.email)}">✗</button><span class="trial-kho-slot">${khoHtml(row)}</span></div></td>`
     + `<td class="trial-note-cell"><input class="trial-note" data-id="${row.id}" value="${escape(row.note)}" maxlength="${NOTE_MAX}" placeholder="Ghi chú…" autocomplete="off" aria-label="Ghi chú: ${escape(row.email)}"></td>`
@@ -1179,7 +1291,7 @@ function render(view) {
     + `<div class="trial-work"><details class="card trial-input"${view.pasteOpen ? ' open' : ''}><summary><span class="trial-input-title">Dán danh sách</span><span class="subtext">${pasteHint(view.pasteOpen)}</span></summary>`
     + `<div class="trial-input-body"><p class="subtext">Mỗi dòng một tài khoản; cột cách nhau bằng khoảng trắng, tab, | hoặc ;</p><textarea id="trial-paste" rows="3" spellcheck="false" autocomplete="off" aria-label="Dán danh sách tài khoản" placeholder="Dán vào đây, xem trước rồi bấm Thêm, ví dụ:&#10;abc@gmail.com matkhau123 ggrk d3av cynm 5y7c jo4r fojw ppnn ieun&#10;abc@gmail.com|matkhau123|khoiphuc@gmail.com|GGRKD3AVCYNM5Y7CJO4RFOJWPPNNIEUN"></textarea>`
     + `<div class="trial-input-foot"><button type="button" class="secondary tiny" data-trial-act="add">Thêm chữ đã gõ vào bảng</button><span class="subtext">Có thể kéo thả file .txt vào đây. Gmail đã có trong bảng hoặc thống kê sẽ được bỏ qua. Dữ liệu lưu mã hóa trên máy chủ: máy tính và điện thoại thấy giống nhau, có trong Sao lưu.</span></div></div></details>`
-    + `<section class="card trial-board"><div class="trial-bar"><strong class="trial-focus-name">${escape(trialFlows()[view.flow].name)}</strong><div class="trial-filters" role="group" aria-label="Lọc theo trạng thái"></div><button type="button" class="secondary tiny trial-select-mode" data-trial-select-mode aria-pressed="${sweepMode()}" title="Truyền thống: tích ô vuông từng dòng (Shift để chọn liền). Quét chuột: giữ chuột trên một dòng rồi kéo lên, xuống để chọn nhiều dòng (Ctrl khi kéo để chọn thêm).">Chế độ chọn: ${sweepMode() ? 'Quét chuột' : 'Truyền thống'}</button><span class="trial-count subtext"></span><input id="trial-search" type="search" placeholder="Tìm Gmail, ghi chú…" autocomplete="off" value="${escape(view.search)}" aria-label="Tìm trong bảng"><button type="button" class="icon-button trial-history" data-trial-undo aria-label="Hoàn tác" disabled>↶</button><button type="button" class="icon-button trial-history" data-trial-redo aria-label="Làm lại" disabled>↷</button><button type="button" class="secondary tiny trial-log-open" data-trial-log title="Log: mọi thao tác ở Nháp trial, kèm dữ liệu trước đó">Log</button>${focusButton()}</div><div class="trial-bulk" role="region" aria-label="Thao tác với dòng đã chọn" hidden></div><div class="trial-area"></div></section></div>`
+    + `<section class="card trial-board"><div class="trial-bar"><strong class="trial-focus-name">${escape(trialFlows()[view.flow].name)}</strong><div class="trial-filters" role="group" aria-label="Lọc theo trạng thái"></div><button type="button" class="secondary tiny trial-select-mode" data-trial-select-mode aria-pressed="${sweepMode()}" title="Truyền thống: tích ô vuông từng dòng (Shift để chọn liền). Quét chuột: giữ chuột trên một dòng rồi kéo lên, xuống để chọn nhiều dòng (Ctrl khi kéo để chọn thêm).">Chế độ chọn: ${sweepMode() ? 'Quét chuột' : 'Truyền thống'}</button><span class="trial-count subtext"></span><input id="trial-search" type="search" placeholder="Tìm Gmail, ghi chú…" autocomplete="off" value="${escape(view.search)}" aria-label="Tìm trong bảng"><button type="button" class="icon-button trial-history" data-trial-undo aria-label="Hoàn tác" disabled>↶</button><button type="button" class="icon-button trial-history" data-trial-redo aria-label="Làm lại" disabled>↷</button><button type="button" class="secondary tiny trial-log-open" data-trial-log title="Log: mọi thao tác ở Nháp trial, kèm dữ liệu trước đó">Log</button><button type="button" class="secondary tiny trial-keys-open" data-trial-keys title="Phím tắt (phím ?)" aria-label="Phím tắt">⌨</button>${focusButton()}</div><div class="trial-bulk" role="region" aria-label="Thao tác với dòng đã chọn" hidden></div><div class="trial-area"></div></section></div>`
     + `<section class="card trial-summary" aria-label="Thống kê theo ngày" hidden></section></div>`;
   renderArea(view);
 }
@@ -1234,16 +1346,19 @@ function previewRows(view, pasted = null, { source = 'gõ', box = null } = {}) {
   if (!text.trim()) { view.ctx.toast('Ô đang trống. Gõ danh sách vào ô (mỗi dòng một tài khoản) rồi bấm lại.', 6000); box?.focus(); return; }
   const plan = trialImportPlan(text, view.rows), n = plan.add.length, has = key => plan.add.some(r => key === 'extras' ? r.extras.length : r[key]);
   const cols = [['password', 'Mật khẩu'], ['recovery', 'Mail khôi phục'], ['secret', '2FA'], ['extras', 'Khác']].filter(([key]) => has(key));
-  const cell = (row, key) => { const value = key === 'extras' ? row.extras.join(' · ') : row[key]; return value ? `<td class="${key === 'secret' ? 'mono' : ''}">${escape(value)}</td>` : '<td class="trial-preview-empty">—</td>'; };
+  const warn = (row, key) => key === 'secret' ? trialKeyIssue(row.secret) : key === 'extras' ? row.extras.map(trialKeyTypo).find(Boolean) || '' : '';
+  const cell = (row, key) => { const value = key === 'extras' ? row.extras.join(' · ') : row[key], issue = value ? warn(row, key) : ''; return value ? `<td class="${[key === 'secret' && 'mono', issue && 'is-bad'].filter(Boolean).join(' ')}"${issue ? ` title="${escape(issue)}"` : ''}>${issue ? '⚠ ' : ''}${escape(value)}</td>` : '<td class="trial-preview-empty">—</td>'; };
+  const suspects = plan.add.filter(row => warn(row, 'secret') || warn(row, 'extras')).length;
   const count = key => plan.add.filter(r => key === 'extras' ? r.extras.length : r[key]).length;
   const found = [['mật khẩu', count('password')], ['mail khôi phục', count('recovery')], ['2FA', count('secret')]].filter(([, k]) => k).map(([label, k]) => `${k} có ${label}`);
   const table = n ? `<div class="trial-preview-wrap"><table class="trial-preview"><thead><tr><th>#</th><th>Gmail</th>${cols.map(([, label]) => `<th>${label}</th>`).join('')}</tr></thead><tbody>`
     + plan.add.map((row, i) => `<tr><td class="trial-preview-no">${i + 1}</td><td class="trial-preview-mail">${escape(row.email)}</td>${cols.map(([key]) => cell(row, key)).join('')}</tr>`).join('') + '</tbody></table></div>' : '';
+  const keyWarn = suspects ? `<p class="trial-preview-warn" role="alert">⚠ <strong>${suspects} dòng có khóa 2FA nghi lỗi</strong> (ô tô đỏ, rê chuột để xem lý do): thiếu, thừa hoặc gõ sai ký tự. Mã 2FA của các dòng này sẽ không đúng — kiểm tra lại trước khi thêm.</p>` : '';
   const skipped = plan.skip.length ? `<div class="trial-preview-skip"><p><strong>Bỏ qua ${plan.skip.length} dòng</strong> (không thêm vào bảng):</p><ul>`
     + plan.skip.map(item => `<li><span class="mono">${escape(item.email || (item.line.length > 80 ? item.line.slice(0, 80) + '…' : item.line))}</span> — ${escape(reasonText(item))}</li>`).join('') + '</ul></div>' : '';
   const intro = n ? `<p>Sẽ thêm <strong>${n} tài khoản</strong> vào bảng <strong>${escape(trialFlowName(view.flow))}</strong>${found.length ? ` (${found.join(', ')})` : ''}. Kiểm tra các cột rồi bấm <strong>Thêm ${n} tài khoản</strong>; bấm Hủy để ${box ? 'sửa lại chữ trong ô' : 'bỏ qua, chưa thêm gì'}.</p>`
     : `<p>Không có tài khoản mới để thêm.${box ? ' Chữ trong ô vẫn giữ nguyên để bạn sửa.' : ''}</p>`;
-  view.ctx.modal(n ? `Xem trước: ${n} tài khoản` : 'Không có tài khoản mới', intro + table + skipped, () => {
+  view.ctx.modal(n ? `Xem trước: ${n} tài khoản` : 'Không có tài khoản mới', intro + keyWarn + table + skipped, () => {
     if (!n) return;
     // Added as the text reads now, against the sheet as it is now (another device may have added some meanwhile).
     if (addRows(view, text, source) && box?.isConnected && box.value === text) box.value = '';
@@ -1503,6 +1618,7 @@ export function mountTrial(container, ctx, flow = '') {
     if (event.target.closest('[data-trial-undo]')) return travel(view, true);
     if (event.target.closest('[data-trial-redo]')) return travel(view, false);
     if (event.target.closest('[data-trial-log]')) return showLog(view);
+    if (event.target.closest('[data-trial-keys]')) return showKeys(view);
     if (event.target.closest('[data-trial-select-mode]')) return toggleSweep(view);
     const act = event.target.closest('[data-trial-act]')?.dataset.trialAct;
     if (act === 'file') container.querySelector('#trial-file').click();
