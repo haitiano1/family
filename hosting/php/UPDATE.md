@@ -1,3 +1,7 @@
+# 0.53.1 — Thống kê: Family đã xử lý thu gọn; Lưu trữ: Khôi phục tại chỗ
+
+Dùng **Cập nhật một chạm**. Không đổi cấu trúc dữ liệu. Chỉ đổi giao diện: `public_html/statistics.js`, `public_html/trial.js`, `public_html/trial-store.js`, `public_html/style.css`, `public_html/dark.css`. Sau khi cập nhật, tải lại trang.
+
 # 0.53.0 — Nháp trial không cần mật khẩu Kho, Log
 
 Dùng **Cập nhật một chạm**. Không đổi cấu trúc bảng. Nháp trial chuyển sang khóa riêng lưu trong `lookup_settings` (tên `trial_key`, có trong file sao lưu): lần đầu mở Nháp trial sau khi cập nhật, nhập mật khẩu Kho một lần để chuyển dữ liệu cũ sang khóa này (ghi vào Nhật ký). Log là hai tài liệu Nháp trial mới (`log`, `log-old`). Đổi `family-private/vault.php`, `family-private/business.php`, `public_html/trial.js`, `public_html/trial-store.js`, `public_html/followups.js`, `public_html/app.js`, `public_html/style.css`, `public_html/dark.css`. Sau khi cập nhật, tải lại trang.

@@ -1,3 +1,13 @@
+**Thống kê: Family đã xử lý nằm dưới cùng và thu gọn. Lưu trữ: Khôi phục tại chỗ.**
+
+- Mục **Family đã xử lý** chuyển xuống dưới **Lịch sử gia hạn** và **Khách mua mới**.
+- Mục này thu gọn sẵn, dòng tiêu đề hiện số case (ví dụ «Family đã xử lý · 12 case»). Bấm vào mới xổ danh sách.
+- **Nháp trial → Lưu trữ**: bấm **Khôi phục** thì mail ở lại Lưu trữ (không chuyển sang Bên tôi nữa). Nút đổi thành **Đã khôi phục**, mail lên đầu danh sách, cột Hết hạn ghi «Không hết hạn» vì mail đã khôi phục không tự mất sau 45 ngày. Bấm nhầm thì Ctrl+Z.
+
+Dùng Cập nhật một chạm. Không đổi cấu trúc dữ liệu.
+
+---
+
 **Nháp trial không cần mật khẩu Kho, thêm Log; Quét chuột copy được như cũ; bấm mail ở Family mở Kho.**
 
 - **Nháp trial không cần mật khẩu Kho**: mở Tiện ích → Nháp trial là dùng ngay, chỉ cần đăng nhập web.
