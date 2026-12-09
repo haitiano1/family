@@ -107,5 +107,8 @@ check(vaultTrialKey($db,null)===null,'Nháp trial sealed with the Kho key waits 
 $own=vaultTrialKey($db,$kho);$row=one($db,"SELECT name,payload FROM vault_trial WHERE name='flow:mine'");
 check(strlen($own)===32&&vaultTrialOpen($row,$own)==='{"rows":[1]}'&&vaultTrialKey($db,null)===$own,'moved to its own key, kept');
 $trialRow=[['id'=>1,'name'=>'flow:mine','version'=>1,'payload'=>$row['payload'],'updated_at'=>stamp()]];
+// Không khoá luồng (0.55.0): read from the flows document sealed with the trial key.
+q($db,'INSERT INTO vault_trial(name,version,payload,updated_at) VALUES (?,1,?,?)',['flows',vaultTrialSeal('{"flows":{"mine":{"nolock":true},"others":{"nolock":"yes"}}}',$own,'flows'),stamp()]);
+check(vaultTrialNoLock($db,'mine',$own)&&!vaultTrialNoLock($db,'others',$own)&&!vaultTrialNoLock($db,'cnone1234',$own)&&!vaultTrialNoLock($db,'Mine',$own)&&!vaultTrialNoLock($db,'mine',$kho),'Không khoá luồng read from the flows document');
 $refused=false;try{vaultValidateBackup([],[],$trialRow);}catch(RuntimeException){$refused=true;}check($refused,'a backup of Nháp trial without a Kho needs its key');vaultValidateBackup([],[],$trialRow,true);
 echo "ok\n";
