@@ -1,3 +1,7 @@
+# 0.54.0 — Nháp trial: luồng Không lưu data
+
+Dùng **Cập nhật một chạm**. Không đổi cấu trúc dữ liệu (lựa chọn lưu cùng tên luồng trong tài liệu `flows`). Chỉ đổi giao diện: `public_html/trial.js`, `public_html/style.css`, `public_html/dark.css`. Sau khi cập nhật, tải lại trang.
+
 # 0.53.1 — Thống kê: Family đã xử lý thu gọn; Lưu trữ: Khôi phục tại chỗ
 
 Dùng **Cập nhật một chạm**. Không đổi cấu trúc dữ liệu. Chỉ đổi giao diện: `public_html/statistics.js`, `public_html/trial.js`, `public_html/trial-store.js`, `public_html/style.css`, `public_html/dark.css`. Sau khi cập nhật, tải lại trang.

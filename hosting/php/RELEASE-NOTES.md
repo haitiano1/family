@@ -1,3 +1,12 @@
+**Nháp trial: luồng Không lưu data.**
+
+- Khi **Thêm luồng**, có ô **Không lưu data**. Luồng đã có thì bấm bút chì (Sửa luồng) để bật hoặc tắt.
+- Bật thì ở luồng đó, xóa mail, Xóa nháp hay xóa cả luồng đều **xóa hẳn**: không vào Mail trial lưu trữ, không ghi vào Log.
+- Luồng có nhãn đỏ «Không lưu data» để dễ nhận ra. Lỡ xóa nhầm thì chỉ còn Ctrl+Z khi trang còn mở.
+- Luồng Lưu trữ không có lựa chọn này.
+
+---
+
 **Thống kê: Family đã xử lý nằm dưới cùng và thu gọn. Lưu trữ: Khôi phục tại chỗ.**
 
 - Mục **Family đã xử lý** chuyển xuống dưới **Lịch sử gia hạn** và **Khách mua mới**.
