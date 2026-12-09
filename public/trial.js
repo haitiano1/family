@@ -583,6 +583,12 @@ function toggleMark(view, id, on) {
   writeRows(view); renderArea(view);
   view.ctx.toast(on ? 'Đã đặt mốc «Đã làm đến đây». Các dòng phía trên được làm mờ.' : 'Đã bỏ mốc.', 4000);
 }
+// The last divider right under the sheet's header (a sliver of the row above it still shows).
+function scrollToMark(view) {
+  const sheet = view.container.querySelector('.trial-sheet'), marks = sheet?.querySelectorAll('.trial-mark-row'); if (!marks?.length) return;
+  const mark = marks[marks.length - 1], head = sheet.querySelector('thead')?.offsetHeight || 0;
+  sheet.scrollTop += mark.getBoundingClientRect().top - sheet.getBoundingClientRect().top - head - 14;
+}
 // Rows about to leave the sheet: their divider goes to the nearest row above that stays.
 function carryMarks(view, gone) {
   const give = new Map(); let keep = null;
@@ -1080,6 +1086,8 @@ function renderArea(view) {
   view.step = Math.floor(now / 1000 / PERIOD);
   syncPicks(view);
   const sheet = view.container.querySelector('.trial-sheet'); if (sheet) { sheet.scrollLeft = left; sheet.scrollTop = top; }
+  // Opening the flow (F5 too): the sheet starts at the last Mốc, so the new rows show without scrolling (0.56.1).
+  if (!view.markSeen && sheet && sheetRows(view).length) { view.markSeen = true; requestAnimationFrame(() => scrollToMark(view)); }
   const total = sheetRows(view).length; view.container.querySelector('.trial-count').textContent = total ? `${total} tài khoản` : '';
   renderSummary(view);
   tick(view);
