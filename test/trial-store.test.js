@@ -99,3 +99,19 @@ test('PHP Nháp trial storage matches the Node build (SQLite), and each build op
   assert.equal(trialOpen(made.payload, Buffer.from(made.key, 'base64'), made.name), made.text);
   assert.throws(() => trialOpen(made.payload, Buffer.from(made.key, 'base64'), 'archive'), 'a document cannot pass for another one');
 });
+
+test('Log (0.53.0): a sheet change gives added, removed (whole) and changed fields; two devices keep each side\'s entries', async () => {
+  const { trialLogDiff, trialMergeLog, trialMergeDoc } = await import('../public/trial-store.js');
+  const a = { id: 1, email: 'a.demo@example.com', password: 'p1', status: '' }, b = { id: 2, email: 'b.demo@example.com', password: 'p2', note: 'cũ' }, c = { id: 3, email: 'c.demo@example.com' };
+  const diff = trialLogDiff([a, b], [{ ...b, note: 'mới' }, { ...a, status: 'done', status_at: '2026-12-09T05:00:00Z' }, c]);
+  assert.deepEqual(diff.added.map(r => r.email), ['c.demo@example.com']);
+  assert.deepEqual(diff.removed, []);
+  assert.deepEqual(diff.changed.map(x => [x.before.email, x.after]), [['b.demo@example.com', { note: 'mới' }], ['a.demo@example.com', { status: 'done' }]]);
+  const gone = trialLogDiff([a, b], [b]).removed[0];
+  assert.equal(gone.password, 'p1', 'a removed account keeps all its data');
+  assert.deepEqual(trialLogDiff([a, b], [b, a]), { added: [], removed: [], changed: [] }, 'order alone is no change');
+  const e = id => ({ id, at: '', label: 'x' + id, parts: [] });
+  // Base 1,2; this device moved 1 away (to log-old) and added 3; the other added 4.
+  assert.deepEqual(trialMergeLog([e(1), e(2)], [e(2), e(3)], [e(1), e(2), e(4)]).map(x => x.id), [2, 3, 4]);
+  assert.deepEqual(trialMergeDoc('log', { entries: [e(1)] }, { entries: [e(1), e(5)] }, { entries: [e(1), e(6)] }).entries.map(x => x.id), [1, 5, 6]);
+});

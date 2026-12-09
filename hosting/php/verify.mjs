@@ -490,7 +490,7 @@ test('PHP vault enforces separate access, encrypts credentials and backups, revo
  const f=await fixture();await f.login();const a=f.req;
 
  const client=await vaultTestClient(()=>f.base,password),v=client.request,privatePassword='Vault-test-password',seed='GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ',secretPassword=' Account-Pass ! ';
- assert.deepEqual(await v('vault/status'),{configured:false,unlocked:false,session_expires:null});await v('vault/items','GET',undefined,423);
+ assert.deepEqual(await v('vault/status'),{configured:false,unlocked:false,session_expires:null,trial_open:true});await v('vault/items','GET',undefined,423);
  await v('vault/setup','POST',{password:'123456789',confirm_password:'123456789'},400);await v('vault/setup','POST',{password:privatePassword,confirm_password:'different'},400);
  const opened=await v('vault/setup','POST',{password:privatePassword,confirm_password:privatePassword});assert.ok(opened.session_expires>Date.now()+29*60000&&opened.session_expires<=Date.now()+30*60000);assert.equal((await v('vault/status')).session_expires,opened.session_expires);assert.equal((await v('vault/status')).unlocked,true);await v('vault/setup','POST',{password:privatePassword,confirm_password:privatePassword},409);
  const fields={email:'private-only@example.com',label:'Private family label',note:'Private note that must stay encrypted',password:secretPassword,totp:seed.toLowerCase().match(/.{1,4}/g).join(' '),recovery_email:'private-recovery@example.com'},item=await v('vault/items','POST',fields);
@@ -511,7 +511,9 @@ test('PHP vault enforces separate access, encrypts credentials and backups, revo
 test('PHP Nháp trial lives in the Kho on MySQL: encrypted, versioned saves written all or nothing, no journal, carried by backups',async()=>{
  const f=await fixture();await f.login();const a=f.req;
  const client=await vaultTestClient(()=>f.base,password),v=client.request,kho='Trial-kho-password';
- await v('vault/trial/sync','POST',{versions:{}},423);await v('vault/setup','POST',{password:kho,confirm_password:kho});
+ // 0.53.0: Nháp trial needs only the site login, also before any Kho exists.
+ assert.deepEqual(await v('vault/trial/sync','POST',{versions:{}}).then(r=>[r.docs,r.session_expires,r.kho_configured]),[{},null,false]);
+ await v('vault/setup','POST',{password:kho,confirm_password:kho});
  assert.deepEqual((await v('vault/trial/sync','POST',{versions:{}})).docs,{});
  const mine=JSON.stringify({rows:[{id:1,email:'demo.trial@example.com',password:'Trial-secret-pass',note:'Ghi chú riêng'}]}),flows=JSON.stringify({flows:{}});
  const journal=(await a('journal')).total,saved=await v('vault/trial/save','POST',{docs:{'flow:mine':{version:0,text:mine},flows:{version:0,text:flows}}});
@@ -528,8 +530,13 @@ test('PHP Nháp trial lives in the Kho on MySQL: encrypted, versioned saves writ
  assert.equal((await v('vault/trial/sync','POST',{versions:{'flow:mine':1,flows:1,archive:1}})).docs['flow:cbulk12345'].text,large);
  assert.equal(sql(`SELECT COUNT(*) FROM ${f.db}.vault_trial WHERE payload LIKE '%demo.trial%' OR payload LIKE '%Trial-secret%'`),'0');
  const backup=await a('backup');assert.equal(backup.tables.vault_trial.length,4);for(const secret of ['demo.trial','Trial-secret-pass','Ghi chú'])assert.equal(JSON.stringify(backup).includes(secret),false);
- await v('vault/lock','POST',{});await v('vault/trial/sync','POST',{versions:{}},423);
- const target=await fixture();await target.login();await target.req('restore','POST',backup);const other=await vaultTestClient(()=>target.base,password);await other.request('vault/unlock','POST',{password:kho});
+ await v('vault/lock','POST',{});{const r=await v('vault/trial/sync','POST',{versions:{}});assert.equal(r.docs['flow:mine'].text,mine);assert.equal(r.session_expires,null);assert.equal(r.kho_configured,true);}
+ await v('vault/trial/to-kho','POST',{service:'youtube',items:[{email:'new@example.com'}]},423);
+ // Documents sealed with the Kho key (before 0.53.0) wait for the Kho password once, then move to the trial key.
+ const own=sql(`SELECT value FROM ${f.db}.lookup_settings WHERE name='trial_key'`);assert.equal(Buffer.from(own,'base64').length,32);
+ {const noKey=structuredClone(backup);noKey.tables.vault_meta=[];noKey.tables.vault_items=[];noKey.tables.lookup_settings=noKey.tables.lookup_settings.filter(r=>r.name!=='trial_key');const empty=await fixture();await empty.login();await empty.req('restore','POST',noKey,400);}
+ const target=await fixture();await target.login();await target.req('restore','POST',backup);const other=await vaultTestClient(()=>target.base,password);
+ assert.equal((await other.request('vault/trial/sync','POST',{versions:{}})).docs['flow:mine'].text,mine,'restored Nháp trial opens without the Kho');
  const docs=(await other.request('vault/trial/sync','POST',{versions:{}})).docs;assert.equal(docs['flow:mine'].text,mine);assert.equal(docs['flow:cbulk12345'].text,large);
 });
 

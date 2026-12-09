@@ -100,4 +100,12 @@ check(issueNameForOwner('xa@b.co','a@b.co','c@d.co')==='xa@b.co'&&issueNameForOw
 $named=$family('owner09@example.com','owner09@example.com',$day(-31));
 $r=lookupSwitchFamily($db,$named,['replacement_email'=>'Owner09B@Example.com','at'=>$day(-1).'T08:00','invite_count'=>0,'expected_manager_email'=>'owner09@example.com','expected_trial_date'=>$day(-31)]);
 check($r['name']==='owner09b@example.com'&&one($db,'SELECT name FROM families WHERE id=?',[$named])['name']==='owner09b@example.com','renamed with the new owner');
+// Nháp trial without the Kho password (0.53.0): documents sealed with the Kho key move to the trial key once the Kho is open.
+if(!function_exists('vaultTrialKey'))require $root.'/vault.php';
+$kho=random_bytes(32);q($db,'INSERT INTO vault_trial(name,version,payload,updated_at) VALUES (?,1,?,?)',['flow:mine',vaultTrialSeal('{"rows":[1]}',$kho,'flow:mine'),stamp()]);
+check(vaultTrialKey($db,null)===null,'Nháp trial sealed with the Kho key waits for the Kho once');
+$own=vaultTrialKey($db,$kho);$row=one($db,"SELECT name,payload FROM vault_trial WHERE name='flow:mine'");
+check(strlen($own)===32&&vaultTrialOpen($row,$own)==='{"rows":[1]}'&&vaultTrialKey($db,null)===$own,'moved to its own key, kept');
+$trialRow=[['id'=>1,'name'=>'flow:mine','version'=>1,'payload'=>$row['payload'],'updated_at'=>stamp()]];
+$refused=false;try{vaultValidateBackup([],[],$trialRow);}catch(RuntimeException){$refused=true;}check($refused,'a backup of Nháp trial without a Kho needs its key');vaultValidateBackup([],[],$trialRow,true);
 echo "ok\n";

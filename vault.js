@@ -1,12 +1,27 @@
 import {randomBytes,timingSafeEqual} from 'node:crypto';
 import {withAudit,auditLog} from './audit.js';
 import {VAULT_SESSION_MS,validVaultPassword,wrapMaster,unwrapMaster,fingerprint,seal,open,normalizeTotp,totp,totpText} from './vault-crypto.js';
-import {initVaultTrial} from './vault-trial.js';
+import {initVaultTrial,trialSeal,trialOpen} from './vault-trial.js';
 export function initVault(db,{fail,email,text,calendarDate,service,commonPassword='',secure=false,switchFamily=null}){
   const one=(sql,...args)=>db.prepare(sql).get(...args),run=(sql,...args)=>db.prepare(sql).run(...args),sessionKey=randomBytes(32);
   const trial=initVaultTrial(db,{fail});
   let attempts=0,windowEnd=0;
   const meta=()=>one("SELECT value FROM vault_meta WHERE name='config'")?.value;
+  // Nháp trial without the Kho password (0.53.0): its documents are sealed with a key of their own, kept with the site's
+  // settings (lookup_settings 'trial_key', in backups too), so sync and save need only the site login. Documents sealed
+  // with the Kho key before move to it once, the first time the Kho is open (until then Nháp trial asks for the Kho
+  // password that once). Đưa về Kho and Đổi Family still need the Kho open (they write Kho accounts).
+  function trialKey(kho){
+    const saved=one("SELECT value FROM lookup_settings WHERE name='trial_key'")?.value,known=saved?Buffer.from(saved,'base64'):null;
+    if(known?.length===32)return known;
+    const rows=db.prepare('SELECT id,name,payload FROM vault_trial').all();if(rows.length&&!kho)return null;
+    const key=randomBytes(32);
+    for(const row of rows)run('UPDATE vault_trial SET payload=? WHERE id=?',trialSeal(trialOpen(row.payload,kho,row.name),key,row.name),row.id);
+    run("DELETE FROM lookup_settings WHERE name='trial_key'");run("INSERT INTO lookup_settings(name,value) VALUES ('trial_key',?)",key.toString('base64'));
+    if(rows.length)auditLog(db,'Hệ thống: Nháp trial chuyển sang khóa riêng, từ nay không cần mật khẩu Kho');
+    return key;
+  }
+  function trialKeyNow(kho){db.exec('BEGIN IMMEDIATE');try{const key=trialKey(kho);db.exec('COMMIT');return key;}catch(error){try{db.exec('ROLLBACK');}catch{}throw error;}}
   const token=req=>{const value=(req.headers.cookie||'').split(';').map(s=>s.trim()).find(s=>s.startsWith('fam_vault='))?.slice(10);return value&&value.length<5000?value:'';};
   function cookie(res,value,close=false){res.setHeader('Set-Cookie',`fam_vault=${value}; HttpOnly; SameSite=Strict; Path=/api/vault; Max-Age=${close?0:VAULT_SESSION_MS/1000}${secure?'; Secure':''}`);}
   function authorize(req){const raw=token(req),config=meta();if(!raw||!config)return null;const row=one('SELECT expires_at FROM vault_sessions WHERE token_hash=?',fingerprint(raw));if(!row||row.expires_at<=Date.now())return null;try{const info=JSON.parse(open(JSON.parse(Buffer.from(raw,'base64url').toString()),sessionKey,'family-vault-session-v1'));const key=Buffer.from(info.key,'base64');if(key.length!==32||info.config_hash!==fingerprint(config)||info.expires!==row.expires_at)return null;return {key,expires:info.expires};}catch{return null;}}
@@ -97,7 +112,7 @@ export function initVault(db,{fail,email,text,calendarDate,service,commonPasswor
     const item=one('SELECT * FROM vault_items WHERE family_id=?',f.id);let fields={};if(item){try{fields=read(item,key);}catch{fields={};}}
     const when=typeof at==='string'&&/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(at)?` lúc ${at.slice(11,16)} ${at.slice(8,10)}/${at.slice(5,7)}/${at.slice(0,4)}`:'';
     const note=[fields.note,`Family ${f.name} đổi sang ${replacement}${when}`].filter(Boolean).join(' · ').slice(0,500);
-    trial.keep({id:Date.now()*1000+Math.floor(Math.random()*1000),email:f.email,password:String(fields.password||''),recovery:String(fields.recovery_email||''),secret:fields.totp&&typeof fields.totp==='object'?totpText(fields.totp,f.email):String(fields.totp||''),extras:[],status:'',status_at:'',note,hidden:false,kept_at:new Date().toISOString()},key);
+    trial.keep({id:Date.now()*1000+Math.floor(Math.random()*1000),email:f.email,password:String(fields.password||''),recovery:String(fields.recovery_email||''),secret:fields.totp&&typeof fields.totp==='object'?totpText(fields.totp,f.email):String(fields.totp||''),extras:[],status:'',status_at:'',note,hidden:false,kept_at:new Date().toISOString()},trialKey(key));
     auditLog(db,`Cá nhân: lưu ${f.email} vào Nháp trial → Lưu trữ (45 ngày)`);
   }
   // Đổi Family with the Kho open (0.51.0 also for a typed mail): item = a ✓ account of Nháp trial, or replacement_email.
@@ -124,18 +139,22 @@ export function initVault(db,{fail,email,text,calendarDate,service,commonPasswor
   }
   return async function route(req,res,path,data={}){
     const method=req.method,config=meta();
-    if(method==='GET'&&path==='/api/vault/status'){const auth=authorize(req);return {configured:!!config,unlocked:!!auth,session_expires:auth?.expires||null};}
+    if(method==='GET'&&path==='/api/vault/status'){const auth=authorize(req);return {configured:!!config,unlocked:!!auth,session_expires:auth?.expires||null,trial_open:!!one("SELECT value FROM lookup_settings WHERE name='trial_key'")||!one('SELECT id FROM vault_trial LIMIT 1')};}
     if(method==='POST'&&path==='/api/vault/setup'){
-      if(config||one('SELECT id FROM vault_items LIMIT 1')||one('SELECT id FROM vault_trial LIMIT 1'))fail('Kho đã có mật khẩu. Chọn Mở kho.',409);validVaultPassword(data.password,commonPassword);if(data.confirm_password!==data.password)fail('Hai mật khẩu kho chưa giống nhau.');
+      if(config||one('SELECT id FROM vault_items LIMIT 1'))fail('Kho đã có mật khẩu. Chọn Mở kho.',409);validVaultPassword(data.password,commonPassword);if(data.confirm_password!==data.password)fail('Hai mật khẩu kho chưa giống nhau.');
       const key=randomBytes(32);try{return await mutate('Tạo mật khẩu kho',()=>{run("INSERT INTO vault_meta(name,value) VALUES ('config',?)",JSON.stringify(wrapMaster(data.password,key)));auditLog(db,'Cá nhân: tạo kho tài khoản đã mã hóa');return issueSession(req,res,key);});}finally{key.fill(0);}
     }
     if(method==='POST'&&path==='/api/vault/unlock'){if(!config)fail('Tạo mật khẩu kho lần đầu.');const key=passwordKey(data.password);try{await bindLinks(key);syncNotes(key);return issueSession(req,res,key);}finally{key.fill(0);}}
     if(method==='POST'&&path==='/api/vault/lock'){run('DELETE FROM vault_sessions WHERE token_hash=?',fingerprint(token(req)));cookie(res,'',true);return {ok:true};}
+    // Nháp trial: the site login is enough (0.53.0); kho tells the page whether Đưa về Kho / Đổi Family can go now.
+    if(method==='POST'&&(path==='/api/vault/trial/sync'||path==='/api/vault/trial/save')){
+      const open=authorize(req),key=trialKeyNow(open?.key);
+      if(!key)fail('Lần đầu sau khi cập nhật: nhập mật khẩu Kho một lần để Nháp trial không cần mật khẩu nữa.',423);
+      return {...(path.endsWith('/sync')?trial.sync(data,key):trial.save(data,key)),session_expires:open?.expires||null,kho_configured:!!config,server_time:Date.now()};
+    }
     const auth=requireOpen(req);try{
       const result=await (async()=>{
       // Nháp trial (Tiện ích): encrypted documents shared by every device that opens the Kho; no journal entry per save.
-      if(method==='POST'&&path==='/api/vault/trial/sync')return {...trial.sync(data,auth.key),session_expires:auth.expires,server_time:Date.now()};
-      if(method==='POST'&&path==='/api/vault/trial/save')return {...trial.save(data,auth.key),session_expires:auth.expires,server_time:Date.now()};
       if(method==='POST'&&path==='/api/vault/trial/to-kho')return await trialToKho(data,auth.key);
       if(method==='POST'&&path==='/api/vault/trial/switch')return await trialSwitch(data,auth.key);
       if(method==='POST'&&path==='/api/vault/import/preview'){const rows=importItems(data,auth.key,true),updated=rows.filter(r=>r.record).length;return {count:rows.length,created:rows.length-updated,updated,items:rows.map(({line,item:i,record,family})=>({line,email:i.email,label:i.label,trial_date:family?.trial_date||'',note:i.note,recovery_email:i.recovery_email,has_password:!!i.password,has_totp:!!i.totp.secret,action:record?'update':'create',expected_id:record?.id??null,expected_revision:record?.revision??null,expected_created_at:record?.created_at??null,expected_family_id:family?.id??null}))};}
