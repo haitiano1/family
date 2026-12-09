@@ -1228,6 +1228,16 @@ html.trial-resizing, html.trial-resizing * { cursor: col-resize !important; user
 .trial-rename svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .trial-title { display: flex; align-items: center; gap: 8px; }
 .trial-title .trial-rename { width: 32px; height: 32px; }
+/* Kéo thả dòng (0.57.0): ⠿ in the # column; a blue line where the rows go */
+.trial-num-box { display: flex; align-items: center; gap: 2px; }
+.trial-grip { flex: 0 0 auto; width: 16px; height: 24px; margin-left: -6px; padding: 0; border: 0; border-radius: 4px; background: transparent; color: #9aa5b8; font-size: 14px; line-height: 1; cursor: grab; opacity: 0; touch-action: none; transition: opacity .12s; }
+.trial-grid tr:hover .trial-grip, .trial-grid tr.is-picked .trial-grip, .trial-grip:focus-visible { opacity: 1; }
+.trial-grip:hover { color: var(--blue); background: #e8effc; }
+@media (hover: none) { .trial-grip { opacity: .7; } }
+html.trial-dragging, html.trial-dragging * { cursor: grabbing !important; user-select: none !important; }
+.trial-grid tr.is-dragging > td { opacity: .4; }
+.trial-grid tr.drop-before > td { box-shadow: inset 0 3px 0 var(--blue) !important; }
+.trial-grid tr.drop-after > td { box-shadow: inset 0 -3px 0 var(--blue) !important; }
 /* Mốc «Đã làm đến đây» (0.56.0): a divider under a row; the rows above the last one are dimmed */
 .trial-grid tr.trial-mark-row > td { padding: 0; border-bottom: 0; background: transparent; }
 .trial-mark { display: flex; align-items: center; gap: 10px; padding: 6px 12px; background: #eef3ff; border-top: 2px dashed var(--blue); border-bottom: 2px dashed var(--blue); }
