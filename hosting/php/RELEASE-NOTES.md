@@ -1,3 +1,19 @@
+**Nháp trial: phím tắt cơ bản, cảnh báo khóa 2FA nghi lỗi, giao diện thẻ trên điện thoại.**
+
+- **Phím tắt cơ bản** (chỉ vài phím để lỡ bấm nhầm cũng không sao; chỉ chạy khi không gõ trong ô nào và có một dòng viền xanh — bấm chuột vào dòng hoặc bấm ↓ để chọn dòng):
+  - **↑ ↓**: đi lên / xuống một dòng. Lần đầu bấm ↓ là tới dòng mới đầu tiên dưới mốc cuối.
+  - **Space** hoặc **Enter**: ✓ Xong rồi tự xuống dòng tiếp theo. Bấm lại trên dòng đã ✓ là bỏ ✓.
+  - **X**: ✗ Lỗi (dòng xuống cuối bảng), con trỏ sang dòng kế tiếp.
+  - **C**: copy cả dòng.
+  - **Esc**: bỏ viền xanh; các phím trên thôi tác dụng cho tới khi chọn dòng lại.
+  - **?**: mở bảng phím tắt (hoặc bấm nút ⌨ cạnh Log). Lỡ bấm nhầm: **Ctrl + Z**.
+- **Cảnh báo khóa 2FA**: khóa thiếu, thừa ký tự hoặc có ký tự sai (0, 1, 8, 9…) bị tô đỏ, ghi «⚠ Khóa nghi lỗi». Cảnh báo hiện ngay trong bảng xem trước khi dán và trong bảng chính. Rê chuột vào ô đỏ để xem lý do.
+- **Điện thoại**: mỗi tài khoản là một thẻ gọn: Gmail ở trên, mật khẩu và mã 2FA chữ to, khóa 2FA, nút ✓ ✗ và ghi chú. Không phải kéo ngang nữa.
+
+Dùng Cập nhật một chạm. Không đổi cấu trúc dữ liệu.
+
+---
+
 **Nháp trial: kéo thả để tự sắp xếp thứ tự dòng.**
 
 - Rê chuột vào cột **#** là hiện tay nắm **⠿**. Giữ và kéo lên hoặc xuống, vạch xanh chỉ chỗ thả. Gần mép bảng thì bảng tự cuộn.
