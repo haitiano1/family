@@ -1,3 +1,7 @@
+# 0.52.0 — Nháp trial: quét chuột, hoàn tác, ✗ xuống cuối
+
+Dùng **Cập nhật một chạm**. Không đổi cấu trúc dữ liệu. Chỉ đổi giao diện: `public_html/trial.js`, `public_html/style.css`, `public_html/dark.css`. Sau khi cập nhật, tải lại trang.
+
 # 0.51.0 — Nháp trial: luồng Lưu trữ
 
 Dùng **Cập nhật một chạm**. Không đổi cấu trúc dữ liệu: luồng Lưu trữ là một tài liệu Nháp trial (`flow:kept`) mã hóa bằng khóa Kho như các luồng khác. Đổi `family-private/vault.php` (`/api/vault/trial/switch` nhận cả mail gõ tay và lưu mail cũ vào Lưu trữ) và các file giao diện trong `public_html`. Sau khi cập nhật, tải lại trang.
