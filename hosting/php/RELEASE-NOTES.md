@@ -2,7 +2,7 @@
 
 - Mục **Family đã xử lý** chuyển xuống dưới **Lịch sử gia hạn** và **Khách mua mới**.
 - Mục này thu gọn sẵn, dòng tiêu đề hiện số case (ví dụ «Family đã xử lý · 12 case»). Bấm vào mới xổ danh sách.
-- **Nháp trial → Lưu trữ**: bấm **Khôi phục** thì mail ở lại Lưu trữ (không chuyển sang Bên tôi nữa). Nút đổi thành **Đã khôi phục**, mail lên đầu danh sách, cột Hết hạn ghi «Không hết hạn» vì mail đã khôi phục không tự mất sau 45 ngày. Bấm nhầm thì Ctrl+Z.
+- **Nháp trial → Lưu trữ**: bấm **Khôi phục** thì mail ở lại Lưu trữ (không chuyển sang Bên tôi nữa). Nút đổi thành **Đã khôi phục**, mail lên đầu danh sách. Mail vẫn đếm ngược và tự mất khi hết 45 ngày. Bấm nhầm thì Ctrl+Z.
 
 Dùng Cập nhật một chạm. Không đổi cấu trúc dữ liệu.
 

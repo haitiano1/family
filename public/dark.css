@@ -366,7 +366,6 @@
 :where(html[data-theme="dark"]) .trial-expire { background: var(--green-soft); color: var(--green); }
 :where(html[data-theme="dark"]) .trial-expire.is-near { background: var(--amber-soft); color: var(--amber); }
 :where(html[data-theme="dark"]) .trial-expire.is-soon { background: var(--red-soft); color: var(--red-fg); }
-:where(html[data-theme="dark"]) .trial-expire.is-kept { background: var(--blue-soft, #1f2734); color: var(--blue-fg); }
 :where(html[data-theme="dark"]) .trial-mini.trial-restore.is-restored { color: var(--green); background: var(--green-soft); border-color: transparent; }
 :where(html[data-theme="dark"]) button.trial-mini.trial-restore { color: var(--blue-fg); }
 :where(html[data-theme="dark"]) .icon-button.trial-focus-toggle { border: 1px solid var(--border); background: var(--surface); color: var(--muted); }
