@@ -1228,6 +1228,10 @@ html.trial-resizing, html.trial-resizing * { cursor: col-resize !important; user
 .trial-rename svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .trial-title { display: flex; align-items: center; gap: 8px; }
 .trial-title .trial-rename { width: 32px; height: 32px; }
+/* Không lưu data (0.54.0) */
+.trial-nokeep { font-size: 12px; font-weight: 650; letter-spacing: 0; white-space: nowrap; vertical-align: middle; }
+.trial-nokeep-field .check-label { font-weight: 650; }
+.trial-nokeep-field .subtext { margin: 4px 0 0; }
 .trial-title .trial-rename svg { width: 18px; height: 18px; }
 .trial-flow-icon { width: 46px; height: 46px; border-radius: 12px; display: grid; place-items: center; background: #eef4ff; color: #1d4ed8; }
 .trial-flow-icon svg, .trial-switch svg { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }

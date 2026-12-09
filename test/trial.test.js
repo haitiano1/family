@@ -187,3 +187,9 @@ test('Lưu trữ counts 45 days down from kept_at, then the row leaves', () => {
   assert.equal(trialKeptRows([{ id: 1, kept_at: at }], '2026-12-02T03:00:00.000Z').changed, false);
   assert.equal(trialRows([{ id: 1, email: 'a@b.co', kept_at: at }])[0].kept_at, at, 'kept_at survives the store');
 });
+
+test('Không lưu data (0.54.0): a flow can be marked so deletions keep nothing; Lưu trữ cannot', () => {
+  const flows = trialFlowsFrom({ others: { name: 'Người khác', hint: '', nokeep: true }, kept: { nokeep: true }, cabc12345: { name: 'Nhanh', hint: '', custom: true, at: 1, nokeep: true }, cdef67890: { name: 'Thường', hint: '', custom: true, at: 2 } });
+  assert.equal(flows.mine.nokeep, false); assert.equal(flows.others.nokeep, true); assert.equal(flows.kept.nokeep, false);
+  assert.equal(flows.cabc12345.nokeep, true); assert.equal(flows.cdef67890.nokeep, false);
+});
