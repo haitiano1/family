@@ -1,3 +1,15 @@
+**Nháp trial: kéo thả để tự sắp xếp thứ tự dòng.**
+
+- Rê chuột vào cột **#** là hiện tay nắm **⠿**. Giữ và kéo lên hoặc xuống, vạch xanh chỉ chỗ thả. Gần mép bảng thì bảng tự cuộn.
+- Đang chọn nhiều dòng (tick hay Quét chuột) thì kéo một dòng trong nhóm là di chuyển **cả nhóm**, giữ nguyên thứ tự trong nhóm.
+- Thanh chọn có thêm **⇡ Lên đầu** và **⇣ Xuống cuối** để đưa nhanh các dòng đã chọn lên đầu hoặc xuống cuối bảng.
+- Thứ tự mới được lưu, máy khác thấy giống nhau. Kéo nhầm thì Ctrl+Z.
+- Mốc «Đã làm đến đây» giữ nguyên chỗ. Thả ngay dưới dòng có mốc thì các dòng vẫn nằm trên thanh mốc.
+
+Dùng Cập nhật một chạm. Không đổi cấu trúc dữ liệu.
+
+---
+
 **Nháp trial: mở luồng là tới ngay mốc cuối.**
 
 - Mở một luồng Nháp trial (kể cả bấm F5) là bảng tự cuộn tới mốc «Đã làm đến đây» cuối cùng. Thanh mốc nằm ngay dưới tiêu đề bảng, các mail mới hiện ngay bên dưới, không phải cuộn tay.

@@ -1,3 +1,7 @@
+# 0.57.0 — Nháp trial: kéo thả dòng
+
+Dùng **Cập nhật một chạm**. Không đổi cấu trúc dữ liệu. Chỉ đổi `public_html/trial.js`, `public_html/style.css`, `public_html/dark.css`. Sau khi cập nhật, tải lại trang.
+
 # 0.56.1 — Nháp trial: mở luồng là tới ngay mốc cuối
 
 Dùng **Cập nhật một chạm**. Không đổi cấu trúc dữ liệu. Chỉ đổi `public_html/trial.js`. Sau khi cập nhật, tải lại trang.
