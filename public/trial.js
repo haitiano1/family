@@ -550,7 +550,7 @@ const dmyDay = day => day ? `${day.slice(8, 10)}/${day.slice(5, 7)}/${day.slice(
 function rowHtml(view, row, n, cols, now) {
   const code = row.secret ? totpCode(keyBytes(view, row.secret), now) : '';
   const picked = view.selected.has(row.id), classes = [row.status && 'is-' + row.status, picked && 'is-picked', view.lastCopied === row.id && 'is-copied', view.sent?.has(row.id) && 'is-sent'].filter(Boolean).join(' ');
-  return `<tr data-row="${row.id}"${classes ? ` class="${classes}"` : ''}><td class="trial-num"><label class="trial-pick-label"><input type="checkbox" class="trial-pick" data-id="${row.id}"${picked ? ' checked' : ''} aria-label="Chọn ${escape(row.email)}"><span>${n}</span></label></td>`
+  return `<tr data-row="${row.id}"${classes ? ` class="${classes}"` : ''}><td class="trial-num"><div class="trial-num-box"><button type="button" class="trial-grip" data-trial-grip="${row.id}" title="Kéo để di chuyển dòng (đang chọn nhiều dòng thì kéo cả nhóm)" aria-label="Di chuyển dòng ${n}">⠿</button><label class="trial-pick-label"><input type="checkbox" class="trial-pick" data-id="${row.id}"${picked ? ' checked' : ''} aria-label="Chọn ${escape(row.email)}"><span>${n}</span></label></div></td>`
     + `<td class="trial-mail">${copyCell(row.email, 'Gmail')}</td><td class="trial-pass">${copyCell(row.password, 'mật khẩu', ' mono')}</td>`
     + (cols.recovery ? `<td class="trial-recovery">${copyCell(row.recovery, 'mail khôi phục')}</td>` : '')
     + (cols.secret ? `<td class="trial-key">${copyCell(row.secret, 'khóa 2FA', ' mono', keyShown(row.secret))}</td><td class="trial-code-cell">${code ? `<button type="button" class="trial-code" data-action="copy-info" data-copy="${escape(JSON.stringify(code))}" data-copy-label="mã 2FA" data-code-row="${row.id}" title="Bấm để sao chép mã 2FA">${codeText(code)}</button>` : '<span class="trial-empty">—</span>'}</td>` : '')
@@ -634,12 +634,71 @@ function sweepFrame() {
   }
   sweep.frame = requestAnimationFrame(sweepFrame);
 }
+// ---------- Kéo thả dòng (0.57.0) ----------
+// ⠿ in the # column: drag a row up or down to put it where it should be; with rows picked, dragging one of them moves
+// them all, in their order. A blue line shows where they go; the sheet scrolls near its edges. Saved (Ctrl+Z goes
+// back); a Mốc stays where it was, and dropping just under a row with a Mốc keeps the rows above the divider.
+let drag = null;
+function dragFrame() {
+  if (!drag) return;
+  const sheet = drag.table.closest('.trial-sheet'), box = sheet?.getBoundingClientRect(), y = drag.y;
+  if (box) { const edge = 44, speed = y < box.top + edge ? -Math.ceil((box.top + edge - y) / 4) : y > box.bottom - edge ? Math.ceil((y - box.bottom + edge) / 4) : 0; if (speed) sheet.scrollTop += speed; }
+  const row = sweepRow(drag.x, Math.min(Math.max(y, (box?.top ?? y) + 2), (box?.bottom ?? y) - 2));
+  if (row && drag.table.contains(row)) {
+    const id = Number(row.dataset.row), rect = row.getBoundingClientRect(), after = y > rect.top + rect.height / 2;
+    const target = drag.ids.has(id) ? null : id;
+    if (target !== drag.target || after !== drag.after) {
+      drag.table.querySelectorAll('.drop-before, .drop-after').forEach(tr => tr.classList.remove('drop-before', 'drop-after'));
+      drag.target = target; drag.after = after; if (target !== null) row.classList.add(after ? 'drop-after' : 'drop-before');
+    }
+  }
+  drag.frame = requestAnimationFrame(dragFrame);
+}
+function dropRows(view, ids, target, after) {
+  const moving = view.rows.filter(r => ids.has(r.id)); if (!moving.length) return;
+  const anchor = view.rows.find(r => r.id === target); if (!anchor || ids.has(target)) return;
+  label(`di chuyển ${moving.length} dòng`);
+  const markHere = after && anchor.mark_at; // dropped right above a divider: they stay above it
+  carryMarks(view, ids);
+  const fresh = view.rows.filter(r => ids.has(r.id)); let rest = view.rows.filter(r => !ids.has(r.id));
+  if (markHere) { const mark = rest.find(r => r.id === target).mark_at; rest = rest.map(r => r.id === target ? (({ mark_at, ...x }) => x)(r) : r); fresh[fresh.length - 1] = { ...fresh.at(-1), mark_at: mark }; }
+  const at = rest.findIndex(r => r.id === target) + (after ? 1 : 0);
+  view.rows = [...rest.slice(0, at), ...fresh, ...rest.slice(at)];
+  writeRows(view); renderArea(view);
+  view.ctx.toast(`Đã di chuyển ${moving.length} dòng.`, 2500);
+}
+// ⇡ Lên đầu / ⇣ Xuống cuối for the rows picked.
+function moveEdge(view, top) {
+  const ids = new Set(view.selected), rows = sheetRows(view).filter(r => !ids.has(r.id)); if (!ids.size || !rows.length) return;
+  dropRows(view, ids, top ? rows[0].id : rows.at(-1).id, !top);
+}
+if (typeof document !== 'undefined') {
+  document.addEventListener('pointerdown', event => {
+    const grip = event.target.closest?.('[data-trial-grip]');
+    if (!grip || drag || sweep || !active?.container.contains(grip) || !event.isPrimary || (event.pointerType === 'mouse' && event.button !== 0)) return;
+    event.preventDefault();
+    const view = active, id = Number(grip.dataset.trialGrip), ids = view.selected.has(id) ? sheetRows(view).filter(r => view.selected.has(r.id)).map(r => r.id) : [id];
+    drag = { view, table: grip.closest('.trial-grid'), ids: new Set(ids), x: event.clientX, y: event.clientY, pointer: event.pointerId, target: null, after: false, frame: 0 };
+    document.documentElement.classList.add('trial-dragging');
+    for (const tr of drag.table.querySelectorAll('tbody tr[data-row]')) if (drag.ids.has(Number(tr.dataset.row))) tr.classList.add('is-dragging');
+    drag.frame = requestAnimationFrame(dragFrame);
+  });
+  document.addEventListener('pointermove', event => { if (drag?.pointer === event.pointerId) { drag.x = event.clientX; drag.y = event.clientY; event.preventDefault(); } }, { passive: false });
+  const dragEnd = event => {
+    if (drag?.pointer !== event.pointerId) return;
+    const { view, ids, target, after, table, frame } = drag; drag = null; cancelAnimationFrame(frame);
+    document.documentElement.classList.remove('trial-dragging');
+    table.querySelectorAll('.drop-before, .drop-after, .is-dragging').forEach(tr => tr.classList.remove('drop-before', 'drop-after', 'is-dragging'));
+    if (event.type === 'pointerup' && target !== null && view === active) dropRows(view, ids, target, after);
+  };
+  document.addEventListener('pointerup', dragEnd); document.addEventListener('pointercancel', dragEnd);
+}
 if (typeof document !== 'undefined') {
   document.documentElement.classList.toggle('trial-sweep', sweepMode());
   document.addEventListener('pointerdown', event => {
     if (sweep || !sweepMode() || !active?.container.isConnected || !event.isPrimary || (event.pointerType === 'mouse' && event.button !== 0)) return;
     const row = event.target.closest?.('.trial-grid tbody tr[data-row]'); if (!row || !active.container.contains(row)) return;
-    if (event.target.closest('input,textarea,select,[contenteditable="true"],[data-trial-col-grip]')) return;
+    if (event.target.closest('input,textarea,select,[contenteditable="true"],[data-trial-col-grip],[data-trial-grip]')) return;
     if (event.pointerType === 'touch' && !event.target.closest('td.trial-num')) return;
     if (event.pointerType !== 'touch') event.preventDefault(); // no text selection; a click still copies
     sweep = { view: active, table: row.closest('.trial-grid'), start: Number(row.dataset.row), base: event.ctrlKey || event.metaKey ? new Set(active.selected) : new Set(), x: event.clientX, y: event.clientY, moved: false, pointer: event.pointerId, frame: 0 };
@@ -896,7 +955,7 @@ function bulkHtml(view) {
       ? `<select class="trial-move" data-trial-move aria-label="Chuyển các dòng đã chọn sang luồng khác"><option value="">Chuyển sang luồng…</option>${others.map(([key, f]) => `<option value="${key}">${escape(f.name)}</option>`).join('')}</select>`
       : others.map(([key, f]) => `<button type="button" class="primary tiny" data-trial-bulk="move" data-to="${key}">Chuyển sang «${escape(f.name)}»</button>`).join(''))
     + `<button type="button" class="secondary tiny" data-trial-bulk="done">✓ Xong</button><button type="button" class="secondary tiny" data-trial-bulk="error">✗ Lỗi</button><button type="button" class="secondary tiny" data-trial-bulk="clear">Bỏ đánh dấu</button>`
-    + `<button type="button" class="secondary tiny" data-trial-bulk="copy">Copy cả dòng</button><button type="button" class="secondary tiny" data-trial-bulk="copy-mail">Copy Gmail</button><button type="button" class="secondary tiny" data-trial-bulk="mark" title="Đặt mốc «Đã làm đến đây» dưới dòng chọn cuối cùng">⚑ Đặt mốc</button>`
+    + `<button type="button" class="secondary tiny" data-trial-bulk="copy">Copy cả dòng</button><button type="button" class="secondary tiny" data-trial-bulk="copy-mail">Copy Gmail</button><button type="button" class="secondary tiny" data-trial-bulk="top" title="Đưa các dòng đã chọn lên đầu bảng">⇡ Lên đầu</button><button type="button" class="secondary tiny" data-trial-bulk="bottom" title="Đưa các dòng đã chọn xuống cuối bảng">⇣ Xuống cuối</button><button type="button" class="secondary tiny" data-trial-bulk="mark" title="Đặt mốc «Đã làm đến đây» dưới dòng chọn cuối cùng">⚑ Đặt mốc</button>`
     + `<button type="button" class="danger tiny" data-trial-bulk="delete">Xóa</button><button type="button" class="secondary tiny" data-trial-bulk="none">Bỏ chọn</button></div>`;
 }
 function syncPicks(view) {
@@ -919,6 +978,7 @@ function bulk(view, action, button) {
   label(`${action === 'delete' ? 'xóa' : action === 'move' ? 'chuyển luồng' : 'sửa'} ${rows.length} dòng`);
   if (action === 'none') { view.selected.clear(); syncPicks(view); return; }
   if (action === 'kho') return toKho(view, rows);
+  if (action === 'top' || action === 'bottom') return moveEdge(view, action === 'top');
   if (action === 'mark') {
     const ids = new Set(rows.map(r => r.id)), last = sheetRows(view).findLast(r => ids.has(r.id)); if (!last) return;
     view.selected.clear(); toggleMark(view, last.id, true); return;
