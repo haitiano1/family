@@ -349,12 +349,13 @@ function closeLog() {
 let logOpen = null, logShown = 50;
 const LOG_PAGE = 50;
 const logEntries = () => [...(trialDoc(TRIAL_LOG_OLD)?.entries || []), ...(trialDoc(TRIAL_LOG)?.entries || [])].sort((a, b) => b.id - a.id);
-const LOG_NAMES = { restored_at: 'Khôi phục', email: 'Gmail', password: 'Mật khẩu', recovery: 'Mail khôi phục', secret: 'Khóa 2FA', extras: 'Thông tin thêm', status: 'Trạng thái', note: 'Ghi chú', hidden: 'Trong bảng', family_id: 'Kho' };
+const LOG_NAMES = { mark_at: 'Mốc', restored_at: 'Khôi phục', email: 'Gmail', password: 'Mật khẩu', recovery: 'Mail khôi phục', secret: 'Khóa 2FA', extras: 'Thông tin thêm', status: 'Trạng thái', note: 'Ghi chú', hidden: 'Trong bảng', family_id: 'Kho' };
 function logValue(field, value) {
   if (field === 'status') return value === 'done' ? '✓ Xong' : value === 'error' ? '✗ Lỗi' : 'Chưa làm';
   if (field === 'hidden') return value ? 'ẩn (Xóa nháp, vẫn ở Thống kê)' : 'hiện';
   if (field === 'family_id') return value ? 'Đã vào Kho' : 'chưa';
   if (field === 'restored_at') return value ? 'Đã khôi phục' : 'chưa';
+  if (field === 'mark_at') return value ? 'có mốc «Đã làm đến đây» bên dưới' : 'không';
   if (field === 'extras') return (value || []).filter(Boolean).join(' · ') || '—';
   return String(value ?? '') || '—';
 }
@@ -548,7 +549,7 @@ function keptCell(row) {
 const dmyDay = day => day ? `${day.slice(8, 10)}/${day.slice(5, 7)}/${day.slice(0, 4)}` : '';
 function rowHtml(view, row, n, cols, now) {
   const code = row.secret ? totpCode(keyBytes(view, row.secret), now) : '';
-  const picked = view.selected.has(row.id), classes = [row.status && 'is-' + row.status, picked && 'is-picked', view.lastCopied === row.id && 'is-copied'].filter(Boolean).join(' ');
+  const picked = view.selected.has(row.id), classes = [row.status && 'is-' + row.status, picked && 'is-picked', view.lastCopied === row.id && 'is-copied', view.sent?.has(row.id) && 'is-sent'].filter(Boolean).join(' ');
   return `<tr data-row="${row.id}"${classes ? ` class="${classes}"` : ''}><td class="trial-num"><label class="trial-pick-label"><input type="checkbox" class="trial-pick" data-id="${row.id}"${picked ? ' checked' : ''} aria-label="Chọn ${escape(row.email)}"><span>${n}</span></label></td>`
     + `<td class="trial-mail">${copyCell(row.email, 'Gmail')}</td><td class="trial-pass">${copyCell(row.password, 'mật khẩu', ' mono')}</td>`
     + (cols.recovery ? `<td class="trial-recovery">${copyCell(row.recovery, 'mail khôi phục')}</td>` : '')
@@ -557,7 +558,39 @@ function rowHtml(view, row, n, cols, now) {
     + (cols.kept ? keptCell(row) : '')
     + `<td class="trial-state"><div><button type="button" class="trial-ok" data-trial-status="done" data-id="${row.id}" aria-pressed="${row.status === 'done'}" title="Đánh dấu xong" aria-label="Xong: ${escape(row.email)}">✓</button><button type="button" class="trial-bad" data-trial-status="error" data-id="${row.id}" aria-pressed="${row.status === 'error'}" title="Đánh dấu lỗi" aria-label="Lỗi: ${escape(row.email)}">✗</button><span class="trial-kho-slot">${khoHtml(row)}</span></div></td>`
     + `<td class="trial-note-cell"><input class="trial-note" data-id="${row.id}" value="${escape(row.note)}" maxlength="${NOTE_MAX}" placeholder="Ghi chú…" autocomplete="off" aria-label="Ghi chú: ${escape(row.email)}"></td>`
-    + `<td class="trial-actions"><div>${cols.kept ? (row.restored_at ? `<span class="trial-mini trial-restore is-restored" title="Đã khôi phục ${escape(dmyDay(trialDay(row.restored_at)))} (Ctrl+Z để hoàn tác)">Đã khôi phục</span>` : `<button type="button" class="trial-mini trial-restore" data-trial-restore="${row.id}" title="Khôi phục: giữ ở Lưu trữ, đưa lên đầu danh sách (vẫn tự mất khi hết 45 ngày)" aria-label="Khôi phục ${escape(row.email)}">Khôi phục</button>`) : ''}<button type="button" class="trial-mini" data-trial-edit="${row.id}" title="Sửa dòng" aria-label="Sửa dòng ${n}">✎</button><button type="button" class="trial-mini trial-delete" data-trial-delete="${row.id}" title="Xóa dòng">×</button></div></td></tr>`;
+    + `<td class="trial-actions"><div>${cols.kept ? (row.restored_at ? `<span class="trial-mini trial-restore is-restored" title="Đã khôi phục ${escape(dmyDay(trialDay(row.restored_at)))} (Ctrl+Z để hoàn tác)">Đã khôi phục</span>` : `<button type="button" class="trial-mini trial-restore" data-trial-restore="${row.id}" title="Khôi phục: giữ ở Lưu trữ, đưa lên đầu danh sách (vẫn tự mất khi hết 45 ngày)" aria-label="Khôi phục ${escape(row.email)}">Khôi phục</button>`) : ''}<button type="button" class="trial-mini trial-mark-btn${row.mark_at ? ' is-on' : ''}" data-trial-mark="${row.id}" aria-pressed="${!!row.mark_at}" title="${row.mark_at ? 'Bỏ mốc dưới dòng này' : 'Đặt mốc «Đã làm đến đây» dưới dòng này'}" aria-label="Mốc dưới dòng ${n}">⚑</button><button type="button" class="trial-mini" data-trial-edit="${row.id}" title="Sửa dòng" aria-label="Sửa dòng ${n}">✎</button><button type="button" class="trial-mini trial-delete" data-trial-delete="${row.id}" title="Xóa dòng">×</button></div></td></tr>`
+    + (row.mark_at ? markHtml(view, row, cols) : '');
+}
+// ---------- Mốc «Đã làm đến đây» (0.56.0) ----------
+// A divider under a row (row.mark_at): what is above was done and sent; the rows above the last divider are dimmed so
+// the new ones stand out. ⚑ on a row, or Đặt mốc with rows picked (under the last of them). When the row leaves
+// (deleted, moved, ✗ to the bottom) the divider stays where it was: it goes to the row just above.
+const markSpan = cols => 7 + (cols.recovery ? 1 : 0) + (cols.secret ? 2 : 0) + cols.extras + (cols.kept ? 1 : 0);
+function markHtml(view, row, cols) {
+  const when = `${new Intl.DateTimeFormat('vi-VN', { timeZone: ZONE, hour: '2-digit', minute: '2-digit' }).format(new Date(row.mark_at))} ${dmyDay(trialDay(row.mark_at))}`;
+  return `<tr class="trial-mark-row"><td colspan="${markSpan(cols)}"><div class="trial-mark"><span class="trial-mark-label">Đã làm đến đây · ${escape(when)}</span><button type="button" class="trial-mark-off" data-trial-mark="${row.id}" title="Bỏ mốc này">Bỏ mốc</button></div></td></tr>`;
+}
+// The rows above the last divider (in the sheet's order): dimmed.
+function sentRows(view) {
+  const rows = sheetRows(view), last = rows.findLastIndex(r => r.mark_at);
+  return new Set(last < 0 ? [] : rows.slice(0, last + 1).map(r => r.id));
+}
+function toggleMark(view, id, on) {
+  const row = view.rows.find(r => r.id === id); if (!row) return;
+  on ??= !row.mark_at;
+  label(on ? `đặt mốc dưới ${row.email}` : `bỏ mốc dưới ${row.email}`);
+  view.rows = view.rows.map(r => r.id !== id ? r : on ? { ...r, mark_at: new Date().toISOString() } : (({ mark_at, ...rest }) => rest)(r));
+  writeRows(view); renderArea(view);
+  view.ctx.toast(on ? 'Đã đặt mốc «Đã làm đến đây». Các dòng phía trên được làm mờ.' : 'Đã bỏ mốc.', 4000);
+}
+// Rows about to leave the sheet: their divider goes to the nearest row above that stays.
+function carryMarks(view, gone) {
+  const give = new Map(); let keep = null;
+  for (const row of view.rows) {
+    if (!gone.has(row.id)) { if (!row.hidden) keep = row; continue; }
+    if (row.mark_at && keep && !keep.mark_at && !give.has(keep.id)) give.set(keep.id, row.mark_at);
+  }
+  view.rows = view.rows.map(row => give.has(row.id) ? { ...row, mark_at: give.get(row.id) } : gone.has(row.id) && row.mark_at ? (({ mark_at, ...rest }) => rest)(row) : row);
 }
 function filtersHtml(view) {
   const c = counts(sheetRows(view)), chip = (key, label) => `<button type="button" class="trial-chip${view.filter === key ? ' active' : ''}" data-trial-filter="${key}" aria-pressed="${view.filter === key}">${label} <b>${c[key]}</b></button>`;
@@ -765,6 +798,7 @@ function areaHtml(view, now) {
   if (!rows.length) return `<div class="trial-blank"><strong>Bảng đang trống.</strong><span>Bấm vào ô Dán danh sách ở trên rồi dán danh sách vào ô, hoặc bấm Nhập file .txt.</span>${view.rows.length ? '<span>Các tài khoản đã làm vẫn nằm trong Thống kê theo ngày ở dưới.</span>' : ''}</div>`;
   const cols = { ...columnsOf(rows), kept: view.flow === TRIAL_KEPT_FLOW }, list = visible(view);
   const head = `<tr><th class="trial-num" data-col="num"><label class="trial-pick-label"><input type="checkbox" class="trial-pick-all" aria-label="Chọn tất cả dòng đang hiện"><span>#</span></label></th>${headCell('mail', 'GMAIL', 'trial-mail')}${headCell('password', 'MẬT KHẨU')}${cols.recovery ? headCell('recovery', 'MAIL KHÔI PHỤC') : ''}${cols.secret ? headCell('secret', 'KHÓA 2FA') + headCell('code', 'MÃ 2FA', 'trial-code-head', ' <span class="trial-ttl" aria-live="off"></span>') : ''}${Array.from({ length: cols.extras }, (_, i) => headCell(`extra${i + 1}`, `KHÁC ${i + 1}`)).join('')}${cols.kept ? headCell('expires', 'HẾT HẠN') : ''}${headCell('status', 'XONG/LỖI')}${headCell('note', 'GHI CHÚ')}<th data-col="actions"></th></tr>`;
+  view.sent = sentRows(view);
   const body = list.length ? list.map(({ row, n }) => rowHtml(view, row, n, cols, now)).join('') : `<tr><td class="trial-none" colspan="${6 + (cols.recovery ? 1 : 0) + (cols.secret ? 2 : 0) + cols.extras}">Không có dòng nào khớp.</td></tr>`;
   return `<div class="trial-sheet" tabindex="-1"><table class="trial-grid"><thead>${head}</thead><tbody>${body}</tbody></table></div>`;
 }
@@ -826,7 +860,7 @@ function dropDone(view, key) {
       const rows = view.rows.filter(r => ids.has(r.id) && r.status === 'done' && trialDay(r.status_at) === key);
       if (!rows.length) throw Error('Chọn ít nhất một tài khoản để xóa.');
       label(`xóa ${rows.length} tài khoản ✓ ngày ${dateText(key)}`); if (!archiveRows(view, rows)) return;
-      const drop = new Set(rows.map(r => r.id)); view.rows = view.rows.filter(r => !drop.has(r.id)); view.selected.clear(); writeRows(view); renderArea(view);
+      const drop = new Set(rows.map(r => r.id)); carryMarks(view, drop); view.rows = view.rows.filter(r => !drop.has(r.id)); view.selected.clear(); writeRows(view); renderArea(view);
       view.ctx.toast(`Đã xóa ${rows.length} tài khoản ✓ Xong${goneToast(view.flow)}`, 5000);
     }, 'Xóa tài khoản đã chọn');
 }
@@ -842,7 +876,7 @@ function dropErrors(view, key) {
   const list = view.rows.filter(r => r.status === 'error' && trialDay(r.status_at) === key); if (!list.length) return;
   view.ctx.modal(`Xóa ${list.length} tài khoản lỗi?`, `<p>Các tài khoản bị đánh dấu ✗ ngày ${escape(key.split('-').reverse().join('/'))} rời thống kê và bảng, ${goneTo(view.flow)}.</p>`, async () => {
     label(`xóa ${list.length} tài khoản ✗ ngày ${dateText(key)}`); if (!archiveRows(view, list)) return;
-    const drop = new Set(list.map(r => r.id)); view.rows = view.rows.filter(r => !drop.has(r.id)); writeRows(view); renderArea(view); view.ctx.toast(`Đã xóa ${list.length} tài khoản lỗi${goneToast(view.flow)}`, 5000);
+    const drop = new Set(list.map(r => r.id)); carryMarks(view, drop); view.rows = view.rows.filter(r => !drop.has(r.id)); writeRows(view); renderArea(view); view.ctx.toast(`Đã xóa ${list.length} tài khoản lỗi${goneToast(view.flow)}`, 5000);
   }, 'Xóa dòng lỗi');
 }
 
@@ -856,7 +890,7 @@ function bulkHtml(view) {
       ? `<select class="trial-move" data-trial-move aria-label="Chuyển các dòng đã chọn sang luồng khác"><option value="">Chuyển sang luồng…</option>${others.map(([key, f]) => `<option value="${key}">${escape(f.name)}</option>`).join('')}</select>`
       : others.map(([key, f]) => `<button type="button" class="primary tiny" data-trial-bulk="move" data-to="${key}">Chuyển sang «${escape(f.name)}»</button>`).join(''))
     + `<button type="button" class="secondary tiny" data-trial-bulk="done">✓ Xong</button><button type="button" class="secondary tiny" data-trial-bulk="error">✗ Lỗi</button><button type="button" class="secondary tiny" data-trial-bulk="clear">Bỏ đánh dấu</button>`
-    + `<button type="button" class="secondary tiny" data-trial-bulk="copy">Copy cả dòng</button><button type="button" class="secondary tiny" data-trial-bulk="copy-mail">Copy Gmail</button>`
+    + `<button type="button" class="secondary tiny" data-trial-bulk="copy">Copy cả dòng</button><button type="button" class="secondary tiny" data-trial-bulk="copy-mail">Copy Gmail</button><button type="button" class="secondary tiny" data-trial-bulk="mark" title="Đặt mốc «Đã làm đến đây» dưới dòng chọn cuối cùng">⚑ Đặt mốc</button>`
     + `<button type="button" class="danger tiny" data-trial-bulk="delete">Xóa</button><button type="button" class="secondary tiny" data-trial-bulk="none">Bỏ chọn</button></div>`;
 }
 function syncPicks(view) {
@@ -879,6 +913,10 @@ function bulk(view, action, button) {
   label(`${action === 'delete' ? 'xóa' : action === 'move' ? 'chuyển luồng' : 'sửa'} ${rows.length} dòng`);
   if (action === 'none') { view.selected.clear(); syncPicks(view); return; }
   if (action === 'kho') return toKho(view, rows);
+  if (action === 'mark') {
+    const ids = new Set(rows.map(r => r.id)), last = sheetRows(view).findLast(r => ids.has(r.id)); if (!last) return;
+    view.selected.clear(); toggleMark(view, last.id, true); return;
+  }
   if (action === 'copy' || action === 'copy-mail') {
     const cols = columnsOf(rows), withNote = rows.some(r => r.note.trim());
     copyText(view, action === 'copy' ? rows.map(r => lineOf(r, cols, withNote)).join('\n') : rows.map(r => r.email).join('\n'), `Đã copy ${rows.length} ${action === 'copy' ? 'dòng' : 'Gmail'}.`);
@@ -895,17 +933,17 @@ function bulk(view, action, button) {
   if (action === 'move') {
     const to = button.dataset.to, name = trialFlows()[to]?.name; if (!name) return;
     const result = trialMoveRows(view.rows, readRows(to), rows.map(r => r.id)), at = new Date().toISOString();
-    for (const row of result.moved) { delete row.restored_at; if (to === TRIAL_KEPT_FLOW) row.kept_at = at; else delete row.kept_at; } // 45 days from now
+    for (const row of result.moved) { delete row.restored_at; delete row.mark_at; if (to === TRIAL_KEPT_FLOW) row.kept_at = at; else delete row.kept_at; } // 45 days from now
     if (!result.moved.length) { view.ctx.toast(`Không chuyển được: ${result.skipped.length} Gmail này đã có ở «${name}».`, 8000); return; }
     // Both sheets are saved together, all or nothing.
     if (!writeStore(to, result.target)) { view.ctx.toast(LOCKED_SAVE, 10000); return; }
-    view.rows = result.source; writeRows(view); view.selected.clear(); renderArea(view);
+    view.rows = result.source; carryMarks(view, new Set(result.moved.map(r => r.id))); writeRows(view); view.selected.clear(); renderArea(view);
     view.ctx.toast(`Đã chuyển ${result.moved.length} tài khoản sang «${name}» (nằm cuối danh sách).${result.skipped.length ? ` ${result.skipped.length} Gmail đã có ở đó nên giữ lại ở đây.` : ''}`, 8000); return;
   }
   if (action === 'delete') {
     view.ctx.modal(`Xóa ${rows.length} tài khoản đã chọn?`, `<p>Các tài khoản này rời bảng${rows.some(r => r.status) ? ' và thống kê' : ''}, ${goneTo(view.flow)}.</p>`, async () => {
       if (!archiveRows(view, rows)) return;
-      const drop = new Set(rows.map(r => r.id)); view.rows = view.rows.filter(r => !drop.has(r.id)); view.selected.clear(); writeRows(view); renderArea(view); view.ctx.toast(`Đã xóa ${rows.length} tài khoản${goneToast(view.flow)}`, 5000);
+      const drop = new Set(rows.map(r => r.id)); carryMarks(view, drop); view.rows = view.rows.filter(r => !drop.has(r.id)); view.selected.clear(); writeRows(view); renderArea(view); view.ctx.toast(`Đã xóa ${rows.length} tài khoản${goneToast(view.flow)}`, 5000);
     }, 'Xóa');
   }
 }
@@ -1171,7 +1209,10 @@ function setStatus(view, id, status) {
   label(`${row.status ? (row.status === 'done' ? '✓' : '✗') : 'bỏ đánh dấu'} ${row.email}`);
   // ✗ (0.52.0): the account goes to the bottom of the sheet, out of the way.
   if (row.status === 'error' && view.rows.at(-1) !== row) {
-    view.rows = [...view.rows.filter(r => r !== row), row]; writeRows(view); renderArea(view);
+    // ✗ to the bottom: a divider under it stays where it was.
+    if (row.mark_at) carryMarks(view, new Set([row.id]));
+    const moving = view.rows.find(r => r.id === row.id) || row;
+    view.rows = [...view.rows.filter(r => r.id !== row.id), moving]; writeRows(view); renderArea(view);
     if (row.status) view.openDays?.add(trialDay(row.status_at));
     return;
   }
@@ -1215,7 +1256,7 @@ function deleteRow(view, id, button) {
   view.armed = null;
   const row = view.rows.find(r => r.id === id); if (!row) return;
   label(`xóa ${row.email}`); if (!archiveRows(view, [row])) return;
-  view.rows = view.rows.filter(r => r.id !== id); writeRows(view); renderArea(view); view.ctx.toast(noKeep(view.flow) ? 'Đã xóa hẳn (luồng Không lưu data).' : 'Đã xóa, tài khoản nằm trong Khách lưu trữ → Mail trial lưu trữ.', 5000);
+  carryMarks(view, new Set([id])); view.rows = view.rows.filter(r => r.id !== id); writeRows(view); renderArea(view); view.ctx.toast(noKeep(view.flow) ? 'Đã xóa hẳn (luồng Không lưu data).' : 'Đã xóa, tài khoản nằm trong Khách lưu trữ → Mail trial lưu trữ.', 5000);
 }
 // Xóa nháp: rows not done yet go away; ticked rows leave the sheet but stay in Thống kê theo ngày.
 function clearSheet(view) {
@@ -1386,6 +1427,7 @@ export function mountTrial(container, ctx, flow = '') {
     const drop = event.target.closest('[data-trial-drop-errors]'); if (drop) return dropErrors(view, drop.dataset.trialDropErrors);
     const dropOk = event.target.closest('[data-trial-drop-done]'); if (dropOk) return dropDone(view, dropOk.dataset.trialDropDone);
     const remove = event.target.closest('[data-trial-delete]'); if (remove) return deleteRow(view, Number(remove.dataset.trialDelete), remove);
+    const mark = event.target.closest('[data-trial-mark]'); if (mark) return toggleMark(view, Number(mark.dataset.trialMark));
     const edit = event.target.closest('[data-trial-edit]'); if (edit) return editRow(view, Number(edit.dataset.trialEdit));
     const restore = event.target.closest('[data-trial-restore]'); if (restore) return restoreRow(view, Number(restore.dataset.trialRestore));
     const filter = event.target.closest('[data-trial-filter]'); if (filter) { view.filter = filter.dataset.trialFilter; view.selected.clear(); renderArea(view); return; }
