@@ -1,11 +1,12 @@
-**Nháp trial: phím tắt, cảnh báo khóa 2FA nghi lỗi, giao diện thẻ trên điện thoại.**
+**Nháp trial: phím tắt cơ bản, cảnh báo khóa 2FA nghi lỗi, giao diện thẻ trên điện thoại.**
 
-- **Phím tắt** (khi không gõ trong ô nào; dòng đang chọn có viền xanh, bấm chuột vào dòng là chọn):
-  - **↑ ↓**: đi lên / xuống (lần đầu bấm ↓ là tới dòng mới đầu tiên dưới mốc cuối). **Shift + ↑ ↓**: đi và chọn luôn. **Home / End**: đầu / cuối bảng.
-  - **Space** hoặc **Enter**: ✓ Xong rồi tự xuống dòng tiếp theo (bấm lại là bỏ ✓). **X**: ✗ Lỗi.
-  - **1**: copy Gmail · **2**: copy mật khẩu · **3**: copy mã 2FA · **C**: copy cả dòng.
-  - **S**: chọn / bỏ chọn dòng · **M**: đặt / bỏ mốc · **N**: gõ ghi chú (Enter hoặc Esc để thoát) · **E**: sửa dòng · **Esc**: bỏ chọn tất cả.
-  - **Ctrl + C**: copy các dòng đang chọn · **Ctrl + Z / Ctrl + Y**: hoàn tác / làm lại · **?**: mở bảng phím tắt (hoặc bấm nút ⌨ cạnh Log).
+- **Phím tắt cơ bản** (chỉ vài phím để lỡ bấm nhầm cũng không sao; chỉ chạy khi không gõ trong ô nào và có một dòng viền xanh — bấm chuột vào dòng hoặc bấm ↓ để chọn dòng):
+  - **↑ ↓**: đi lên / xuống một dòng. Lần đầu bấm ↓ là tới dòng mới đầu tiên dưới mốc cuối.
+  - **Space** hoặc **Enter**: ✓ Xong rồi tự xuống dòng tiếp theo. Bấm lại trên dòng đã ✓ là bỏ ✓.
+  - **X**: ✗ Lỗi (dòng xuống cuối bảng), con trỏ sang dòng kế tiếp.
+  - **C**: copy cả dòng.
+  - **Esc**: bỏ viền xanh; các phím trên thôi tác dụng cho tới khi chọn dòng lại.
+  - **?**: mở bảng phím tắt (hoặc bấm nút ⌨ cạnh Log). Lỡ bấm nhầm: **Ctrl + Z**.
 - **Cảnh báo khóa 2FA**: khóa thiếu, thừa ký tự hoặc có ký tự sai (0, 1, 8, 9…) bị tô đỏ, ghi «⚠ Khóa nghi lỗi». Cảnh báo hiện ngay trong bảng xem trước khi dán và trong bảng chính. Rê chuột vào ô đỏ để xem lý do.
 - **Điện thoại**: mỗi tài khoản là một thẻ gọn: Gmail ở trên, mật khẩu và mã 2FA chữ to, khóa 2FA, nút ✓ ✗ và ghi chú. Không phải kéo ngang nữa.
 

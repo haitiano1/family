@@ -399,32 +399,23 @@ function logEntryHtml(entry) {
   return `<li class="trial-log-entry"><div class="trial-log-head"><strong>${escape(entry.label)}</strong><span class="subtext">${escape(when)}</span></div>${(entry.notes || []).map(n => `<p class="trial-log-kind">${escape(n)}</p>`).join('')}${parts}</li>`;
 }
 // ---------- Phím tắt (0.58.0) ----------
-// A cursor row (blue outline) that the keys act on: ↑ ↓ move it, Space/Enter ✓ and go to the next row, X ✗, 1 2 3 copy
-// Gmail / mật khẩu / mã 2FA, C the whole row, S picks it, M sets a Mốc, N the note, E edits it, ? shows the list.
-// Not while typing in a box or with a dialog open. A click on a row puts the cursor there.
+// Only a few, so that a key pressed by mistake does little: a cursor row (blue outline) that ↑ ↓ move, Space/Enter ✓
+// and go to the next row, X ✗, C copies the whole row, Esc lets go of the cursor, ? shows the list. Not while typing
+// in a box or with a dialog open. A click on a row puts the cursor there. Ctrl+Z undoes any of them.
 const KEYS = [
   ['↑ ↓', 'Đi lên / xuống một dòng (dòng đang chọn có viền xanh). Lần đầu bấm ↓ là tới dòng mới đầu tiên dưới mốc cuối.'],
-  ['Shift + ↑ ↓', 'Đi lên / xuống và chọn luôn các dòng đi qua (như tick).'],
-  ['Home / End', 'Về dòng đầu / dòng cuối bảng.'],
   ['Space hoặc Enter', '✓ Xong dòng này rồi tự xuống dòng tiếp theo. Bấm lại trên dòng đã ✓ là bỏ ✓.'],
   ['X', '✗ Lỗi (dòng xuống cuối bảng), con trỏ sang dòng kế tiếp.'],
-  ['1', 'Copy Gmail.'], ['2', 'Copy mật khẩu.'], ['3', 'Copy mã 2FA đang hiện.'],
-  ['C', 'Copy cả dòng (tab giữa các cột), như Copy cả dòng.'],
-  ['S', 'Chọn / bỏ chọn dòng này (tick ô ở cột #).'],
-  ['M', 'Đặt / bỏ mốc «Đã làm đến đây» dưới dòng này.'],
-  ['N', 'Gõ ghi chú cho dòng này (Enter hoặc Esc để thoát ô ghi chú).'],
-  ['E', 'Sửa dòng này.'],
-  ['Esc', 'Bỏ chọn tất cả.'],
-  ['Ctrl + C', 'Copy các dòng đang chọn (cả dòng).'],
-  ['Ctrl + Z / Ctrl + Y', 'Hoàn tác / làm lại.'],
+  ['C', 'Copy cả dòng (tab giữa các cột).'],
+  ['Esc', 'Bỏ viền xanh (thôi chọn dòng), các phím trên không còn tác dụng cho tới khi bấm ↑ ↓ hoặc bấm vào một dòng.'],
   ['?', 'Mở bảng phím tắt này.'],
+  ['Ctrl + Z', 'Lỡ bấm nhầm: hoàn tác.'],
 ];
 function showKeys(view) {
   view.ctx.modal('Phím tắt Nháp trial', `<p class="subtext">Dùng khi không gõ trong ô nào. Các phím chạy trên dòng có viền xanh (bấm chuột vào một dòng là chọn dòng đó).</p><table class="trial-keys"><tbody>${KEYS.map(([k, text]) => `<tr><th>${k.split(' ').map(part => /^[+/]$|^hoặc$/.test(part) ? escape(part) : `<kbd>${escape(part)}</kbd>`).join(' ')}</th><td>${escape(text)}</td></tr>`).join('')}</tbody></table>`, () => {}, 'Đóng');
 }
-function cursorTo(view, id, extend = false) {
-  const prev = view.cursor; view.cursor = id;
-  if (extend) { if (prev != null) view.selected.add(prev); view.selected.add(id); view.lastPick = id; syncPicks(view); }
+function cursorTo(view, id) {
+  view.cursor = id;
   const sheet = view.container.querySelector('.trial-sheet');
   sheet?.querySelectorAll('tr.is-cursor').forEach(tr => tr.classList.remove('is-cursor'));
   const tr = sheet?.querySelector(`tr[data-row="${id}"]`); if (!tr) return;
@@ -436,35 +427,24 @@ function cursorTo(view, id, extend = false) {
 }
 function keyOnRow(view, event) {
   const list = visible(view).map(({ row }) => row); if (!list.length) return false;
-  let at = list.findIndex(r => r.id === view.cursor);
-  const key = event.key, lower = key.length === 1 ? key.toLowerCase() : key;
-  const go = to => { cursorTo(view, list[Math.max(0, Math.min(list.length - 1, to))].id, event.shiftKey); return true; };
+  const at = list.findIndex(r => r.id === view.cursor), key = event.key;
+  if (event.shiftKey && key !== '?') return false;
+  const go = to => { cursorTo(view, list[Math.max(0, Math.min(list.length - 1, to))].id); return true; };
   if (key === 'ArrowDown' || key === 'ArrowUp') {
     if (at < 0) { const sent = view.sent || new Set(), first = list.findIndex(r => !sent.has(r.id)); return go(key === 'ArrowDown' ? Math.max(0, first) : list.length - 1); }
     return go(at + (key === 'ArrowDown' ? 1 : -1));
   }
-  if (key === 'Home') return go(0);
-  if (key === 'End') return go(list.length - 1);
-  if (key === 'Escape') { if (!view.selected.size) return false; view.selected.clear(); syncPicks(view); return true; }
   if (key === '?') { showKeys(view); return true; }
-  if (at < 0) return false;
+  if (at < 0) return false; // no blue row: nothing else does anything
   const row = list[at], next = list[at + 1] || list[at - 1];
+  if (key === 'Escape') { view.cursor = null; view.container.querySelectorAll('.trial-grid tr.is-cursor').forEach(tr => tr.classList.remove('is-cursor')); return true; }
   if (key === ' ' || key === 'Enter') {
     const done = row.status !== 'done'; setStatus(view, row.id, 'done');
     if (done && list[at + 1]) cursorTo(view, list[at + 1].id); else cursorTo(view, row.id);
     return true;
   }
-  if (lower === 'x') { const after = row.status !== 'error' ? next : row; setStatus(view, row.id, 'error'); if (after) cursorTo(view, after.id); return true; }
-  if (['1', '2', '3'].includes(key)) {
-    const value = key === '1' ? row.email : key === '2' ? row.password : row.secret ? totpCode(keyBytes(view, row.secret)) : '';
-    if (!value) { view.ctx.toast(key === '3' ? 'Dòng này chưa có khóa 2FA.' : 'Ô này trống.', 2500); return true; }
-    copyText(view, value, `Đã copy ${key === '1' ? 'Gmail' : key === '2' ? 'mật khẩu' : `mã 2FA ${value}`}.`); return true;
-  }
-  if (lower === 'c') { const rows = sheetRows(view); copyText(view, lineOf(row, columnsOf(rows), !!row.note.trim()), 'Đã copy cả dòng.'); return true; }
-  if (lower === 's') { if (view.selected.has(row.id)) view.selected.delete(row.id); else view.selected.add(row.id); view.lastPick = row.id; syncPicks(view); return true; }
-  if (lower === 'm') { toggleMark(view, row.id); cursorTo(view, row.id); return true; }
-  if (lower === 'n') { const note = view.container.querySelector(`.trial-note[data-id="${row.id}"]`); if (!note) return false; note.focus(); note.select(); return true; }
-  if (lower === 'e') { editRow(view, row.id); return true; }
+  if (key === 'x' || key === 'X') { const after = row.status !== 'error' ? next : row; setStatus(view, row.id, 'error'); if (after) cursorTo(view, after.id); return true; }
+  if (key === 'c' || key === 'C') { const rows = sheetRows(view); copyText(view, lineOf(row, columnsOf(rows), !!row.note.trim()), 'Đã copy cả dòng.'); return true; }
   return false;
 }
 if (typeof document !== 'undefined') {
