@@ -193,3 +193,9 @@ test('Không lưu data (0.54.0): a flow can be marked so deletions keep nothing;
   assert.equal(flows.mine.nokeep, false); assert.equal(flows.others.nokeep, true); assert.equal(flows.kept.nokeep, false);
   assert.equal(flows.cabc12345.nokeep, true); assert.equal(flows.cdef67890.nokeep, false);
 });
+
+test('Mốc (0.56.0): a row keeps its divider time through the store', async () => {
+  const { trialRows } = await import('../public/trial-store.js');
+  assert.equal(trialRows([{ id: 1, email: 'a.demo@example.com', mark_at: '2026-12-09T16:07:00.000Z' }])[0].mark_at, '2026-12-09T16:07:00.000Z');
+  assert.equal('mark_at' in trialRows([{ id: 2, email: 'b.demo@example.com', mark_at: 5 }])[0], false);
+});

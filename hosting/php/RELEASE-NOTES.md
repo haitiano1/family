@@ -1,3 +1,14 @@
+**Nháp trial: Mốc «Đã làm đến đây» để tách mail đã làm với mail mới.**
+
+- Bấm **⚑** ở cuối một dòng để đặt mốc dưới dòng đó. Hoặc chọn các dòng (tick hay Quét chuột) rồi bấm **⚑ Đặt mốc**: mốc nằm dưới dòng chọn cuối cùng.
+- Bảng chèn một thanh ngăn xanh «Đã làm đến đây · giờ ngày». Các dòng phía trên mốc cuối cùng được làm mờ, rê chuột vào là rõ lại, vẫn copy được như thường.
+- Đặt được nhiều mốc, mỗi lần gửi khách một mốc. Bấm **Bỏ mốc** trên thanh, hoặc bấm lại ⚑, để xóa. Ctrl+Z hoàn tác được.
+- Xóa, chuyển luồng hay ✗ dòng đang có mốc thì mốc dời lên dòng ngay trên, không bị mất.
+
+Dùng Cập nhật một chạm. Không đổi cấu trúc dữ liệu.
+
+---
+
 **Nháp trial cần mật khẩu Kho trở lại; mỗi luồng có công tắc Không khoá luồng.**
 
 - **Nháp trial mở bằng mật khẩu Kho** như trước bản 0.53.0, và tự khóa sau 30 phút cùng Kho.

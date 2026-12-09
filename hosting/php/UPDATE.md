@@ -1,3 +1,7 @@
+# 0.56.0 — Nháp trial: Mốc «Đã làm đến đây»
+
+Dùng **Cập nhật một chạm**. Không đổi cấu trúc dữ liệu (mốc lưu trong dòng của Nháp trial). Chỉ đổi giao diện: `public_html/trial.js`, `public_html/trial-store.js`, `public_html/style.css`, `public_html/dark.css`. Sau khi cập nhật, tải lại trang.
+
 # 0.55.0 — Nháp trial cần mật khẩu Kho, công tắc Không khoá luồng
 
 Dùng **Cập nhật một chạm**. Không đổi cấu trúc bảng: phiên Nháp trial dùng chung bảng `vault_sessions` (cookie `fam_trial`), công tắc lưu cùng tên luồng trong tài liệu `flows`. Đổi `family-private/vault.php`, `public_html/trial.js`, `public_html/trial-store.js`, `public_html/followups.js`, `public_html/style.css`, `public_html/dark.css`. Sau khi cập nhật, tải lại trang và nhập mật khẩu Kho để mở Nháp trial.
