@@ -1,3 +1,12 @@
+**Nháp trial: mở luồng là tới ngay mốc cuối.**
+
+- Mở một luồng Nháp trial (kể cả bấm F5) là bảng tự cuộn tới mốc «Đã làm đến đây» cuối cùng. Thanh mốc nằm ngay dưới tiêu đề bảng, các mail mới hiện ngay bên dưới, không phải cuộn tay.
+- Luồng chưa có mốc thì vẫn mở từ đầu bảng như cũ. Đang làm (✓, sửa, xóa…) thì bảng giữ nguyên chỗ, không tự nhảy.
+
+Dùng Cập nhật một chạm. Không đổi cấu trúc dữ liệu.
+
+---
+
 **Nháp trial: Mốc «Đã làm đến đây» để tách mail đã làm với mail mới.**
 
 - Bấm **⚑** ở cuối một dòng để đặt mốc dưới dòng đó. Hoặc chọn các dòng (tick hay Quét chuột) rồi bấm **⚑ Đặt mốc**: mốc nằm dưới dòng chọn cuối cùng.
