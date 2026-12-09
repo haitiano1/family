@@ -1,3 +1,7 @@
+# 0.58.0 — Nháp trial: phím tắt, cảnh báo khóa 2FA, thẻ trên điện thoại
+
+Dùng **Cập nhật một chạm**. Không đổi cấu trúc dữ liệu. Chỉ đổi `public_html/trial.js`, `public_html/style.css`, `public_html/dark.css`. Sau khi cập nhật, tải lại trang.
+
 # 0.57.0 — Nháp trial: kéo thả dòng
 
 Dùng **Cập nhật một chạm**. Không đổi cấu trúc dữ liệu. Chỉ đổi `public_html/trial.js`, `public_html/style.css`, `public_html/dark.css`. Sau khi cập nhật, tải lại trang.
