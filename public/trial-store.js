@@ -31,13 +31,14 @@ export function trialRow(r) {
     ...(Number.isSafeInteger(r.family_id) && r.family_id > 0 ? { family_id: r.family_id, kho_at: typeof r.kho_at === 'string' ? r.kho_at : '' } : {}),
     ...(typeof r.kept_at === 'string' && r.kept_at ? { kept_at: r.kept_at } : {}), // kept_at: since when in Lưu trữ (0.51.0)
     ...(typeof r.restored_at === 'string' && r.restored_at ? { restored_at: r.restored_at } : {}), // restored_at: Khôi phục in Lưu trữ (0.53.1)
-    ...(typeof r.mark_at === 'string' && r.mark_at ? { mark_at: r.mark_at } : {}) }; // mark_at: Mốc «Đã làm đến đây» under this row (0.56.0)
+    ...(typeof r.mark_at === 'string' && r.mark_at ? { mark_at: r.mark_at } : {}),
+    ...(r.forever === true ? { forever: true } : {}) }; // forever: Không hết hạn in Lưu trữ (0.59.0) // mark_at: Mốc «Đã làm đến đây» under this row (0.56.0)
 }
 export const trialRows = list => Array.isArray(list) ? list.map(trialRow).filter(Boolean) : [];
 export const trialArchiveRows = list => Array.isArray(list) ? list.filter(r => r && typeof r.email === 'string' && Number.isSafeInteger(r.aid) && typeof r.flow === 'string') : [];
 
 // ---------- Merging what two devices did (pure) ----------
-const ROW_FIELDS = ['email', 'password', 'recovery', 'secret', 'extras', 'status', 'status_at', 'note', 'hidden', 'family_id', 'kho_at', 'kept_at', 'restored_at', 'mark_at'];
+const ROW_FIELDS = ['email', 'password', 'recovery', 'secret', 'extras', 'status', 'status_at', 'note', 'hidden', 'family_id', 'kho_at', 'kept_at', 'restored_at', 'mark_at', 'forever'];
 const ARCHIVE_FIELDS = ['flow', 'flow_name', 'archived_at', 'email', 'password', 'recovery', 'secret', 'extras', 'status', 'status_at', 'note', 'family_id', 'kho_at'];
 const same = (a, b) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
 const unchanged = (a, b, fields) => fields.every(f => same(a[f], b[f]));
@@ -106,7 +107,7 @@ export function trialMergeNames(base, local, remote) {
 // Every change made in Nháp trial, with the data as it was: "log" holds the newest TRIAL_LOG_RECENT entries (saved
 // with each change, so it stays small), older ones move to "log-old" in one go (TRIAL_LOG_MAX entries at most).
 export const TRIAL_LOG = 'log', TRIAL_LOG_OLD = 'log-old', TRIAL_LOG_RECENT = 60, TRIAL_LOG_MAX = 3000, TRIAL_LOG_CHARS = 3e6;
-const LOG_FIELDS = ['email', 'password', 'recovery', 'secret', 'extras', 'status', 'note', 'hidden', 'family_id', 'restored_at', 'mark_at'];
+const LOG_FIELDS = ['email', 'password', 'recovery', 'secret', 'extras', 'status', 'note', 'hidden', 'family_id', 'restored_at', 'mark_at', 'forever'];
 // Two versions of a sheet (rows by id): accounts added, removed (whole, as they were), and changed (as they were, with
 // the fields that changed and their new values). Order alone is not a change.
 export function trialLogDiff(before, after) {

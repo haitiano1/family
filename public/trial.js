@@ -6,7 +6,7 @@
 // the Kho is open (same password as Kho tài khoản), and backups carry it encrypted. Before, it stayed in one browser.
 import { trialDoc, trialWrite, trialFlowDoc, trialRows, trialArchiveRows, trialStatus, trialMessage, trialOnChange, trialCheck, trialUnlock, trialLock,
   trialTouch, trialExpires, trialKeep, trialLogDiff, TRIAL_LOG, TRIAL_LOG_OLD, TRIAL_LOG_RECENT, TRIAL_LOG_MAX, TRIAL_LOG_CHARS, trialKhoOpen, trialKhoConfigured, trialPending, trialLegacy, trialLegacyCount, trialToKho, TRIAL_MAX_EXTRAS, TRIAL_NOTE_MAX, TRIAL_ARCHIVE_MAX, TRIAL_DOC_MAX } from './trial-store.js';
-export const TRIAL_FLOWS = { mine: { name: 'Bên tôi', hint: 'Tài khoản trial tôi tự làm cho mình.' }, others: { name: 'Làm cho người khác', hint: 'Tài khoản người khác gửi nhờ làm.' } , kept: { name: 'Lưu trữ', hint: 'Mail chủ cũ sau Đổi Family ở Family cần xử lý, đủ thông tin để dùng lại; mỗi mail giữ 45 ngày rồi tự mất (bấm Khôi phục để giữ lại và đưa lên đầu).' } };
+export const TRIAL_FLOWS = { mine: { name: 'Bên tôi', hint: 'Tài khoản trial tôi tự làm cho mình.' }, others: { name: 'Làm cho người khác', hint: 'Tài khoản người khác gửi nhờ làm.' } , kept: { name: 'Lưu trữ', hint: 'Mail chủ cũ sau Đổi Family ở Family cần xử lý, đủ thông tin để dùng lại; mỗi mail giữ 45 ngày rồi tự mất (bấm ∞ Không hết hạn để giữ mãi, Khôi phục để đưa lên đầu).' } };
 // Lưu trữ (0.51.0): a built-in flow the server fills itself: Đổi Family keeps the old owner's Gmail, password, 2FA,
 // mail khôi phục and Note there (vault.js keepOldOwner). Each row counts down 45 days from kept_at (HẾT HẠN), then
 // leaves for good. Khôi phục (0.53.1) keeps it here, marked Đã khôi phục at the top of the list; its 45 days go on.
@@ -19,7 +19,7 @@ export function trialKeptLeft(row, today = trialDay(new Date().toISOString())) {
 // The rows still kept (a row without kept_at, pasted or from an older device, starts its 45 days now).
 export function trialKeptRows(rows, now = new Date().toISOString()) {
   const today = trialDay(now); let changed = false;
-  const live = rows.map(row => { if (row.kept_at) return row; changed = true; return { ...row, kept_at: now }; }).filter(row => trialKeptLeft(row, today) > 0 || !(changed = true));
+  const live = rows.map(row => { if (row.kept_at) return row; changed = true; return { ...row, kept_at: now }; }).filter(row => row.forever || trialKeptLeft(row, today) > 0 || !(changed = true));
   return { rows: live, changed };
 }
 const NAME_MAX = 40, HINT_MAX = 120;
@@ -369,12 +369,13 @@ function closeLog() {
 let logOpen = null, logShown = 50;
 const LOG_PAGE = 50;
 const logEntries = () => [...(trialDoc(TRIAL_LOG_OLD)?.entries || []), ...(trialDoc(TRIAL_LOG)?.entries || [])].sort((a, b) => b.id - a.id);
-const LOG_NAMES = { mark_at: 'Mốc', restored_at: 'Khôi phục', email: 'Gmail', password: 'Mật khẩu', recovery: 'Mail khôi phục', secret: 'Khóa 2FA', extras: 'Thông tin thêm', status: 'Trạng thái', note: 'Ghi chú', hidden: 'Trong bảng', family_id: 'Kho' };
+const LOG_NAMES = { forever: 'Hết hạn', mark_at: 'Mốc', restored_at: 'Khôi phục', email: 'Gmail', password: 'Mật khẩu', recovery: 'Mail khôi phục', secret: 'Khóa 2FA', extras: 'Thông tin thêm', status: 'Trạng thái', note: 'Ghi chú', hidden: 'Trong bảng', family_id: 'Kho' };
 function logValue(field, value) {
   if (field === 'status') return value === 'done' ? '✓ Xong' : value === 'error' ? '✗ Lỗi' : 'Chưa làm';
   if (field === 'hidden') return value ? 'ẩn (Xóa nháp, vẫn ở Thống kê)' : 'hiện';
   if (field === 'family_id') return value ? 'Đã vào Kho' : 'chưa';
   if (field === 'restored_at') return value ? 'Đã khôi phục' : 'chưa';
+  if (field === 'forever') return value ? 'Không hết hạn' : `${TRIAL_KEEP_DAYS} ngày`;
   if (field === 'mark_at') return value ? 'có mốc «Đã làm đến đây» bên dưới' : 'không';
   if (field === 'extras') return (value || []).filter(Boolean).join(' · ') || '—';
   return String(value ?? '') || '—';
@@ -634,9 +635,21 @@ const copyCell = (value, label, extra = '', shown = value) => value
   ? `<button type="button" class="trial-cell${extra}" data-action="copy-info" data-copy="${escape(JSON.stringify(value))}" data-copy-label="${escape(label)}" title="Bấm để sao chép ${escape(label)}">${escape(shown)}</button>`
   : '<span class="trial-empty">—</span>';
 // HẾT HẠN: còn N ngày (from 45), amber from 14, red from 3.
+// Không hết hạn (0.59.0): a switch under the countdown; on, the account is kept for good and goes to the top.
 function keptCell(row) {
+  if (row.forever) return `<td class="trial-expire-cell"><button type="button" class="trial-forever is-on" data-trial-forever="${row.id}" aria-pressed="true" title="Đang giữ mãi mãi. Bấm để bỏ: đếm lại ${TRIAL_KEEP_DAYS} ngày từ hôm nay">∞ Không hết hạn</button></td>`;
   const left = trialKeptLeft(row), tone = left <= 3 ? 'is-soon' : left <= 14 ? 'is-near' : '';
-  return `<td class="trial-expire-cell"><span class="trial-expire ${tone}" title="Vào Lưu trữ ${dmyDay(trialDay(row.kept_at))}; tự mất sau ${TRIAL_KEEP_DAYS} ngày">${left <= 1 ? 'Còn 1 ngày' : `Còn ${left} ngày`}</span></td>`;
+  return `<td class="trial-expire-cell"><div class="trial-expire-box"><span class="trial-expire ${tone}" title="Vào Lưu trữ ${dmyDay(trialDay(row.kept_at))}; tự mất sau ${TRIAL_KEEP_DAYS} ngày">${left <= 1 ? 'Còn 1 ngày' : `Còn ${left} ngày`}</span><button type="button" class="trial-forever" data-trial-forever="${row.id}" aria-pressed="false" title="Giữ tài khoản này mãi mãi (không tự xóa) và đưa lên đầu danh sách">∞ Không hết hạn</button></div></td>`;
+}
+function toggleForever(view, id) {
+  const row = view.rows.find(r => r.id === id); if (!row) return;
+  const on = !row.forever;
+  label(on ? `giữ mãi ${row.email}` : `bỏ giữ mãi ${row.email}`);
+  if (on) view.rows = [{ ...row, forever: true }, ...view.rows.filter(r => r.id !== id)];
+  else view.rows = view.rows.map(r => r.id !== id ? r : (({ forever, ...rest }) => ({ ...rest, kept_at: new Date().toISOString() }))(r));
+  if (!writeRows(view)) return;
+  renderArea(view);
+  view.ctx.toast(on ? `${row.email}: không hết hạn, đã lên đầu danh sách.` : `${row.email}: đếm lại ${TRIAL_KEEP_DAYS} ngày từ hôm nay.`, 4500);
 }
 const dmyDay = day => day ? `${day.slice(8, 10)}/${day.slice(5, 7)}/${day.slice(0, 4)}` : '';
 function rowHtml(view, row, n, cols, now) {
@@ -1091,7 +1104,7 @@ function bulk(view, action, button) {
   if (action === 'move') {
     const to = button.dataset.to, name = trialFlows()[to]?.name; if (!name) return;
     const result = trialMoveRows(view.rows, readRows(to), rows.map(r => r.id)), at = new Date().toISOString();
-    for (const row of result.moved) { delete row.restored_at; delete row.mark_at; if (to === TRIAL_KEPT_FLOW) row.kept_at = at; else delete row.kept_at; } // 45 days from now
+    for (const row of result.moved) { delete row.restored_at; delete row.mark_at; delete row.forever; if (to === TRIAL_KEPT_FLOW) row.kept_at = at; else delete row.kept_at; } // 45 days from now
     if (!result.moved.length) { view.ctx.toast(`Không chuyển được: ${result.skipped.length} Gmail này đã có ở «${name}».`, 8000); return; }
     // Both sheets are saved together, all or nothing.
     if (!writeStore(to, result.target)) { view.ctx.toast(LOCKED_SAVE, 10000); return; }
@@ -1594,6 +1607,7 @@ export function mountTrial(container, ctx, flow = '') {
     const drop = event.target.closest('[data-trial-drop-errors]'); if (drop) return dropErrors(view, drop.dataset.trialDropErrors);
     const dropOk = event.target.closest('[data-trial-drop-done]'); if (dropOk) return dropDone(view, dropOk.dataset.trialDropDone);
     const remove = event.target.closest('[data-trial-delete]'); if (remove) return deleteRow(view, Number(remove.dataset.trialDelete), remove);
+    const forever = event.target.closest('[data-trial-forever]'); if (forever) return toggleForever(view, Number(forever.dataset.trialForever));
     const mark = event.target.closest('[data-trial-mark]'); if (mark) return toggleMark(view, Number(mark.dataset.trialMark));
     const edit = event.target.closest('[data-trial-edit]'); if (edit) return editRow(view, Number(edit.dataset.trialEdit));
     const restore = event.target.closest('[data-trial-restore]'); if (restore) return restoreRow(view, Number(restore.dataset.trialRestore));

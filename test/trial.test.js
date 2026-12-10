@@ -210,3 +210,13 @@ test('Cảnh báo khóa 2FA (0.58.0): a key with a wrong letter or one too many/
   assert.match(trialKeyTypo('ggrk d3av cynm 5y1c jo4r fojw ppnn ieun'), /không hợp lệ/);
   for (const text of ['noahqifa1115', 'sebastianijeka4754', 'khach.demo@gmail.com', '0872811807', 'Ghi chú bình thường']) assert.equal(trialKeyTypo(text), '', text);
 });
+
+test('Không hết hạn (0.59.0): a Lưu trữ account marked forever is never dropped', async () => {
+  const { trialKeptRows } = await import('../public/trial.js');
+  const old = '2026-01-01T00:00:00.000Z', rows = [{ id: 1, email: 'a.demo@example.com', kept_at: old, forever: true }, { id: 2, email: 'b.demo@example.com', kept_at: old }];
+  const result = trialKeptRows(rows, '2026-12-10T00:00:00.000Z');
+  assert.deepEqual(result.rows.map(r => r.id), [1]); assert.equal(result.changed, true);
+  const { trialRows } = await import('../public/trial-store.js');
+  assert.equal(trialRows([{ id: 3, email: 'c.demo@example.com', forever: true }])[0].forever, true);
+  assert.equal('forever' in trialRows([{ id: 4, email: 'd.demo@example.com', forever: 'yes' }])[0], false);
+});
