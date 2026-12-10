@@ -1,3 +1,13 @@
+**Nháp trial: Đưa về Kho chỉ có ở luồng Bên tôi.**
+
+- Nút **Đưa về Kho** (trên từng dòng ✓ và trên thanh chọn) giờ chỉ hiện ở luồng **Bên tôi**.
+- Các luồng khác chỉ có **Chuyển sang luồng khác**. Muốn đưa một tài khoản về Kho thì chuyển nó sang Bên tôi trước.
+- Dòng đã vào Kho từ trước vẫn hiện «Đã vào Kho» như cũ ở mọi luồng.
+
+Dùng Cập nhật một chạm. Không đổi cấu trúc dữ liệu.
+
+---
+
 **Nháp trial: phím tắt cơ bản, cảnh báo khóa 2FA nghi lỗi, giao diện thẻ trên điện thoại.**
 
 - **Phím tắt cơ bản** (chỉ vài phím để lỡ bấm nhầm cũng không sao; chỉ chạy khi không gõ trong ô nào và có một dòng viền xanh — bấm chuột vào dòng hoặc bấm ↓ để chọn dòng):
