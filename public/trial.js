@@ -648,7 +648,7 @@ function rowHtml(view, row, n, cols, now) {
     + (cols.secret ? `<td class="trial-key${issue ? ' is-bad' : ''}"${issue ? ` title="${escape(issue)}"` : ''}>${copyCell(row.secret, 'khóa 2FA', ' mono', keyShown(row.secret))}${issue ? '<span class="trial-key-warn" aria-hidden="true">⚠ Khóa nghi lỗi</span>' : ''}</td><td class="trial-code-cell">${code ? `<button type="button" class="trial-code" data-action="copy-info" data-copy="${escape(JSON.stringify(code))}" data-copy-label="mã 2FA" data-code-row="${row.id}" title="Bấm để sao chép mã 2FA">${codeText(code)}</button>` : '<span class="trial-empty">—</span>'}</td>` : '')
     + Array.from({ length: cols.extras }, (_, i) => { const typo = trialKeyTypo(row.extras[i]); return `<td class="trial-extra${typo ? ' is-bad' : ''}"${typo ? ` title="Giống khóa 2FA gõ sai. ${escape(typo)}"` : ''}>${copyCell(row.extras[i] || '', 'thông tin')}${typo ? '<span class="trial-key-warn" aria-hidden="true">⚠ Giống khóa 2FA gõ sai</span>' : ''}</td>`; }).join('')
     + (cols.kept ? keptCell(row) : '')
-    + `<td class="trial-state"><div><button type="button" class="trial-ok" data-trial-status="done" data-id="${row.id}" aria-pressed="${row.status === 'done'}" title="Đánh dấu xong" aria-label="Xong: ${escape(row.email)}">✓</button><button type="button" class="trial-bad" data-trial-status="error" data-id="${row.id}" aria-pressed="${row.status === 'error'}" title="Đánh dấu lỗi" aria-label="Lỗi: ${escape(row.email)}">✗</button><span class="trial-kho-slot">${khoHtml(row)}</span></div></td>`
+    + `<td class="trial-state"><div><button type="button" class="trial-ok" data-trial-status="done" data-id="${row.id}" aria-pressed="${row.status === 'done'}" title="Đánh dấu xong" aria-label="Xong: ${escape(row.email)}">✓</button><button type="button" class="trial-bad" data-trial-status="error" data-id="${row.id}" aria-pressed="${row.status === 'error'}" title="Đánh dấu lỗi" aria-label="Lỗi: ${escape(row.email)}">✗</button><span class="trial-kho-slot">${khoHtml(row, view)}</span></div></td>`
     + `<td class="trial-note-cell"><input class="trial-note" data-id="${row.id}" value="${escape(row.note)}" maxlength="${NOTE_MAX}" placeholder="Ghi chú…" autocomplete="off" aria-label="Ghi chú: ${escape(row.email)}"></td>`
     + `<td class="trial-actions"><div>${cols.kept ? (row.restored_at ? `<span class="trial-mini trial-restore is-restored" title="Đã khôi phục ${escape(dmyDay(trialDay(row.restored_at)))} (Ctrl+Z để hoàn tác)">Đã khôi phục</span>` : `<button type="button" class="trial-mini trial-restore" data-trial-restore="${row.id}" title="Khôi phục: giữ ở Lưu trữ, đưa lên đầu danh sách (vẫn tự mất khi hết 45 ngày)" aria-label="Khôi phục ${escape(row.email)}">Khôi phục</button>`) : ''}<button type="button" class="trial-mini trial-mark-btn${row.mark_at ? ' is-on' : ''}" data-trial-mark="${row.id}" aria-pressed="${!!row.mark_at}" title="${row.mark_at ? 'Bỏ mốc dưới dòng này' : 'Đặt mốc «Đã làm đến đây» dưới dòng này'}" aria-label="Mốc dưới dòng ${n}">⚑</button><button type="button" class="trial-mini" data-trial-edit="${row.id}" title="Sửa dòng" aria-label="Sửa dòng ${n}">✎</button><button type="button" class="trial-mini trial-delete" data-trial-delete="${row.id}" title="Xóa dòng">×</button></div></td></tr>`
     + (row.mark_at ? markHtml(view, row, cols) : '');
@@ -1040,7 +1040,7 @@ function dropErrors(view, key) {
 // ---------- Chọn dòng: one or many rows, then act on all of them ----------
 function bulkHtml(view) {
   const n = view.selected.size; if (!n) return '';
-  const others = Object.entries(trialFlows()).filter(([key]) => key !== view.flow), kho = pickedRows(view).filter(khoReady).length;
+  const others = Object.entries(trialFlows()).filter(([key]) => key !== view.flow), kho = khoFlow(view) ? pickedRows(view).filter(khoReady).length : 0;
   return `<strong class="trial-bulk-count">Đã chọn ${n}</strong><div class="trial-bulk-actions">`
     + (kho ? `<button type="button" class="primary tiny trial-bulk-kho" data-trial-bulk="kho" title="Mỗi tài khoản ✓ thành một Family mới, thông tin lưu vào Kho tài khoản">Đưa về Kho (${kho})</button>` : '')
     + (others.length > 1
@@ -1114,10 +1114,13 @@ function bulk(view, action, button) {
 // (family_note, 0.47.0) also becomes the Family's own note, as on its page: Ngày trial … · ghi chú.
 const PRODUCTS = { youtube: 'YouTube Premium', google_one: 'Google One', google_ai: 'Google AI', other: 'Khác' };
 const khoReady = row => row.status === 'done' && !row.family_id;
+// Đưa về Kho only from Bên tôi (0.58.1): the other flows are work for others; move an account to Bên tôi first.
+const KHO_FLOW = 'mine';
+const khoFlow = view => view?.flow === KHO_FLOW;
 const dateText = key => key ? key.split('-').reverse().join('/') : 'không rõ ngày';
-function khoHtml(row) {
+function khoHtml(row, view) {
   if (row.family_id) return `<a class="trial-kho-done" href="#vault/${row.family_id}" title="Đã đưa về Kho: mở trong Kho tài khoản">Đã vào Kho</a>`;
-  return row.status === 'done' ? `<button type="button" class="trial-mini trial-kho" data-trial-kho="${row.id}" title="Đưa về Kho tài khoản (tạo Family với Gmail này)" aria-label="Đưa ${escape(row.email)} về Kho">Đưa về Kho</button>` : '';
+  return row.status === 'done' && khoFlow(view) ? `<button type="button" class="trial-mini trial-kho" data-trial-kho="${row.id}" title="Đưa về Kho tài khoản (tạo Family với Gmail này)" aria-label="Đưa ${escape(row.email)} về Kho">Đưa về Kho</button>` : '';
 }
 // The Kho reads a 2FA key strictly (whole bytes, nothing left over), like Kho tài khoản does.
 function khoSecret(raw) {
@@ -1142,6 +1145,7 @@ function khoText(result) {
     .filter(Boolean).join(' ') || 'Không có tài khoản nào được đưa về Kho.';
 }
 function toKho(view, picked) {
+  if (!khoFlow(view)) { view.ctx.toast(`Chỉ luồng «${trialFlows()[KHO_FLOW].name}» mới Đưa về Kho được. Chuyển tài khoản sang luồng đó trước.`, 7000); return; }
   const rows = picked.filter(khoReady), skipped = picked.length - rows.length, remember = 'fam-kho-service:' + view.flow;
   if (!rows.length) { view.ctx.toast('Chỉ đưa được tài khoản đã ✓ xong và chưa vào Kho.', 6000); return; }
   let last = 'youtube'; try { last = localStorage.getItem(remember) || last; } catch { /* default */ } if (!PRODUCTS[last]) last = 'youtube';
@@ -1384,7 +1388,7 @@ function setStatus(view, id, status) {
   if (tr) {
     tr.classList.remove('is-done', 'is-error'); if (row.status) tr.classList.add('is-' + row.status);
     tr.querySelectorAll('[data-trial-status]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.trialStatus === row.status)));
-    const slot = tr.querySelector('.trial-kho-slot'); if (slot) slot.innerHTML = khoHtml(row);
+    const slot = tr.querySelector('.trial-kho-slot'); if (slot) slot.innerHTML = khoHtml(row, view);
   }
   if (view.selected.has(id)) syncPicks(view);
   view.container.querySelector('.trial-filters').innerHTML = filtersHtml(view);
