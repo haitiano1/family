@@ -1,3 +1,7 @@
+# 0.59.0 — Lưu trữ: Không hết hạn
+
+Dùng **Cập nhật một chạm**. Không đổi cấu trúc dữ liệu. Chỉ đổi `public_html/trial.js`, `public_html/trial-store.js`, `public_html/style.css`, `public_html/dark.css`. Sau khi cập nhật, tải lại trang.
+
 # 0.58.1 — Đưa về Kho chỉ ở luồng Bên tôi
 
 Dùng **Cập nhật một chạm**. Không đổi cấu trúc dữ liệu. Chỉ đổi `public_html/trial.js`. Sau khi cập nhật, tải lại trang.
