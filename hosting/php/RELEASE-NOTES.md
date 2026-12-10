@@ -1,8 +1,8 @@
-**Lưu trữ: nút Không hết hạn.**
+**Lưu trữ: nút ∞ Không hết hạn.**
 
-- Ở luồng **Lưu trữ** của Nháp trial, cột **Hết hạn** có thêm nút **∞ Không hết hạn** dưới số ngày còn lại.
-- Bấm vào là tài khoản đó được giữ mãi, không tự xóa sau 45 ngày, và nhảy lên đầu danh sách. Cột Hết hạn đổi thành nhãn tím «∞ Không hết hạn».
-- Bấm lại vào nhãn để bỏ: tài khoản đếm lại 45 ngày tính từ hôm đó. Bấm nhầm thì Ctrl+Z.
+- Ở luồng **Lưu trữ** của Nháp trial, cột **Hết hạn** có thêm nút tròn **∞** (Không hết hạn) cạnh số ngày còn lại.
+- Bấm vào là tài khoản đó được giữ mãi, không tự xóa sau 45 ngày, và nhảy lên đầu danh sách. Cột Hết hạn chỉ còn nút ∞ màu tím.
+- Bấm lại vào ∞ tím để bỏ: tài khoản đếm lại 45 ngày tính từ hôm đó. Bấm nhầm thì Ctrl+Z.
 - Chuyển tài khoản sang luồng khác thì lựa chọn này tự bỏ.
 
 Dùng Cập nhật một chạm. Không đổi cấu trúc dữ liệu.

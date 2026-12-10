@@ -366,8 +366,8 @@
 :where(html[data-theme="dark"]) .trial-expire { background: var(--green-soft); color: var(--green); }
 :where(html[data-theme="dark"]) .trial-expire.is-near { background: var(--amber-soft); color: var(--amber); }
 :where(html[data-theme="dark"]) .trial-expire.is-soon { background: var(--red-soft); color: var(--red-fg); }
-:where(html[data-theme="dark"]) .trial-forever { border: 1px dashed #374459; background: transparent; color: #98a6be; }
-:where(html[data-theme="dark"]) .trial-forever:hover { border-style: solid; border-color: var(--blue-fg); color: var(--blue-fg); }
+:where(html[data-theme="dark"]) .trial-forever { border: 1px dashed #374459; background: transparent; color: #828fa3; }
+:where(html[data-theme="dark"]) .trial-forever:hover { border-style: solid; border-color: #af9ef3; color: #af9ef3; }
 :where(html[data-theme="dark"]) .trial-forever.is-on { border: 0; background: #29233c; color: #af9ef3; }
 :where(html[data-theme="dark"]) .trial-forever.is-on:hover { background: #32254e; }
 :where(html[data-theme="dark"]) .trial-mini.trial-restore.is-restored { color: var(--green); background: var(--green-soft); border-color: transparent; }

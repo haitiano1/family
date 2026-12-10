@@ -6,7 +6,7 @@
 // the Kho is open (same password as Kho tài khoản), and backups carry it encrypted. Before, it stayed in one browser.
 import { trialDoc, trialWrite, trialFlowDoc, trialRows, trialArchiveRows, trialStatus, trialMessage, trialOnChange, trialCheck, trialUnlock, trialLock,
   trialTouch, trialExpires, trialKeep, trialLogDiff, TRIAL_LOG, TRIAL_LOG_OLD, TRIAL_LOG_RECENT, TRIAL_LOG_MAX, TRIAL_LOG_CHARS, trialKhoOpen, trialKhoConfigured, trialPending, trialLegacy, trialLegacyCount, trialToKho, TRIAL_MAX_EXTRAS, TRIAL_NOTE_MAX, TRIAL_ARCHIVE_MAX, TRIAL_DOC_MAX } from './trial-store.js';
-export const TRIAL_FLOWS = { mine: { name: 'Bên tôi', hint: 'Tài khoản trial tôi tự làm cho mình.' }, others: { name: 'Làm cho người khác', hint: 'Tài khoản người khác gửi nhờ làm.' } , kept: { name: 'Lưu trữ', hint: 'Mail chủ cũ sau Đổi Family ở Family cần xử lý, đủ thông tin để dùng lại; mỗi mail giữ 45 ngày rồi tự mất (bấm ∞ Không hết hạn để giữ mãi, Khôi phục để đưa lên đầu).' } };
+export const TRIAL_FLOWS = { mine: { name: 'Bên tôi', hint: 'Tài khoản trial tôi tự làm cho mình.' }, others: { name: 'Làm cho người khác', hint: 'Tài khoản người khác gửi nhờ làm.' } , kept: { name: 'Lưu trữ', hint: 'Mail chủ cũ sau Đổi Family ở Family cần xử lý, đủ thông tin để dùng lại; mỗi mail giữ 45 ngày rồi tự mất (bấm ∞ để giữ mãi, Khôi phục để đưa lên đầu).' } };
 // Lưu trữ (0.51.0): a built-in flow the server fills itself: Đổi Family keeps the old owner's Gmail, password, 2FA,
 // mail khôi phục and Note there (vault.js keepOldOwner). Each row counts down 45 days from kept_at (HẾT HẠN), then
 // leaves for good. Khôi phục (0.53.1) keeps it here, marked Đã khôi phục at the top of the list; its 45 days go on.
@@ -637,9 +637,9 @@ const copyCell = (value, label, extra = '', shown = value) => value
 // HẾT HẠN: còn N ngày (from 45), amber from 14, red from 3.
 // Không hết hạn (0.59.0): a switch under the countdown; on, the account is kept for good and goes to the top.
 function keptCell(row) {
-  if (row.forever) return `<td class="trial-expire-cell"><button type="button" class="trial-forever is-on" data-trial-forever="${row.id}" aria-pressed="true" title="Đang giữ mãi mãi. Bấm để bỏ: đếm lại ${TRIAL_KEEP_DAYS} ngày từ hôm nay">∞ Không hết hạn</button></td>`;
+  if (row.forever) return `<td class="trial-expire-cell"><button type="button" class="trial-forever is-on" data-trial-forever="${row.id}" aria-pressed="true" title="Không hết hạn: giữ mãi mãi. Bấm để bỏ, đếm lại ${TRIAL_KEEP_DAYS} ngày từ hôm nay" aria-label="Không hết hạn (bấm để bỏ)">∞</button></td>`;
   const left = trialKeptLeft(row), tone = left <= 3 ? 'is-soon' : left <= 14 ? 'is-near' : '';
-  return `<td class="trial-expire-cell"><div class="trial-expire-box"><span class="trial-expire ${tone}" title="Vào Lưu trữ ${dmyDay(trialDay(row.kept_at))}; tự mất sau ${TRIAL_KEEP_DAYS} ngày">${left <= 1 ? 'Còn 1 ngày' : `Còn ${left} ngày`}</span><button type="button" class="trial-forever" data-trial-forever="${row.id}" aria-pressed="false" title="Giữ tài khoản này mãi mãi (không tự xóa) và đưa lên đầu danh sách">∞ Không hết hạn</button></div></td>`;
+  return `<td class="trial-expire-cell"><div class="trial-expire-box"><span class="trial-expire ${tone}" title="Vào Lưu trữ ${dmyDay(trialDay(row.kept_at))}; tự mất sau ${TRIAL_KEEP_DAYS} ngày">${left <= 1 ? 'Còn 1 ngày' : `Còn ${left} ngày`}</span><button type="button" class="trial-forever" data-trial-forever="${row.id}" aria-pressed="false" title="Không hết hạn: giữ tài khoản này mãi mãi và đưa lên đầu danh sách" aria-label="Không hết hạn">∞</button></div></td>`;
 }
 function toggleForever(view, id) {
   const row = view.rows.find(r => r.id === id); if (!row) return;
