@@ -1,3 +1,17 @@
+**Kho: chọn nhiều mail để xóa ở Thông tin chưa ghép Family; Family lưu trữ hiện đủ thông tin Kho.**
+
+- **Kho tài khoản → Thông tin chưa ghép Family**:
+  - Mỗi dòng có ô tick ở cột #. Ô ở tiêu đề cột # chọn hoặc bỏ chọn tất cả.
+  - Chọn xong bấm **Xóa đã chọn (N)**. Bấm **🗑** để xóa tất cả mail trong mục này.
+  - Có bảng xác nhận liệt kê các mail trước khi xóa. Đã xóa thì không khôi phục được.
+- **Khách lưu trữ → Family lưu trữ**: thêm cột **Thông tin Kho** cho mail chủ cũ của từng Family đã xóa, giống mục Thông tin chưa ghép Family.
+  - Có mật khẩu, mã 2FA, khóa 2FA, mail khôi phục và Note. Bấm vào ô nào là sao chép ô đó; mã 2FA luôn lấy mã mới nhất.
+  - Cần Kho đang mở. Kho đang khóa thì cột ghi «🔒 Mở Kho để xem».
+
+Dùng Cập nhật một chạm. Không đổi cấu trúc dữ liệu.
+
+---
+
 **Lưu trữ: nút ∞ Không hết hạn.**
 
 - Ở luồng **Lưu trữ** của Nháp trial, cột **Hết hạn** có thêm nút tròn **∞** (Không hết hạn) cạnh số ngày còn lại.
