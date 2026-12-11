@@ -27,7 +27,8 @@ export function initVaultTrial(db,{fail}){
     if(!plain(data.versions))invalid();const known=Object.entries(data.versions);
     if(known.length>100||known.some(([name,version])=>!TRIAL_DOC.test(name)||!Number.isSafeInteger(version)||version<0))invalid();
     const versions=new Map(known),docs={},present=new Set();
-    for(const row of db.prepare('SELECT name,version,payload FROM vault_trial ORDER BY id').all()){present.add(row.name);if(versions.get(row.name)!==row.version)docs[row.name]={version:row.version,text:read(row,key)};}
+    // famarchive (0.61.0) is the server's own copy for Family lưu trữ, not a Nháp trial document.
+    for(const row of db.prepare("SELECT name,version,payload FROM vault_trial WHERE name!='famarchive' ORDER BY id").all()){present.add(row.name);if(versions.get(row.name)!==row.version)docs[row.name]={version:row.version,text:read(row,key)};}
     return {docs,deleted:known.filter(([name,version])=>version>0&&!present.has(name)).map(([name])=>name)};
   }
   // Nháp trial → Lưu trữ (0.51.0): Đổi Family keeps the old owner's account as a row of the built-in flow "kept", with

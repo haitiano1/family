@@ -538,6 +538,7 @@ test('PHP Nháp trial lives in the Kho on MySQL: encrypted, versioned saves writ
  assert.equal((await v('vault/trial/keep','POST',{flow:'others'})).nolock,false);
  {const k=await v('vault/trial/keep','POST',{flow:'mine'});assert.equal(k.nolock,true);assert.ok(k.trial_expires>Date.now()+29*60000);}
  await v('vault/lock','POST',{trial:true});await v('vault/trial/sync','POST',{versions:{}},423);
+ {const r=await v('vault/archived');assert.equal(r.needs_kho,false);assert.ok(Array.isArray(r.items));}
  // Documents sealed with the Kho key (before 0.53.0) wait for the Kho password once, then move to the trial key.
  const own=sql(`SELECT value FROM ${f.db}.lookup_settings WHERE name='trial_key'`);assert.equal(Buffer.from(own,'base64').length,32);
  {const noKey=structuredClone(backup);noKey.tables.vault_meta=[];noKey.tables.vault_items=[];noKey.tables.lookup_settings=noKey.tables.lookup_settings.filter(r=>r.name!=='trial_key');const empty=await fixture();await empty.login();await empty.req('restore','POST',noKey,400);}
