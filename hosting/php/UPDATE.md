@@ -1,3 +1,7 @@
+# 0.60.0 — Kho: xóa nhiều thông tin chưa ghép; Family lưu trữ hiện thông tin Kho
+
+Dùng **Cập nhật một chạm**. Không đổi cấu trúc dữ liệu. Chỉ đổi `public_html/vault.js`, `public_html/app.js`, `public_html/style.css`, `public_html/dark.css`. Sau khi cập nhật, tải lại trang.
+
 # 0.59.0 — Lưu trữ: Không hết hạn
 
 Dùng **Cập nhật một chạm**. Không đổi cấu trúc dữ liệu. Chỉ đổi `public_html/trial.js`, `public_html/trial-store.js`, `public_html/style.css`, `public_html/dark.css`. Sau khi cập nhật, tải lại trang.
