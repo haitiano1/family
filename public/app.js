@@ -171,6 +171,7 @@ function draw() {
   $('#main').innerHTML = content;
   labelTables();
   if(page==='journal')loadJournal();
+  if(page==='archives')fillArchivedKho();
   if(page==='issues'&&focusedIssueId!==null)document.querySelector(`[data-issue-id="${focusedIssueId}"]`)?.scrollIntoView({block:'nearest'});
 }
 function labelTables() {
@@ -267,7 +268,7 @@ document.addEventListener('click', async event => {
     if(action.startsWith('amount-')){await amountPresetAction(action,button);return;}
     if(action.startsWith('trial-archive-')){trialArchiveAction(action,button,{toast,modal,redraw:draw});return;}
     if(action==='history-edit'||action==='history-delete'){historyAction(action,kind,Number(id));return;}
-    if(action==='import-products-sheet'){openProductImport({api,refresh:()=>refresh(),toast});return;}else if(action==='issue-reorder'){await nudgeIssue(Number(id),button.dataset.direction);return;}else if(action==='issue-order-reset'){await saveIssueOrder(button.dataset.status,null,true);return;}else if(action==='copy-info'){await copyInfo(button);return;}else if(action==='view-family-issue'){showFamilyIssue(Number(id));return;}else if(action==='report-family'){
+    if(action==='import-products-sheet'){openProductImport({api,refresh:()=>refresh(),toast});return;}else if(action==='issue-reorder'){await nudgeIssue(Number(id),button.dataset.direction);return;}else if(action==='issue-order-reset'){await saveIssueOrder(button.dataset.status,null,true);return;}else if(action==='copy-info'){await copyInfo(button);return;}else if(action==='archived-kho-password'||action==='archived-kho-code'){await archivedKhoAction(action,Number(id));return;}else if(action==='view-family-issue'){showFamilyIssue(Number(id));return;}else if(action==='report-family'){
       if(!state.families.length)return toast('Tạo Family trước khi báo lỗi.');
       if(id&&openFamilyIssue(Number(id))){showFamilyIssue(Number(id));return;}
       const available=state.families.filter(f=>!openFamilyIssue(f.id));
@@ -478,9 +479,41 @@ document.addEventListener('change',event=>{
   for(const name of ['customer_name','email','contact']){const field=$('#modal-fields [name='+name+']');if(field)field.value=m[name]||'';}
 });
 
+// Family lưu trữ (0.60.0): the Kho info of each archived owner mail (by Family, else by mail), like Thông tin chưa ghép
+// Family in the Kho: mật khẩu, mã 2FA (live), mail khôi phục, Note; tap one to copy. Only while the Kho is open.
+let archivedKhoTimer=0,archivedKhoRun=0;
+const archivedChip=(label,value,attrs,title)=>`<button type="button" class="archived-kho-chip" ${attrs} title="${escape(title)}"><span class="archived-kho-label">${label}</span><span class="archived-kho-value">${value}</span></button>`;
+function archivedKhoHtml(i){
+  const parts=[
+    i.has_password&&archivedChip('MK','••••••',`data-action="archived-kho-password" data-id="${i.id}"`,'Bấm để sao chép mật khẩu'),
+    i.has_totp&&archivedChip('2FA',`<b class="mono" data-archived-code="${i.id}">${escape(i.code||'')}</b>`,`data-action="archived-kho-code" data-id="${i.id}"`,'Bấm để sao chép mã 2FA hiện tại'),
+    i.has_totp&&i.totp_key&&archivedChip('Khóa',`<span class="mono">${escape(String(i.totp_key).slice(0,9))}…</span>`,`data-action="copy-info" data-copy="${escape(JSON.stringify(i.totp_key))}" data-copy-label="khóa 2FA"`,'Bấm để sao chép khóa 2FA'),
+    i.recovery_email&&archivedChip('KP',escape(i.recovery_email),`data-action="copy-info" data-copy="${escape(JSON.stringify(i.recovery_email))}" data-copy-label="mail khôi phục"`,'Bấm để sao chép mail khôi phục'),
+    i.note&&archivedChip('Note',escape(i.note),`data-action="copy-info" data-copy="${escape(JSON.stringify(i.note))}" data-copy-label="Note"`,i.note),
+  ].filter(Boolean);
+  return parts.length?`<div class="archived-kho">${parts.join('')}</div>`:'<span class="subtext">Kho chưa có mật khẩu, 2FA</span>';
+}
+async function fillArchivedKho(){
+  clearTimeout(archivedKhoTimer);const run=++archivedKhoRun,cells=()=>[...document.querySelectorAll('[data-archived-kho]')];if(!cells().length)return;
+  let items=null;
+  try{const status=await api('vault/status');if(status.unlocked)items=(await api('vault/items')).items;}catch{items=null;}
+  if(run!==archivedKhoRun)return;
+  for(const cell of cells()){
+    if(!items){cell.innerHTML='<a class="archived-kho-lock" href="#vault" title="Mở Kho tài khoản để xem mật khẩu, 2FA">🔒 Mở Kho để xem</a>';continue;}
+    const id=Number(cell.dataset.archivedKho),mail=cell.dataset.mail.toLowerCase(),item=items.find(i=>i.family_id===id&&i.email.toLowerCase()===mail)||items.find(i=>i.email.toLowerCase()===mail);
+    cell.innerHTML=item?archivedKhoHtml(item):'<span class="subtext">Không có trong Kho</span>';
+  }
+  // The codes change every 30 seconds: read again while the page is open (the Kho locking shows the lock again).
+  if(items&&cells().length){const next=Math.min(...items.filter(i=>i.has_totp&&i.expires_at).map(i=>i.expires_at),Date.now()+30000);archivedKhoTimer=setTimeout(fillArchivedKho,Math.max(3000,next-Date.now()+500));}
+}
+async function archivedKhoAction(action,id){
+  if(action==='archived-kho-password'){const data=await api('vault/items/'+id);await navigator.clipboard.writeText(data.password||'');toast('Đã sao chép mật khẩu.');return;}
+  const data=await api('vault/items'),item=data.items.find(i=>i.id===id);if(!item?.code)throw new Error('Chưa đọc được mã 2FA. Thử lại.');
+  await navigator.clipboard.writeText(item.code);for(const other of data.items)if(other.code)document.querySelectorAll(`[data-archived-code="${other.id}"]`).forEach(b=>{b.textContent=other.code;});toast(`Đã sao chép mã 2FA ${item.code}.`);
+}
 function archivedFamilyTable(){
   const rows=state.archived_families||[];if(!rows.length)return '';
-  return `<section class="card"><h2>Family lưu trữ</h2><div class="table-wrap"><table><thead><tr><th>FAMILY</th><th>EMAIL QUẢN LÝ</th><th>NGÀY TRIAL</th><th>KHÁCH CÒN LƯU TRỮ</th><th>NGÀY LƯU TRỮ</th><th></th></tr></thead><tbody>${rows.map(f=>`<tr><td><strong>${escape(f.name)}</strong><span class="subtext">${escape(f.note)}</span></td><td><div class="info-line"><span class="info-text">${escape(f.manager_email)}</span>${copyButton(f.manager_email,'email quản lý')}</div></td><td>${day(f.trial_date)}</td><td>${f.customers}</td><td>${date(f.archived_at)}</td><td><div class="row-actions">${btn('family-archive-restore','Khôi phục Family','secondary tiny',`data-id="${f.id}"`)}${btn('family-archive-delete','Xóa khỏi lưu trữ','danger tiny',`data-id="${f.id}"`)}</div></td></tr>`).join('')}</tbody></table></div></section>`;
+  return `<section class="card"><h2>Family lưu trữ</h2><div class="table-wrap"><table><thead><tr><th>FAMILY</th><th>EMAIL QUẢN LÝ</th><th>NGÀY TRIAL</th><th>KHÁCH CÒN LƯU TRỮ</th><th>NGÀY LƯU TRỮ</th><th>THÔNG TIN KHO</th><th></th></tr></thead><tbody>${rows.map(f=>`<tr><td><strong>${escape(f.name)}</strong><span class="subtext">${escape(f.note)}</span></td><td><div class="info-line"><span class="info-text">${escape(f.manager_email)}</span>${copyButton(f.manager_email,'email quản lý')}</div></td><td>${day(f.trial_date)}</td><td>${f.customers}</td><td>${date(f.archived_at)}</td><td class="archived-kho-cell" data-archived-kho="${f.id}" data-mail="${escape(f.manager_email)}"><span class="subtext">Đang đọc Kho…</span></td><td><div class="row-actions">${btn('family-archive-restore','Khôi phục Family','secondary tiny',`data-id="${f.id}"`)}${btn('family-archive-delete','Xóa khỏi lưu trữ','danger tiny',`data-id="${f.id}"`)}</div></td></tr>`).join('')}</tbody></table></div></section>`;
 }
 function updatePurchaseExpiry(event){
   const field=event.target,form=field.closest('[data-purchase-form]');if(!form||!['plan_months','joined_at'].includes(field.name))return;

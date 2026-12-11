@@ -1866,3 +1866,22 @@ table.trial-keys kbd, .trial-board kbd { display: inline-block; min-width: 22px;
   .trial-grid tr.is-sent[data-row] > td:not(.trial-num):not(.trial-actions) { opacity: 1; }
   .trial-grip { opacity: .7; }
 }
+
+/* Family lưu trữ: Kho info (0.60.0) */
+.archived-kho { display: flex; flex-wrap: wrap; gap: 4px 6px; max-width: 420px; }
+.archived-kho-chip { display: inline-flex; align-items: baseline; gap: 5px; max-width: 220px; padding: 4px 8px; border: 1px solid var(--border); border-radius: 8px; background: #f8fafc; color: inherit; font-size: 12.5px; cursor: pointer; text-align: left; }
+.archived-kho-chip:hover { border-color: var(--blue); background: #eef3ff; }
+.archived-kho-label { flex: 0 0 auto; color: #7a879b; font-size: 10.5px; font-weight: 700; letter-spacing: .3px; text-transform: uppercase; }
+.archived-kho-value { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.archived-kho-value b.mono { color: var(--blue); font-size: 14px; letter-spacing: 1px; }
+.archived-kho-lock { font-size: 13px; font-weight: 600; white-space: nowrap; }
+/* Thông tin chưa ghép Family: chọn để xóa (0.60.0) */
+.vault-unlinked-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px; }
+.vault-unlinked-bar p { margin: 0; }
+.vault-unlinked-tools { display: inline-flex; align-items: center; gap: 8px; }
+.vault-delete-all { color: #b4232c; font-size: 17px; }
+.vault-delete-all:hover { background: #fdecec; border-color: #f3b4b4; }
+.vault-pick { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
+.vault-pick input { width: 16px; height: 16px; margin: 0; accent-color: var(--blue); }
+#vault-unlinked tr.is-picked > td, #vault-unlinked li.is-picked { background: #eef3ff; }
+.vault-delete-list { margin: 4px 0 10px; padding-left: 18px; max-height: 220px; overflow: auto; font-size: 14px; }

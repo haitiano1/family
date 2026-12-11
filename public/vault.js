@@ -31,7 +31,7 @@ export function mountVault(container,{familyId=null,families,members,issues=[],g
   if(active?.container===container&&active.familyId===focusedFamilyId){active.families=families;active.members=members;active.issues=issues;active.redraw();return;}
   unmountVault();
   const controller=new AbortController(),view={container,familyId:focusedFamilyId,families,members,issues,dispose,redraw:()=>{if(unlocked)rows();}};active=view;
-  let items=[],configured=false,unlocked=false,expires=0,offset=0,query='',familyFilter='',epoch=0,timer,polling=false,lastPoll=0,revealed=new Map(),revealedKeys=new Set(),lastCopiedId=null;
+  let items=[],configured=false,unlocked=false,expires=0,offset=0,query='',familyFilter='',epoch=0,timer,polling=false,lastPoll=0,revealed=new Map(),revealedKeys=new Set(),lastCopiedId=null,picked=new Set();
   let layout=readLayout(),resizing=null,dragColumn=null,dropAt=null,pendingRows=false,lastGrip=null;
   const live=()=>active===view;
   const $=s=>container.querySelector(s);
@@ -79,8 +79,10 @@ export function mountVault(container,{familyId=null,families,members,issues=[],g
   // The first column shown stays in view when scrolling sideways, next to #.
   function table(records,linked){
     const cols=vaultShownColumns(layout),grip=key=>`<span class="vault-resize" data-resize="${key}" title="Kéo để đổi độ rộng · bấm đúp để về độ rộng gốc"></span>`;
-    const head=`<tr><th class="trial-num" data-col="num"><span class="vault-th-label">#</span>${grip('num')}</th>${cols.map((key,n)=>`<th class="vault-th${n?'':' vault-frozen'}" data-col="${key}" draggable="true" title="Kéo tiêu đề để đổi chỗ cột · kéo mép phải để đổi độ rộng"><span class="vault-th-label">${VAULT_COLUMNS[key].label}</span>${grip(key)}</th>`).join('')}<th class="trial-actions" data-col="actions"></th><th class="vault-fill" aria-hidden="true"></th></tr>`;
-    return `<div class="trial-sheet vault-sheet"><table class="trial-grid vault-grid"><thead>${head}</thead><tbody>${records.map((i,n)=>`<tr class="${i.id===lastCopiedId?'vault-last-copied':''}" data-vault-id="${i.id}" ${linked?`data-family-id="${i.family_id}"`:''}><td class="trial-num">${n+1}</td>${cols.map((key,c)=>sheetCell(key,i,linked,!c)).join('')}<td class="trial-actions"><div>${tools(i)}</div></td><td class="vault-fill"></td></tr>`).join('')}</tbody></table></div>`;
+    // Thông tin chưa ghép Family (0.60.0): a box per row and one in the header pick mails to delete together.
+    const allPicked=!linked&&records.length&&records.every(i=>picked.has(i.id)),pickBox=i=>`<label class="vault-pick" title="Chọn để xóa"><input type="checkbox" data-vault-pick="${i.id}"${picked.has(i.id)?' checked':''} aria-label="Chọn ${esc(i.email)}">`;
+    const head=`<tr><th class="trial-num" data-col="num">${linked?'<span class="vault-th-label">#</span>':`<label class="vault-pick" title="Chọn tất cả"><input type="checkbox" data-vault-pick-all${allPicked?' checked':''} aria-label="Chọn tất cả"><span class="vault-th-label">#</span></label>`}${grip('num')}</th>${cols.map((key,n)=>`<th class="vault-th${n?'':' vault-frozen'}" data-col="${key}" draggable="true" title="Kéo tiêu đề để đổi chỗ cột · kéo mép phải để đổi độ rộng"><span class="vault-th-label">${VAULT_COLUMNS[key].label}</span>${grip(key)}</th>`).join('')}<th class="trial-actions" data-col="actions"></th><th class="vault-fill" aria-hidden="true"></th></tr>`;
+    return `<div class="trial-sheet vault-sheet"><table class="trial-grid vault-grid"><thead>${head}</thead><tbody>${records.map((i,n)=>`<tr class="${i.id===lastCopiedId?'vault-last-copied':''}" data-vault-id="${i.id}" ${linked?`data-family-id="${i.family_id}"`:''}><td class="trial-num">${linked?n+1:`${pickBox(i)}<span>${n+1}</span></label>`}</td>${cols.map((key,c)=>sheetCell(key,i,linked,!c)).join('')}<td class="trial-actions"><div>${tools(i)}</div></td><td class="vault-fill"></td></tr>`).join('')}</tbody></table></div>`;
   }
   // Phone: one card per Family. The mail is the card's title; every other value is a large tile, tap to copy.
   function tile(key,i){
@@ -96,7 +98,7 @@ export function mountVault(container,{familyId=null,families,members,issues=[],g
   function cards(records,linked){
     const cols=vaultShownColumns(layout),showTrial=cols.includes('trial');
     return `<ol class="vault-cards">${records.map((i,n)=>{const tiles=cols.map(key=>tile(key,i)).join('');return `<li class="vault-card${i.id===lastCopiedId?' vault-last-copied':''}" data-vault-id="${i.id}" ${linked?`data-family-id="${i.family_id}"`:''}>`
-      +`<div class="vault-card-head"><span class="vault-card-num">${n+1}</span><button type="button" class="vault-card-mail" data-vault-action="account-copy" data-id="${i.id}" title="Chạm để sao chép tài khoản">${esc(i.email)}</button></div>`
+      +`<div class="vault-card-head">${linked?`<span class="vault-card-num">${n+1}</span>`:`<label class="vault-pick vault-card-num" title="Chọn để xóa"><input type="checkbox" data-vault-pick="${i.id}"${picked.has(i.id)?' checked':''} aria-label="Chọn ${esc(i.email)}"><span>${n+1}</span></label>`}<button type="button" class="vault-card-mail" data-vault-action="account-copy" data-id="${i.id}" title="Chạm để sao chép tài khoản">${esc(i.email)}</button></div>`
       +`<div class="vault-card-meta">${showTrial?(i.trial_date?`<button type="button" class="vault-chip" data-vault-action="trial-copy" data-id="${i.id}" title="Chạm để sao chép ngày trial">Trial ${day(i.trial_date)}</button>`:'<span class="vault-chip is-empty">Chưa nhập ngày trial</span>'):''}${linked?`<a class="vault-chip vault-chip-link" href="#family/${i.family_id}" aria-label="Mở Family ${esc(i.email)}">Family ${openIcon}</a>`:''}${issueBadge(i)}<span class="vault-card-tools">${i.vault_id?mini('edit','Sửa thông tin',i.id,'✎')+mini('delete','Xóa thông tin kho',i.id,'×',' trial-delete'):''}</span></div>`
       +(i.vault_id?(tiles?`<div class="vault-tiles">${tiles}</div>`:''):`<button type="button" class="secondary vault-card-add" data-vault-action="edit" data-id="${i.id}">+ Nhập mật khẩu, 2FA, mail khôi phục…</button>`)+'</li>';}).join('')}</ol>`;
   }
@@ -133,10 +135,11 @@ export function mountVault(container,{familyId=null,families,members,issues=[],g
     const context=getFamilyContext?.()||view,owners=new Map(context.families.map(f=>[f.id,f.manager_email]));
     const stale=new Set(items.filter(i=>i.family_id&&owners.has(i.family_id)&&owners.get(i.family_id)!==i.email).map(i=>i.id));
     if(stale.size){items=items.filter(i=>!stale.has(i.id));for(const id of stale){revealed.delete(id);revealedKeys.delete(id);}if(stale.has(lastCopiedId))lastCopiedId=null;lastPoll=0;}
-    const data=projection();if(focusedFamilyId){data.rows=data.rows.filter(i=>i.family_id===focusedFamilyId);data.unlinked=[];}$('#vault-count').textContent=`${data.rows.length}/${data.total} Family`;
+    const data=projection();if(focusedFamilyId){data.rows=data.rows.filter(i=>i.family_id===focusedFamilyId);data.unlinked=[];}
+    {const present=new Set(projection('','').unlinked.map(i=>i.id));for(const id of picked)if(!present.has(id))picked.delete(id);}$('#vault-count').textContent=`${data.rows.length}/${data.total} Family`;
     const scroll=[...container.querySelectorAll('.vault-sheet')].map(sheet=>[sheet.scrollLeft,sheet.scrollTop]),unlinkedOpen=!!$('#vault-unlinked')?.open;
     const list=phoneQuery.matches?cards:table;
-    $('#vault-table').innerHTML=`<div id="vault-linked-table">${data.rows.length?list(data.rows,true):'<div class="empty"><h2>Chưa có Family phù hợp</h2><p>Thêm Family tại mục Family hoặc điều chỉnh tìm kiếm.</p></div>'}</div>${data.unlinked.length?`<details id="vault-unlinked"><summary>Thông tin chưa ghép Family (${data.unlinked.length})</summary><p>Thông tin đã lưu của mail không còn thuộc Family đang quản lý được giữ tại đây.</p>${list(data.unlinked,false)}</details>`:''}`;
+    $('#vault-table').innerHTML=`<div id="vault-linked-table">${data.rows.length?list(data.rows,true):'<div class="empty"><h2>Chưa có Family phù hợp</h2><p>Thêm Family tại mục Family hoặc điều chỉnh tìm kiếm.</p></div>'}</div>${data.unlinked.length?`<details id="vault-unlinked"><summary>Thông tin chưa ghép Family (${data.unlinked.length})</summary><div class="vault-unlinked-bar"><p>Thông tin đã lưu của mail không còn thuộc Family đang quản lý được giữ tại đây. Tick ô ở cột # để chọn mail cần xóa.</p><span class="vault-unlinked-tools"><button type="button" class="secondary tiny" data-vault-action="unlinked-delete-picked" id="vault-unlinked-picked"${picked.size?'':' disabled'}>Xóa đã chọn (${picked.size})</button><button type="button" class="icon-button vault-delete-all" data-vault-action="unlinked-delete-all" title="Xóa tất cả ${data.unlinked.length} thông tin chưa ghép Family" aria-label="Xóa tất cả thông tin chưa ghép Family">🗑</button></span></div>${list(data.unlinked,false)}</details>`:''}`;
     if(unlinkedOpen&&$('#vault-unlinked'))$('#vault-unlinked').open=true;
     applyWidths();
     container.querySelectorAll('.vault-sheet').forEach((sheet,index)=>{if(scroll[index]){sheet.scrollLeft=scroll[index][0];sheet.scrollTop=scroll[index][1];}});
@@ -203,6 +206,10 @@ export function mountVault(container,{familyId=null,families,members,issues=[],g
       if(name==='add'){await edit();return;}
       if(name==='import'){importSheet();return;}
       if(name==='columns'){columnsPanel();return;}
+      if(name==='unlinked-delete-all'||name==='unlinked-delete-picked'){
+        const all=projection('','').unlinked,list=name==='unlinked-delete-all'?all:all.filter(i=>picked.has(i.id));
+        if(!list.length){toast('Chưa chọn mail nào.');return;}deleteMany(list,name==='unlinked-delete-all');return;
+      }
       if(name==='change-password'){dialog('Đổi mật khẩu kho',field('current_password','Mật khẩu kho hiện tại','password','',true)+field('password','Mật khẩu kho mới','password','',true)+field('confirm_password','Nhập lại mật khẩu kho mới','password','',true),'Đổi mật khẩu',async values=>{await api('password','POST',values);toast('Đã đổi mật khẩu kho.');});$('#vault-field-password').minLength=10;$('#vault-field-confirm_password').minLength=10;return;}
       if(!item)return;
       if(name==='family-copy'){await clipboard(item.family_name,'tên Family',id);return;}
@@ -219,9 +226,28 @@ export function mountVault(container,{familyId=null,families,members,issues=[],g
       if(name==='delete')dialog('Xóa thông tin tài khoản khỏi kho?',`<p>${esc(item.email)}</p><p>Mật khẩu, 2FA và Note sẽ được bỏ khỏi kho. Family và các khách trong nhóm vẫn được giữ. Nhật ký chỉ ghi thao tác, không chứa thông tin bí mật.</p>`,'Xóa tài khoản',async()=>{await api('items/'+id,'DELETE',{revision:item.revision,expected_created_at:item.created_at,...(item.family_id?{expected_family_id:item.family_id,expected_manager_email:item.email}:{})});toast('Đã xóa tài khoản khỏi kho.');});
     }catch(error){if(live()&&unlocked&&$('#vault-error'))$('#vault-error').textContent=error.message;}
   }
+  // Xóa nhiều thông tin chưa ghép Family (0.60.0): one confirmation, then one by one (each checked like ×), so a mail
+  // changed meanwhile is left alone and named.
+  function deleteMany(list,everything){
+    const names=list.slice(0,10).map(i=>`<li>${esc(i.email)}</li>`).join('')+(list.length>10?`<li>… và ${list.length-10} mail khác</li>`:'');
+    dialog(everything?`Xóa tất cả ${list.length} thông tin chưa ghép Family?`:`Xóa ${list.length} thông tin đã chọn?`,`<ul class="vault-delete-list">${names}</ul><p>Mật khẩu, 2FA, mail khôi phục và Note của ${list.length===1?'mail này':`${list.length} mail này`} sẽ bị xóa khỏi kho, <strong>không khôi phục được</strong>. Nhật ký chỉ ghi thao tác, không chứa thông tin bí mật.</p>`,`Xóa ${list.length} mail`,async()=>{
+      const failed=[];let done=0;
+      for(const item of list){try{await api('items/'+item.id,'DELETE',{revision:item.revision,expected_created_at:item.created_at});picked.delete(item.id);done++;}catch(error){failed.push(`${item.email}: ${error.message}`);}}
+      if(failed.length){await load();throw Error(`Đã xóa ${done}/${list.length}. Chưa xóa được: ${failed.slice(0,3).join('; ')}${failed.length>3?'…':''}`);}
+      toast(`Đã xóa ${done} thông tin khỏi kho.`);
+    });
+  }
+  function pickChanged(event){
+    const all=event.target.closest('[data-vault-pick-all]'),one=event.target.closest('[data-vault-pick]');if(!all&&!one)return;
+    const unlinked=projection().unlinked;
+    if(all){for(const i of unlinked)if(all.checked)picked.add(i.id);else picked.delete(i.id);container.querySelectorAll('#vault-unlinked [data-vault-pick]').forEach(box=>{box.checked=all.checked;});}
+    else{const id=Number(one.dataset.vaultPick);if(one.checked)picked.add(id);else picked.delete(id);const head=container.querySelector('[data-vault-pick-all]');if(head)head.checked=unlinked.length>0&&unlinked.every(i=>picked.has(i.id));}
+    container.querySelectorAll('#vault-unlinked [data-vault-pick]').forEach(box=>box.closest('tr,li')?.classList.toggle('is-picked',box.checked));
+    const button=$('#vault-unlinked-picked');if(button){button.disabled=!picked.size;button.textContent=`Xóa đã chọn (${picked.size})`;}
+  }
   function hidePasswords(){if(!document.hidden)return;revealed.clear();revealedKeys.clear();if(unlocked&&$('#vault-table'))rows();container.querySelectorAll('input[name=password],input[name=totp]').forEach(i=>i.type='password');}
   document.addEventListener('family-sheet-updated',()=>{if(live()&&unlocked)codes();},{signal:controller.signal});
-  container.addEventListener('click',action,{signal:controller.signal});document.addEventListener('visibilitychange',hidePasswords);
+  container.addEventListener('click',action,{signal:controller.signal});container.addEventListener('change',pickChanged,{signal:controller.signal});document.addEventListener('visibilitychange',hidePasswords);
   // Phone ↔ computer width (rotating a tablet, resizing the window): cards or sheet.
   phoneQuery.addEventListener('change',()=>{if(live()&&unlocked)rows();},{signal:controller.signal});
   // Resize a column: drag the right edge of its header. The first drag fixes every width at what is on screen.
