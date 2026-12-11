@@ -617,23 +617,23 @@ html:where([data-theme="dark"]).trial-focus .trial-focus-toggle { color: var(--b
 :where(html[data-theme="dark"]) .trial-preview td.is-bad { background: #1e2633; color: #dd948f; }
 :where(html[data-theme="dark"]) .trial-preview-warn { background: #1e2633; color: #e9aaa6; }
 @media (max-width: 700px) {
-  :where(html[data-theme="dark"]) .trial-sheet { border: 0; background: transparent; }
-  :where(html[data-theme="dark"]) .trial-sheet .trial-grid tbody tr[data-row] { border: 1px solid #283750; background: #161e2b; }
-  :where(html[data-theme="dark"]) .trial-sheet .trial-grid tbody tr[data-row] > td { border: 0; background: transparent !important; box-shadow: none; }
-  :where(html[data-theme="dark"]) .trial-sheet .trial-grid tbody tr.is-done[data-row] { background: #1a2330; border-color: #0a482a; box-shadow: inset 4px 0 0 #1fa74e; }
-  :where(html[data-theme="dark"]) .trial-sheet .trial-grid tbody tr.is-error[data-row] { background: #1c2432; border-color: #5e2d2f; box-shadow: inset 4px 0 0 #d27d73; }
-  :where(html[data-theme="dark"]) .trial-sheet .trial-grid tbody tr.is-picked[data-row] { background: #1c2739; border-color: #2f4571; }
-  :where(html[data-theme="dark"]) .trial-sheet .trial-grid tbody tr.is-cursor[data-row] { border-color: var(--blue-fg); box-shadow: 0 0 0 2px var(--blue-fg); }
-  :where(html[data-theme="dark"]) .trial-sheet .trial-grid tbody tr.is-cursor[data-row] > td { box-shadow: none; }
-  :where(html[data-theme="dark"]) .trial-sheet .trial-grid tbody tr.drop-before[data-row] { box-shadow: 0 -4px 0 var(--blue-fg); }
-  :where(html[data-theme="dark"]) .trial-sheet .trial-grid tbody tr.drop-after[data-row] { box-shadow: 0 4px 0 var(--blue-fg); }
-  :where(html[data-theme="dark"]) .trial-sheet .trial-grid td.trial-pass::before, :where(html[data-theme="dark"]) .trial-sheet .trial-grid td.trial-key::before, :where(html[data-theme="dark"]) .trial-sheet .trial-grid td.trial-recovery::before, :where(html[data-theme="dark"]) .trial-sheet .trial-grid td.trial-extra::before { color: #828fa3; }
-  :where(html[data-theme="dark"]) .trial-sheet .trial-grid input.trial-note { border-color: #283750; background: #161e2b; }
+  :where(html[data-theme="dark"]) .trial-page .trial-sheet { border: 0; background: transparent; }
+  :where(html[data-theme="dark"]) .trial-page .trial-sheet .trial-grid tbody tr[data-row] { border: 1px solid #283750; background: #161e2b; }
+  :where(html[data-theme="dark"]) .trial-page .trial-sheet .trial-grid tbody tr[data-row] > td { border: 0; background: transparent !important; box-shadow: none; }
+  :where(html[data-theme="dark"]) .trial-page .trial-sheet .trial-grid tbody tr.is-done[data-row] { background: #1a2330; border-color: #0a482a; box-shadow: inset 4px 0 0 #1fa74e; }
+  :where(html[data-theme="dark"]) .trial-page .trial-sheet .trial-grid tbody tr.is-error[data-row] { background: #1c2432; border-color: #5e2d2f; box-shadow: inset 4px 0 0 #d27d73; }
+  :where(html[data-theme="dark"]) .trial-page .trial-sheet .trial-grid tbody tr.is-picked[data-row] { background: #1c2739; border-color: #2f4571; }
+  :where(html[data-theme="dark"]) .trial-page .trial-sheet .trial-grid tbody tr.is-cursor[data-row] { border-color: var(--blue-fg); box-shadow: 0 0 0 2px var(--blue-fg); }
+  :where(html[data-theme="dark"]) .trial-page .trial-sheet .trial-grid tbody tr.is-cursor[data-row] > td { box-shadow: none; }
+  :where(html[data-theme="dark"]) .trial-page .trial-sheet .trial-grid tbody tr.drop-before[data-row] { box-shadow: 0 -4px 0 var(--blue-fg); }
+  :where(html[data-theme="dark"]) .trial-page .trial-sheet .trial-grid tbody tr.drop-after[data-row] { box-shadow: 0 4px 0 var(--blue-fg); }
+  :where(html[data-theme="dark"]) .trial-page .trial-sheet .trial-grid td.trial-pass::before, :where(html[data-theme="dark"]) .trial-page .trial-sheet .trial-grid td.trial-key::before, :where(html[data-theme="dark"]) .trial-page .trial-sheet .trial-grid td.trial-recovery::before, :where(html[data-theme="dark"]) .trial-page .trial-sheet .trial-grid td.trial-extra::before { color: #828fa3; }
+  :where(html[data-theme="dark"]) .trial-page .trial-sheet .trial-grid input.trial-note { border-color: #283750; background: #161e2b; }
 }
-:where(html[data-theme="dark"]) .archived-kho-chip { border: 1px solid var(--border); background: #19212e; color: inherit; }
-:where(html[data-theme="dark"]) .archived-kho-chip:hover { border-color: var(--blue-fg); background: #1c2432; }
-:where(html[data-theme="dark"]) .archived-kho-label { color: #828fa3; }
-:where(html[data-theme="dark"]) .archived-kho-value b.mono { color: var(--blue-fg); }
+:where(html[data-theme="dark"]) .archived-families h2 .archived-count { color: #828fa3; }
+:where(html[data-theme="dark"]) .archived-code { border: 0; background: #1c2432; color: var(--blue-fg); }
+:where(html[data-theme="dark"]) .archived-code:hover { background: #1f2843; }
+:where(html[data-theme="dark"]) .archived-ttl { color: var(--blue-fg); }
 :where(html[data-theme="dark"]) .vault-delete-all { color: #dd948f; }
 :where(html[data-theme="dark"]) .vault-delete-all:hover { background: #1e2633; border-color: #652e31; }
 :where(html[data-theme="dark"]) .vault-pick input { accent-color: var(--blue); }

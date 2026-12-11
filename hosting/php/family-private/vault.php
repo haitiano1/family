@@ -96,7 +96,7 @@ function vaultInsert(PDO $db,array $item,string $key): int {$now=stamp();$family
 // Nháp trial in the Kho (0.38.0), as vault-trial.js of the Node build: "flows", "archive" and "flow:<key>" JSON documents
 // encrypted with the Kho key and shared by every device that opens the Kho. A save names the version it started from;
 // nothing is written when another device saved in between (the browser merges both and saves again). No journal entry.
-const VAULT_TRIAL_DOC='~^(flows|archive|log|log-old|flow:[a-z][a-z0-9]{1,23})$~D';
+const VAULT_TRIAL_DOC='~^(flows|archive|log|log-old|famarchive|flow:[a-z][a-z0-9]{1,23})$~D';
 const VAULT_TRIAL_MAX=4194304;const VAULT_TRIAL_DOCS=60;const VAULT_TRIAL_BATCH=30;
 function vaultTrialInvalid(): never {fail('Dữ liệu Nháp trial không hợp lệ. Tải lại trang rồi thử lại.');}
 function vaultTrialSeal(string $text,string $key,string $name): string {return json_encode(vaultSeal($text,$key,'family-vault-trial-v1:'.$name),JSON_THROW_ON_ERROR);}
@@ -123,11 +123,29 @@ function vaultTrialText(mixed $text): ?string {
     if(strlen($text)>VAULT_TRIAL_MAX)fail('Một luồng Nháp trial vượt 4 MB. Xóa bớt thống kê hoặc mail lưu trữ cũ rồi thử lại.',413);
     try{$value=json_decode($text,false,512,JSON_THROW_ON_ERROR);}catch(JsonException $e){vaultTrialInvalid();}if(!$value instanceof stdClass)vaultTrialInvalid();return $text;
 }
+// Family lưu trữ (0.61.0): the account of each archived Family's owner, copied from the Kho whenever it is open into
+// "famarchive" (sealed with the trial key), so it shows without the Kho password; kept while the Family stays archived.
+function vaultFamArchiveRead(PDO $db,string $key): array {$row=one($db,"SELECT name,payload FROM vault_trial WHERE name='famarchive'");if(!$row)return [];try{$doc=json_decode(vaultTrialOpen($row,$key),true,512,JSON_THROW_ON_ERROR);return is_array($doc['items']??null)?$doc['items']:[];}catch(Throwable){return [];}}
+function vaultArchivedFamilies(PDO $db): array {return all($db,"SELECT f.id,a.email FROM families f JOIN accounts a ON a.id=f.manager_id WHERE f.archived_at!=''");}
+function vaultFamArchiveSnap(PDO $db,string $kho): void {
+    $key=vaultTrialKey($db,$kho);if($key===null)return;
+    $old=vaultFamArchiveRead($db,$key);$next=[];
+    foreach(vaultArchivedFamilies($db) as $f){
+        $item=null;foreach(all($db,'SELECT * FROM vault_items WHERE family_id=?',[$f['id']]) as $row){$i=vaultRead($row,$kho);if(strtolower((string)$i['email'])===strtolower((string)$f['email'])){$item=$i;break;}}
+        if($item)$next[(string)$f['id']]=['email'=>$item['email'],'password'=>(string)($item['password']??''),'totp'=>is_array($item['totp']??null)?$item['totp']:null,'recovery_email'=>(string)($item['recovery_email']??''),'note'=>(string)($item['note']??'')];
+        elseif(isset($old[(string)$f['id']]))$next[(string)$f['id']]=$old[(string)$f['id']];
+    }
+    $flags=JSON_UNESCAPED_UNICODE|JSON_UNESCAPED_SLASHES|JSON_THROW_ON_ERROR;
+    if(json_encode((object)$next,$flags)===json_encode((object)$old,$flags))return;
+    $text=json_encode(['items'=>(object)$next],$flags);$now=gmdate('Y-m-d\TH:i:s.v\Z');
+    if(one($db,"SELECT id FROM vault_trial WHERE name='famarchive'"))q($db,"UPDATE vault_trial SET payload=?,version=version+1,updated_at=? WHERE name='famarchive'",[vaultTrialSeal($text,$key,'famarchive'),$now]);
+    else q($db,"INSERT INTO vault_trial(name,version,payload,updated_at) VALUES ('famarchive',1,?,?)",[vaultTrialSeal($text,$key,'famarchive'),$now]);
+}
 function vaultTrialSync(PDO $db,string $key,array $d): array {
     $versions=$d['versions']??null;if(!is_array($versions)||count($versions)>100)vaultTrialInvalid();
     foreach($versions as $name=>$version)if(!is_string($name)||!preg_match(VAULT_TRIAL_DOC,$name)||!is_int($version)||$version<0)vaultTrialInvalid();
     $docs=[];$present=[];
-    foreach(all($db,'SELECT name,version,payload FROM vault_trial ORDER BY id') as $row){$present[$row['name']]=true;if(($versions[$row['name']]??null)!==(int)$row['version'])$docs[$row['name']]=['version'=>(int)$row['version'],'text'=>vaultTrialOpen($row,$key)];}
+    foreach(all($db,"SELECT name,version,payload FROM vault_trial WHERE name!='famarchive' ORDER BY id") as $row){$present[$row['name']]=true;if(($versions[$row['name']]??null)!==(int)$row['version'])$docs[$row['name']]=['version'=>(int)$row['version'],'text'=>vaultTrialOpen($row,$key)];}
     return ['docs'=>(object)$docs,'deleted'=>array_values(array_filter(array_keys($versions),fn($name)=>$versions[$name]>0&&!isset($present[$name])))];
 }
 function vaultTrialSave(PDO $db,string $key,array $d): array {
@@ -249,6 +267,15 @@ function vaultRequest(PDO $db,array $c,string $route,string $method): never {
     }
     if($method==='POST'&&$route==='/api/vault/unlock'){if(!$meta)fail('Tạo mật khẩu kho lần đầu.');$key=vaultPasswordKey($db,$d['password']??null);vaultBindLinks($db,$key);vaultSyncNotes($db,$key);reply(vaultIssueSession($db,$c,$key));}
     if($method==='POST'&&$route==='/api/vault/lock'){q($db,'DELETE FROM vault_sessions WHERE token_hash=?',[hash('sha256',vaultToken())]);vaultCookie($c,'',true);if(($d['trial']??null)===true)vaultCloseTrial($db,$c);reply(['ok'=>true]);}
+    // Family lưu trữ (0.61.0): the site login is enough; the copy is refreshed first when the Kho is open.
+    if($method==='GET'&&$route==='/api/vault/archived'){
+        $open=vaultAuthorize($db,$c);if($open)vaultFamArchiveSnap($db,$open['key']);
+        $trialKey=vaultTrialKey($db,$open?$open['key']:null);$now=(int)floor(microtime(true)*1000);if($trialKey===null)reply(['items'=>[],'needs_kho'=>true,'server_time'=>$now]);
+        $saved=vaultFamArchiveRead($db,$trialKey);$items=[];
+        foreach(vaultArchivedFamilies($db) as $f){$i=$saved[(string)$f['id']]??null;if(!is_array($i))continue;$t=is_array($i['totp']??null)&&is_string($i['totp']['secret']??null)?$i['totp']:['secret'=>'','algorithm'=>'SHA1','period'=>30];
+            $items[]=['family_id'=>(int)$f['id'],'email'=>(string)$i['email'],'password'=>(string)$i['password'],'recovery_email'=>(string)$i['recovery_email'],'note'=>(string)$i['note'],'has_totp'=>$t['secret']!=='','totp_key'=>vaultTotpText($t,(string)$i['email']),...vaultTotp($t,$now)];}
+        reply(['items'=>$items,'needs_kho'=>false,'server_time'=>$now]);
+    }
     // Nháp trial (0.55.0): the Kho open, or a Nháp trial session (opened with the Kho password, kept going on a flow with
     // «Không khoá luồng»). Sealed with the trial key (0.53.0); kho_configured tells whether Đưa về Kho / Đổi Family can go.
     if($method==='POST'&&in_array($route,['/api/vault/trial/sync','/api/vault/trial/save','/api/vault/trial/keep'],true)){
@@ -266,7 +293,7 @@ function vaultRequest(PDO $db,array $c,string $route,string $method): never {
     if($method==='POST'&&$route==='/api/vault/trial/switch')vaultReplySynced($db,$key,vaultTrialSwitch($db,$key,$d));
     if($method==='POST'&&$route==='/api/vault/import/preview'){$rows=vaultImportItems($db,$d,$key,true);$updated=count(array_filter($rows,fn($r)=>$r['record']!==null));reply(['count'=>count($rows),'created'=>count($rows)-$updated,'updated'=>$updated,'items'=>array_map(function($r){$i=$r['item'];$record=$r['record'];return ['line'=>$r['line'],'email'=>$i['email'],'label'=>$i['label'],'trial_date'=>$r['family']['trial_date']??'','note'=>$i['note'],'recovery_email'=>$i['recovery_email'],'has_password'=>$i['password']!=='','has_totp'=>$i['totp']['secret']!=='','action'=>$record?'update':'create','expected_id'=>$record['id']??null,'expected_revision'=>$record['revision']??null,'expected_created_at'=>$record['created_at']??null,'expected_family_id'=>$r['family']['id']??null];},$rows)]);}
     if($method==='POST'&&$route==='/api/vault/import')vaultReplySynced($db,$key,vaultMutation($db,'Nhập hàng loạt kho tài khoản',function()use($db,$d,$key){$rows=vaultImportItems($db,$d,$key);$ids=[];$updated=0;foreach($rows as $r){$item=$r['item'];$record=$r['record'];if($record){$id=$record['id'];q($db,'UPDATE vault_items SET payload=?,updated_at=?,revision=revision+1 WHERE id=?',[json_encode(vaultSeal(json_encode($item,JSON_UNESCAPED_UNICODE|JSON_THROW_ON_ERROR),$key,'family-vault-item-v1:'.$id),JSON_THROW_ON_ERROR),stamp(),$id]);$updated++;}else $id=vaultInsert($db,$item,$key);$ids[]=$id;}logEntry($db,'Cá nhân: nhập hàng loạt kho, thêm '.(count($ids)-$updated).', cập nhật '.$updated.' hồ sơ đã mã hóa');return ['ok'=>true,'count'=>count($ids),'created'=>count($ids)-$updated,'updated'=>$updated,'ids'=>$ids];}));
-    if($method==='GET'&&$route==='/api/vault/items'){vaultBindLinks($db,$key);vaultSyncNotes($db,$key);$now=(int)floor(microtime(true)*1000);$items=array_map(function($row)use($key,$now){$item=vaultRead($row,$key);return ['id'=>$row['id'],'family_id'=>$row['family_id'],'revision'=>$row['revision'],'created_at'=>$row['created_at'],'updated_at'=>$row['updated_at'],'email'=>$item['email'],'label'=>$item['label'],'note'=>$item['note']??'','recovery_email'=>$item['recovery_email'],'has_password'=>$item['password']!=='','has_totp'=>$item['totp']['secret']!=='','totp_key'=>vaultTotpText($item['totp'],$item['email']),...vaultTotp($item['totp'],$now)];},all($db,'SELECT * FROM vault_items ORDER BY id DESC'));reply(['items'=>$items,'server_time'=>$now,'session_expires'=>$auth['expires']]);}
+    if($method==='GET'&&$route==='/api/vault/items'){vaultBindLinks($db,$key);vaultFamArchiveSnap($db,$key);vaultSyncNotes($db,$key);$now=(int)floor(microtime(true)*1000);$items=array_map(function($row)use($key,$now){$item=vaultRead($row,$key);return ['id'=>$row['id'],'family_id'=>$row['family_id'],'revision'=>$row['revision'],'created_at'=>$row['created_at'],'updated_at'=>$row['updated_at'],'email'=>$item['email'],'label'=>$item['label'],'note'=>$item['note']??'','recovery_email'=>$item['recovery_email'],'has_password'=>$item['password']!=='','has_totp'=>$item['totp']['secret']!=='','totp_key'=>vaultTotpText($item['totp'],$item['email']),...vaultTotp($item['totp'],$now)];},all($db,'SELECT * FROM vault_items ORDER BY id DESC'));reply(['items'=>$items,'server_time'=>$now,'session_expires'=>$auth['expires']]);}
     if($method==='POST'&&$route==='/api/vault/password'){$old=vaultPasswordKey($db,$d['current_password']??null);if(!hash_equals($key,$old))fail('Mật khẩu kho không đúng.',403);$password=vaultPassword($d['password']??null,$c['access_password']);if(($d['confirm_password']??null)!==$password)fail('Hai mật khẩu kho chưa giống nhau.');reply(vaultMutation($db,'Đổi mật khẩu kho',function()use($db,$c,$key,$password){q($db,"UPDATE vault_meta SET value=? WHERE name='config'",[json_encode(vaultWrap($password,$key),JSON_THROW_ON_ERROR)]);q($db,'DELETE FROM vault_sessions');logEntry($db,'Cá nhân: đổi mật khẩu kho, khóa các phiên cũ');return vaultIssueSession($db,$c,$key);}));}
     $match=[];$id=preg_match('~^/api/vault/items/(\d+)$~D',$route,$match)?(int)$match[1]:null;
     if($method==='GET'&&$id){$row=one($db,'SELECT * FROM vault_items WHERE id=?',[$id]);if(!$row)fail('Không tìm thấy hồ sơ trong kho.',404);$item=vaultRead($row,$key);reply([...$item,'note'=>$item['note']??'','totp'=>vaultTotpText($item['totp'],$item['email']),'id'=>$id,'family_id'=>$row['family_id'],'revision'=>$row['revision'],'created_at'=>$row['created_at']]);}

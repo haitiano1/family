@@ -796,6 +796,21 @@ test('Node Nháp trial: its own key, opened with the Kho password (own session),
  }finally{await f.close();}
 });
 
+test('Node Family lưu trữ: the old owner account shows without the Kho password, copied while the Kho was open',async()=>{
+ const f=await fixture();try{const a=f.admin;
+ const client=await vaultTestClient(()=>f.base,undefined),v=client.request,password='Arch-kho-password';
+ await v('vault/setup','POST',{password,confirm_password:password});
+ const fam=await a('families','POST',{name:'Family LT',manager_email:'luutru.demo@example.com',service:'youtube',trial_date:'2026-11-07',note:''},201);
+ await v('vault/items','POST',{family_id:fam.id,email:'luutru.demo@example.com',password:'Arch-secret-1',totp:'JBSWY3DPEHPK3PXP',recovery_email:'kp.demo@example.com',note:'trial 9h'});
+ await a('families/'+fam.id,'DELETE',{});
+ await v('vault/items');await v('vault/lock','POST',{trial:true});
+ const r=await v('vault/archived');assert.equal(r.needs_kho,false);assert.equal(r.items.length,1);
+ const i=r.items[0];assert.equal(i.family_id,fam.id);assert.equal(i.password,'Arch-secret-1');assert.equal(i.note,'trial 9h');assert.equal(i.recovery_email,'kp.demo@example.com');assert.match(i.code,/^\d{6}$/);
+ assert.equal((await v('vault/status')).unlocked,false);
+ assert.equal(JSON.stringify(await v('vault/trial/sync','POST',{versions:{}},423)).includes('Arch-secret-1'),false);
+ }finally{await f.close();}
+});
+
 test('Node Không khoá luồng: a flow marked nolock keeps Nháp trial open past 30 minutes; the Kho still locks',async()=>{
  const f=await fixture();try{
  const client=await vaultTestClient(()=>f.base,undefined),v=client.request,password='Trial-keep-password';

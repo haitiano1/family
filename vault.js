@@ -21,6 +21,25 @@ export function initVault(db,{fail,email,text,calendarDate,service,commonPasswor
     if(rows.length)auditLog(db,'Hệ thống: Nháp trial chuyển sang khóa riêng, từ nay không cần mật khẩu Kho');
     return key;
   }
+  // Family lưu trữ (0.61.0): the account of each archived Family's owner (mật khẩu, 2FA, mail khôi phục, Note), copied
+  // from the Kho whenever it is open into "famarchive", sealed with the trial key, so it shows without the Kho password
+  // (GET /api/vault/archived). Kept while the Family stays in Lưu trữ, even if its Kho info is deleted later.
+  const FAM_ARCHIVE='famarchive';
+  function famArchiveRead(key){const row=one('SELECT name,payload FROM vault_trial WHERE name=?',FAM_ARCHIVE);if(!row)return {};try{const doc=JSON.parse(trialOpen(row.payload,key,FAM_ARCHIVE));return doc&&typeof doc.items==='object'&&!Array.isArray(doc.items)?doc.items:{};}catch{return {};}}
+  const archivedFamilies=()=>db.prepare("SELECT f.id,a.email FROM families f JOIN accounts a ON a.id=f.manager_id WHERE f.archived_at!=''").all();
+  function famArchiveSnap(kho){
+    const key=trialKeyNow(kho);if(!key)return;
+    const old=famArchiveRead(key),next={};
+    for(const f of archivedFamilies()){
+      const item=db.prepare('SELECT * FROM vault_items WHERE family_id=?').all(f.id).map(row=>read(row,kho)).find(i=>String(i.email).toLowerCase()===String(f.email).toLowerCase());
+      if(item)next[f.id]={email:item.email,password:String(item.password||''),totp:item.totp||null,recovery_email:String(item.recovery_email||''),note:String(item.note||'')};
+      else if(old[f.id])next[f.id]=old[f.id];
+    }
+    if(JSON.stringify(next)===JSON.stringify(old))return;
+    const text=JSON.stringify({items:next}),now=new Date().toISOString();
+    if(one('SELECT id FROM vault_trial WHERE name=?',FAM_ARCHIVE))run('UPDATE vault_trial SET payload=?,version=version+1,updated_at=? WHERE name=?',trialSeal(text,key,FAM_ARCHIVE),now,FAM_ARCHIVE);
+    else run('INSERT INTO vault_trial(name,version,payload,updated_at) VALUES (?,1,?,?)',FAM_ARCHIVE,trialSeal(text,key,FAM_ARCHIVE),now);
+  }
   function trialKeyNow(kho){db.exec('BEGIN IMMEDIATE');try{const key=trialKey(kho);db.exec('COMMIT');return key;}catch(error){try{db.exec('ROLLBACK');}catch{}throw error;}}
   const token=req=>{const value=(req.headers.cookie||'').split(';').map(s=>s.trim()).find(s=>s.startsWith('fam_vault='))?.slice(10);return value&&value.length<5000?value:'';};
   const addCookie=(res,line)=>{const prev=res.getHeader('Set-Cookie');res.setHeader('Set-Cookie',[...(prev?[].concat(prev):[]),line]);};
@@ -156,6 +175,13 @@ export function initVault(db,{fail,email,text,calendarDate,service,commonPasswor
     }
     if(method==='POST'&&path==='/api/vault/unlock'){if(!config)fail('Tạo mật khẩu kho lần đầu.');const key=passwordKey(data.password);try{await bindLinks(key);syncNotes(key);return issueSession(req,res,key);}finally{key.fill(0);}}
     if(method==='POST'&&path==='/api/vault/lock'){run('DELETE FROM vault_sessions WHERE token_hash=?',fingerprint(token(req)));cookie(res,'',true);if(data?.trial===true)closeTrial(req,res);return {ok:true};}
+    // Family lưu trữ (0.61.0): the site login is enough; the copy is refreshed first when the Kho is open.
+    if(method==='GET'&&path==='/api/vault/archived'){
+      const open=authorize(req);if(open)famArchiveSnap(open.key);
+      const key=trialKeyNow(open?.key),now=Date.now();if(!key)return {items:[],needs_kho:true,server_time:now};
+      const saved=famArchiveRead(key);
+      return {items:archivedFamilies().filter(f=>saved[f.id]).map(f=>{const i=saved[f.id],t=i.totp&&typeof i.totp==='object'&&typeof i.totp.secret==='string'?i.totp:{secret:'',algorithm:'SHA1',period:30};return {family_id:f.id,email:i.email,password:i.password,recovery_email:i.recovery_email,note:i.note,has_totp:!!t.secret,totp_key:totpText(t,i.email),...totp(t,now)};}),needs_kho:false,server_time:now};
+    }
     // Nháp trial (0.55.0): the Kho open, or a Nháp trial session (opened with the Kho password, kept going on a flow with
     // «Không khoá luồng»). Sealed with the trial key (0.53.0); kho_configured tells whether Đưa về Kho / Đổi Family can go.
     if(method==='POST'&&['/api/vault/trial/sync','/api/vault/trial/save','/api/vault/trial/keep'].includes(path)){
@@ -175,7 +201,7 @@ export function initVault(db,{fail,email,text,calendarDate,service,commonPasswor
       if(method==='POST'&&path==='/api/vault/trial/switch')return await trialSwitch(data,auth.key);
       if(method==='POST'&&path==='/api/vault/import/preview'){const rows=importItems(data,auth.key,true),updated=rows.filter(r=>r.record).length;return {count:rows.length,created:rows.length-updated,updated,items:rows.map(({line,item:i,record,family})=>({line,email:i.email,label:i.label,trial_date:family?.trial_date||'',note:i.note,recovery_email:i.recovery_email,has_password:!!i.password,has_totp:!!i.totp.secret,action:record?'update':'create',expected_id:record?.id??null,expected_revision:record?.revision??null,expected_created_at:record?.created_at??null,expected_family_id:family?.id??null}))};}
       if(method==='POST'&&path==='/api/vault/import')return await mutate('Nhập hàng loạt kho tài khoản',()=>{const rows=importItems(data,auth.key),updated=rows.filter(r=>r.record).length,ids=rows.map(({item,record})=>{if(!record)return insert(item,auth.key);run('UPDATE vault_items SET payload=?,updated_at=?,revision=revision+1 WHERE id=?',JSON.stringify(seal(JSON.stringify(item),auth.key,'family-vault-item-v1:'+record.id)),new Date().toISOString(),record.id);return record.id;});auditLog(db,`Cá nhân: nhập hàng loạt kho, thêm ${ids.length-updated}, cập nhật ${updated} hồ sơ đã mã hóa`);return {ok:true,count:ids.length,created:ids.length-updated,updated,ids};});
-      if(method==='GET'&&path==='/api/vault/items'){await bindLinks(auth.key);const now=Date.now();return {items:db.prepare('SELECT * FROM vault_items ORDER BY id DESC').all().map(row=>{const item=read(row,auth.key);return {id:row.id,family_id:row.family_id,family_id:row.family_id,revision:row.revision,created_at:row.created_at,updated_at:row.updated_at,email:item.email,label:item.label,note:item.note||'',recovery_email:item.recovery_email,has_password:!!item.password,has_totp:!!item.totp.secret,totp_key:totpText(item.totp,item.email),...totp(item.totp,now)};}),server_time:now,session_expires:auth.expires};}
+      if(method==='GET'&&path==='/api/vault/items'){await bindLinks(auth.key);famArchiveSnap(auth.key);const now=Date.now();return {items:db.prepare('SELECT * FROM vault_items ORDER BY id DESC').all().map(row=>{const item=read(row,auth.key);return {id:row.id,family_id:row.family_id,family_id:row.family_id,revision:row.revision,created_at:row.created_at,updated_at:row.updated_at,email:item.email,label:item.label,note:item.note||'',recovery_email:item.recovery_email,has_password:!!item.password,has_totp:!!item.totp.secret,totp_key:totpText(item.totp,item.email),...totp(item.totp,now)};}),server_time:now,session_expires:auth.expires};}
       if(method==='POST'&&path==='/api/vault/password'){const old=passwordKey(data.current_password);try{if(!timingSafeEqual(old,auth.key))fail('Mật khẩu kho không đúng.',403);}finally{old.fill(0);}validVaultPassword(data.password,commonPassword);if(data.password!==data.confirm_password)fail('Hai mật khẩu kho chưa giống nhau.');return await mutate('Đổi mật khẩu kho',()=>{run("UPDATE vault_meta SET value=? WHERE name='config'",JSON.stringify(wrapMaster(data.password,auth.key)));run('DELETE FROM vault_sessions');auditLog(db,'Cá nhân: đổi mật khẩu kho, khóa các phiên cũ');return issueSession(req,res,auth.key);});}
       const match=path.match(/^\/api\/vault\/items\/(\d+)$/),id=match?Number(match[1]):null;
       if(method==='GET'&&id){const row=one('SELECT * FROM vault_items WHERE id=?',id);if(!row)fail('Không tìm thấy hồ sơ trong kho.',404);const item=read(row,auth.key);return {...item,note:item.note||'',totp:totpText(item.totp,item.email),id,family_id:row.family_id,revision:row.revision,created_at:row.created_at};}

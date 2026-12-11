@@ -1,3 +1,7 @@
+# 0.61.0 — Family lưu trữ hiện thông tin tài khoản không cần mật khẩu Kho; lọc Mail trial lưu trữ
+
+Dùng **Cập nhật một chạm**. Không đổi cấu trúc bảng: bản sao thông tin của Family lưu trữ là một tài liệu `famarchive` trong bảng `vault_trial` (mã hóa bằng khóa Nháp trial, có trong sao lưu). Đổi `family-private/vault.php`, `public_html/app.js`, `public_html/trial.js`, `public_html/style.css`, `public_html/dark.css`. Sau khi cập nhật, mở Kho tài khoản một lần để web lưu thông tin các Family lưu trữ đang có.
+
 # 0.60.0 — Kho: xóa nhiều thông tin chưa ghép; Family lưu trữ hiện thông tin Kho
 
 Dùng **Cập nhật một chạm**. Không đổi cấu trúc dữ liệu. Chỉ đổi `public_html/vault.js`, `public_html/app.js`, `public_html/style.css`, `public_html/dark.css`. Sau khi cập nhật, tải lại trang.

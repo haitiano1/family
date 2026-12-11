@@ -111,4 +111,11 @@ $trialRow=[['id'=>1,'name'=>'flow:mine','version'=>1,'payload'=>$row['payload'],
 q($db,'INSERT INTO vault_trial(name,version,payload,updated_at) VALUES (?,1,?,?)',['flows',vaultTrialSeal('{"flows":{"mine":{"nolock":true},"others":{"nolock":"yes"}}}',$own,'flows'),stamp()]);
 check(vaultTrialNoLock($db,'mine',$own)&&!vaultTrialNoLock($db,'others',$own)&&!vaultTrialNoLock($db,'cnone1234',$own)&&!vaultTrialNoLock($db,'Mine',$own)&&!vaultTrialNoLock($db,'mine',$kho),'Không khoá luồng read from the flows document');
 $refused=false;try{vaultValidateBackup([],[],$trialRow);}catch(RuntimeException){$refused=true;}check($refused,'a backup of Nháp trial without a Kho needs its key');vaultValidateBackup([],[],$trialRow,true);
+// Family lưu trữ (0.61.0): the archived owner's Kho info is copied with the trial key and kept after the Kho drops it.
+$GLOBALS['vault_db']=$db;
+q($db,'INSERT INTO vault_items(payload,revision,created_at,updated_at,family_id) VALUES (?,0,?,?,?)',['{}',stamp(),stamp(),$prep]);$archItem=(int)$db->lastInsertId();
+q($db,'UPDATE vault_items SET payload=? WHERE id=?',[json_encode(vaultSeal(json_encode(['email'=>'owner05b@example.com','label'=>'','note'=>'trial 9h','password'=>'Arch-pass-1','recovery_email'=>'kp.demo@example.com','totp'=>vaultTotpConfig('JBSWY3DPEHPK3PXP')]),$kho,'family-vault-item-v1:'.$archItem)),$archItem]);
+vaultFamArchiveSnap($db,$kho);$copy=vaultFamArchiveRead($db,$own)[(string)$prep]??null;
+check(($copy['password']??'')==='Arch-pass-1'&&$copy['totp']['secret']==='JBSWY3DPEHPK3PXP'&&$copy['note']==='trial 9h','Family lưu trữ keeps the old owner account');
+q($db,'DELETE FROM vault_items WHERE id=?',[$archItem]);vaultFamArchiveSnap($db,$kho);check((vaultFamArchiveRead($db,$own)[(string)$prep]['password']??'')==='Arch-pass-1','kept after the Kho info is deleted');
 echo "ok\n";

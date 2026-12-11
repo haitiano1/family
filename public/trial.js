@@ -506,7 +506,7 @@ function writeRows(view) {
 // Every Xóa in Nháp trial keeps the accounts here (with their flow, ✓/✗ and note), restorable later.
 // An account whose flow was deleted (Xóa luồng) is restored to the first flow, Bên tôi.
 const ARCHIVE_PAGE = 50, ARCHIVE_ROOM = TRIAL_DOC_MAX - 65536;
-let archiveShown = ARCHIVE_PAGE;
+let archiveShown = ARCHIVE_PAGE, archiveFilter = 'all';
 const readArchive = () => trialArchiveRows(trialDoc('archive')?.rows);
 // The newest 5000, and never more than one document holds (the oldest go first).
 function writeArchive(rows) {
@@ -540,23 +540,28 @@ export function trialArchiveSection(h) {
   const status = trialStatus();
   if (status !== 'ready' || !trialKhoOpen()) { trialCheck(status === 'idle'); return archiveLocked(status === 'ready' ? 'locked' : status); }
   trialTouch();
-  const rows = readArchive().sort((a, b) => String(b.archived_at).localeCompare(String(a.archived_at)) || b.aid - a.aid), flows = trialFlows(), shown = rows.slice(0, archiveShown);
+  // Lọc theo luồng (0.61.0): Tất cả · Bên tôi · Luồng khác (every other flow, a deleted one too).
+  const all = readArchive().sort((a, b) => String(b.archived_at).localeCompare(String(a.archived_at)) || b.aid - a.aid), flows = trialFlows();
+  const mine = all.filter(r => r.flow === 'mine').length, rows = archiveFilter === 'mine' ? all.filter(r => r.flow === 'mine') : archiveFilter === 'others' ? all.filter(r => r.flow !== 'mine') : all, shown = rows.slice(0, archiveShown);
+  const chip = (key, text, n) => `<button type="button" class="trial-filter${archiveFilter === key ? ' is-active' : ''}" data-action="trial-archive-filter" data-filter="${key}" aria-pressed="${archiveFilter === key}">${escape(text)} <span>${n}</span></button>`;
+  const filters = all.length ? `<div class="trial-filters trial-archive-filters">${chip('all', 'Tất cả', all.length)}${chip('mine', flows.mine.name, mine)}${chip('others', 'Luồng khác', all.length - mine)}</div>` : '';
   const copy = (value, label, mono = false) => value ? `<div class="info-line"><span class="info-text${mono ? ' trial-archive-mono' : ''}">${escape(value)}</span>${h.copyButton(value, label)}</div>` : '<span class="subtext">—</span>';
   const state = r => (r.status === 'done' ? '<span class="badge green">✓ Xong</span>' : r.status === 'error' ? '<span class="badge red">✗ Lỗi</span>' : '<span class="badge">Chưa làm</span>') + (r.family_id ? ' <span class="badge blue">Đã vào Kho</span>' : '');
   const when = at => { const d = new Date(at); return Number.isNaN(d.getTime()) ? '—' : new Intl.DateTimeFormat('vi-VN', { timeZone: ZONE, hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit', year: 'numeric' }).format(d); };
   const table = rows.length
-    ? `<div class="table-wrap"><table class="trial-archive-table"><thead><tr><th>GMAIL</th><th>MẬT KHẨU</th><th>KHÓA 2FA</th><th>LUỒNG · TRẠNG THÁI</th><th>NGÀY XÓA</th><th></th></tr></thead><tbody>${shown.map(r => `<tr>`
+    ? `${filters}<div class="table-wrap"><table class="trial-archive-table"><thead><tr><th>GMAIL</th><th>MẬT KHẨU</th><th>KHÓA 2FA</th><th>LUỒNG · TRẠNG THÁI</th><th>NGÀY XÓA</th><th></th></tr></thead><tbody>${shown.map(r => `<tr>`
       + `<td><div class="info-line"><strong class="info-text">${escape(r.email)}</strong>${h.copyButton(r.email, 'Gmail')}</div>${r.recovery ? `<span class="subtext">Khôi phục: ${escape(r.recovery)}</span>` : ''}${r.note ? `<span class="subtext">${escape(r.note)}</span>` : ''}</td>`
       + `<td>${copy(r.password, 'mật khẩu', true)}</td><td class="trial-archive-key">${copy(r.secret ? keyShown(r.secret) : '', 'khóa 2FA', true)}</td><td><span class="trial-archive-flow">${flows[r.flow] ? escape(flows[r.flow].name) : `${escape(r.flow_name || 'Luồng cũ')} <span class="subtext">(đã xóa luồng)</span>`}</span>${state(r)}</td><td>${escape(when(r.archived_at))}</td>`
       + `<td><div class="row-actions">${h.btn('trial-archive-restore', 'Khôi phục', 'secondary tiny', `data-id="${r.aid}"`)}${h.btn('trial-archive-delete', 'Xóa hẳn', 'danger tiny', `data-id="${r.aid}" title="Xóa khỏi lưu trữ"`)}</div></td></tr>`).join('')}</tbody></table></div>`
       + (rows.length > shown.length ? `<div class="row-actions">${h.btn('trial-archive-more', `Xem thêm ${Math.min(ARCHIVE_PAGE, rows.length - shown.length)} mail`, 'secondary tiny')}</div>` : '')
-    : h.empty('Chưa có mail trial lưu trữ', 'Tài khoản xóa ở Tiện ích → Nháp trial sẽ nằm ở đây và khôi phục được.');
+    : all.length ? filters + h.empty('Không có mail ở mục này', 'Chọn Tất cả để xem mọi mail trial lưu trữ.') : h.empty('Chưa có mail trial lưu trữ', 'Tài khoản xóa ở Tiện ích → Nháp trial sẽ nằm ở đây và khôi phục được.');
   return `<section class="card trial-archive"><div class="section-heading"><div><h2>Mail trial lưu trữ${rows.length ? ` <span class="muted trial-archive-count">${rows.length} mail</span>` : ''}</h2><p class="subtext">Tài khoản đã xóa ở Nháp trial. Khôi phục là tài khoản quay lại cuối danh sách của luồng cũ (luồng đã xóa thì về «${escape(flows.mine.name)}»), giữ ✓/✗ và ghi chú. Lưu trong Kho (mã hóa), như Nháp trial.</p></div>${rows.length ? h.btn('trial-archive-clear', 'Xóa hết', 'danger tiny') : ''}</div>${table}</section>`;
 }
 export function trialArchiveAction(action, button, h) {
   if (trialStatus() !== 'ready') { h.toast(LOCKED_SAVE); h.redraw(); return; }
   const list = readArchive(), id = Number(button.dataset.id), row = list.find(r => r.aid === id);
   if (action === 'trial-archive-more') { archiveShown += ARCHIVE_PAGE; h.redraw(); return; }
+  if (action === 'trial-archive-filter') { archiveFilter = ['mine', 'others'].includes(button.dataset.filter) ? button.dataset.filter : 'all'; archiveShown = ARCHIVE_PAGE; h.redraw(); return; }
   if (action === 'trial-archive-clear') {
     if (!list.length) return;
     h.modal('Xóa hết mail trial lưu trữ?', `<p>Xóa hẳn ${list.length} tài khoản khỏi lưu trữ (trên mọi máy). Không hoàn tác được.</p>`, async () => { label('xóa hết Mail trial lưu trữ'); if (!writeArchive([])) throw Error(LOCKED_SAVE); h.toast('Đã xóa hết mail trial lưu trữ.'); }, 'Xóa hết');

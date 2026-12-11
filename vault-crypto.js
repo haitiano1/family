@@ -54,7 +54,7 @@ export function totp(config,now=Date.now()){
 }
 export function totpText(config,email){return !config.secret?'':config.algorithm==='SHA1'&&config.period===30?config.secret:`otpauth://totp/${encodeURIComponent(email)}?secret=${config.secret}&algorithm=${config.algorithm}&digits=6&period=${config.period}`;}
 // Nháp trial documents (0.38.0): "flows", "archive" and "flow:<key>", each encrypted with the Kho key.
-export const TRIAL_DOC=/^(flows|archive|log|log-old|flow:[a-z][a-z0-9]{1,23})$/;
+export const TRIAL_DOC=/^(flows|archive|log|log-old|famarchive|flow:[a-z][a-z0-9]{1,23})$/;
 export const TRIAL_DOC_MAX=4*1024*1024;
 export function validateVaultBackup(meta,items,trial=[],trialKey=false){
   if(!Array.isArray(meta)||!Array.isArray(items)||!Array.isArray(trial)||meta.length>1)throw Error('Invalid encrypted vault backup');

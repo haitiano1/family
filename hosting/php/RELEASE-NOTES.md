@@ -1,3 +1,16 @@
+**Family lưu trữ hiện thông tin tài khoản, xem không cần mật khẩu Kho; Mail trial lưu trữ có bộ lọc luồng.**
+
+- **Family lưu trữ** giờ là bảng thông tin tài khoản giống mục «Thông tin chưa ghép Family» trong Kho: **#, Mail Family, Mật khẩu (👁 để hiện), Mã 2FA (đếm giây), Note, Mail khôi phục**. Bỏ các cột tên Family, ngày trial, số khách. Bấm vào ô nào là sao chép ô đó.
+- **Không cần mật khẩu Kho để xem**: mỗi khi Kho tài khoản mở, web tự lưu lại thông tin mail chủ cũ của các Family lưu trữ. Thông tin được giữ cho tới khi bạn xóa Family khỏi lưu trữ, kể cả khi đã xóa nó trong Kho.
+  - Sau khi cập nhật, **mở Kho tài khoản một lần** để web lưu thông tin các Family lưu trữ đang có.
+  - Family nào lưu trữ lúc Kho đang khóa sẽ có thông tin sau lần mở Kho kế tiếp.
+  - Lưu ý: ai đăng nhập được web là xem được thông tin này. Kho tài khoản vẫn cần mật khẩu Kho như cũ.
+- **Mail trial lưu trữ**: bộ lọc **Tất cả · Bên tôi · Luồng khác**, mỗi nút có kèm số mail.
+
+Dùng Cập nhật một chạm. Không đổi cấu trúc bảng dữ liệu.
+
+---
+
 **Kho: chọn nhiều mail để xóa ở Thông tin chưa ghép Family; Family lưu trữ hiện đủ thông tin Kho.**
 
 - **Kho tài khoản → Thông tin chưa ghép Family**:
