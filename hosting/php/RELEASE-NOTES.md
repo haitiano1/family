@@ -1,3 +1,16 @@
+**Gen mail mời mặc định Không tạo; Fix lỗi lấy được mail từ Nháp trial; Nháp trial có thống kê theo tháng.**
+
+- **Gen mail mời cho chủ mới** mặc định là **Không tạo**, ở cả Đổi Family (Family cần xử lý) và Fix lỗi. Cần gen thì chọn số mail như cũ.
+- **Fix lỗi → Hoàn tất fix lỗi → Đổi sang Gmail chủ mới**: có ô **Lấy từ Nháp trial** giống Family cần xử lý.
+  - Danh sách gồm tài khoản ✓ ở luồng Bên tôi trong 31 ngày gần đây. Chọn là tự điền mail mới.
+  - Bấm Xác nhận Đã fix: tài khoản được đưa vào Kho trước, rồi Family đổi sang mail đó. Kho nhận đủ mật khẩu, 2FA, mail khôi phục và Note; dòng trong Nháp trial ghi «Đã vào Kho».
+  - Kho đang khóa thì nhập mật khẩu Kho ngay trong hộp thoại.
+- **Nháp trial → Thống kê theo tháng**, nằm dưới Thống kê theo ngày: mỗi tháng có số ✓ Xong, ✗ Lỗi, tổng, số ngày có làm, trung bình ✓ mỗi ngày và tỉ lệ lỗi. Tháng mới nhất ở trên.
+
+Dùng Cập nhật một chạm. Không đổi cấu trúc dữ liệu.
+
+---
+
 **Family lưu trữ hiện thông tin tài khoản, xem không cần mật khẩu Kho; Mail trial lưu trữ có bộ lọc luồng.**
 
 - **Family lưu trữ** giờ là bảng thông tin tài khoản giống mục «Thông tin chưa ghép Family» trong Kho: **#, Mail Family, Mật khẩu (👁 để hiện), Mã 2FA (đếm giây), Note, Mail khôi phục**. Bỏ các cột tên Family, ngày trial, số khách. Bấm vào ô nào là sao chép ô đó.

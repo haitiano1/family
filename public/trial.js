@@ -993,6 +993,18 @@ function dayGroup(day, status) {
   return `<div class="trial-group trial-group-${status}"><div class="trial-group-head"><h4>${title} <b>${g.count}</b></h4><div class="row-actions"><button type="button" class="secondary tiny" data-trial-copy="${status}" data-day="${day.key}">Copy cả dòng</button><button type="button" class="secondary tiny" data-trial-copy="${status}-mail" data-day="${day.key}">Copy Gmail</button>${status === 'error' ? `<button type="button" class="danger tiny" data-trial-drop-errors="${day.key}">Xóa ${g.count} dòng lỗi</button>` : `<button type="button" class="danger tiny" data-trial-drop-done="${day.key}" title="Chọn một hoặc nhiều tài khoản để xóa (vào Mail trial lưu trữ)">Chọn để xóa</button>`}</div></div>`
     + `<textarea readonly wrap="off" spellcheck="false" rows="${Math.min(8, Math.max(2, g.count))}" aria-label="${title} ${escape(day.key)}">${escape(g.lines)}</textarea></div>`;
 }
+// Thống kê theo tháng (0.62.0), under the days: ✓ and ✗ of each month of this flow, newest first.
+function monthsHtml(days, today) {
+  const months = new Map();
+  for (const day of days) { const key = day.key.slice(0, 7), m = months.get(key) || { days: 0, done: 0, error: 0 }, c = counts(day.rows); m.days++; m.done += c.done; m.error += c.error; months.set(key, m); }
+  if (!months.size) return '';
+  const rows = [...months].sort(([a], [b]) => b.localeCompare(a)).map(([key, m]) => {
+    const [y, mo] = key.split('-'), all = m.done + m.error, current = key === today.slice(0, 7);
+    return `<tr${current ? ' class="is-current"' : ''}><th scope="row">Tháng ${Number(mo)}/${y}${current ? ' <span class="subtext">(tháng này)</span>' : ''}</th><td class="trial-n-done">✓ ${m.done}</td><td class="trial-n-error">✗ ${m.error}</td><td>${all}</td><td>${m.days}</td><td>${(m.done / m.days).toLocaleString('vi-VN', { maximumFractionDigits: 1 })}</td><td>${all ? Math.round(m.error * 100 / all) : 0}%</td></tr>`;
+  }).join('');
+  return `<div class="trial-summary-head trial-months-head"><h2>Thống kê theo tháng</h2><span class="subtext">Cộng từ thống kê theo ngày ở trên.</span></div>`
+    + `<div class="table-wrap"><table class="trial-months"><thead><tr><th>Tháng</th><th>Xong</th><th>Lỗi</th><th>Tổng</th><th>Số ngày làm</th><th>TB ✓ / ngày</th><th>Tỉ lệ lỗi</th></tr></thead><tbody>${rows}</tbody></table></div>`;
+}
 function summaryHtml(view) {
   const days = trialDays(view.rows), sheet = counts(sheetRows(view)), today = trialDay(Date.now());
   const done = days.reduce((n, d) => n + d.rows.filter(r => r.status === 'done').length, 0), error = days.reduce((n, d) => n + d.rows.filter(r => r.status === 'error').length, 0);
@@ -1004,7 +1016,7 @@ function summaryHtml(view) {
     return `<details class="trial-day" data-day="${day.key}"${view.openDays.has(day.key) ? ' open' : ''}><summary><span class="trial-day-name">${escape(dayLabel(day.key, today))}</span><span class="trial-day-counts"><b class="trial-n-done">✓ ${c.done}</b><b class="trial-n-error">✗ ${c.error}</b><span class="subtext">${c.all} tài khoản</span></span></summary>`
       + `<div class="trial-day-body">${dayGroup(day, 'done')}${dayGroup(day, 'error')}</div></details>`;
   }).join('');
-  return head + (list ? `<div class="trial-days">${list}</div><p class="subtext trial-summary-note">Mỗi dòng một tài khoản: Gmail, mật khẩu, mail khôi phục, khóa 2FA, ghi chú, cách nhau bằng tab (dán vào Google Sheets là ra đúng cột; dán lại vào Nháp trial cũng được). Thống kê lưu trong Kho, kể cả sau khi Xóa nháp.</p>` : '');
+  return head + (list ? `<div class="trial-days">${list}</div>${monthsHtml(days, today)}<p class="subtext trial-summary-note">Mỗi dòng một tài khoản: Gmail, mật khẩu, mail khôi phục, khóa 2FA, ghi chú, cách nhau bằng tab (dán vào Google Sheets là ra đúng cột; dán lại vào Nháp trial cũng được). Thống kê lưu trong Kho, kể cả sau khi Xóa nháp.</p>` : '');
 }
 function renderSummary(view) {
   const box = view.container.querySelector('.trial-summary'); if (!box) return;

@@ -1890,3 +1890,14 @@ table.trial-keys kbd, .trial-board kbd { display: inline-block; min-width: 22px;
 #vault-unlinked tr.is-picked > td, #vault-unlinked li.is-picked { background: #eef3ff; }
 .vault-delete-list { margin: 4px 0 10px; padding-left: 18px; max-height: 220px; overflow: auto; font-size: 14px; }
 .trial-archive-filters { margin: 4px 0 10px; }
+
+/* Thống kê theo tháng (0.62.0) */
+.trial-months-head { margin-top: 18px; }
+table.trial-months { width: 100%; border-collapse: collapse; font-size: 14px; }
+table.trial-months th, table.trial-months td { padding: 8px 10px; border-bottom: 1px solid var(--border); text-align: right; white-space: nowrap; }
+table.trial-months th:first-child, table.trial-months tbody th { text-align: left; font-weight: 600; }
+table.trial-months tbody th { text-transform: none; letter-spacing: 0; color: inherit; font-size: 14px; }
+table.trial-months thead th { color: #7a879b; font-size: 11.5px; font-weight: 700; letter-spacing: .4px; text-transform: uppercase; }
+table.trial-months td.trial-n-done { color: #16794a; font-weight: 700; }
+table.trial-months td.trial-n-error { color: #b4232c; font-weight: 700; }
+table.trial-months tr.is-current { background: #f3f7ff; }

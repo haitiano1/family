@@ -638,6 +638,12 @@ html:where([data-theme="dark"]).trial-focus .trial-focus-toggle { color: var(--b
 :where(html[data-theme="dark"]) .vault-delete-all:hover { background: #1e2633; border-color: #652e31; }
 :where(html[data-theme="dark"]) .vault-pick input { accent-color: var(--blue); }
 :where(html[data-theme="dark"]) #vault-unlinked tr.is-picked > td, :where(html[data-theme="dark"]) #vault-unlinked li.is-picked { background: #1c2432; }
+:where(html[data-theme="dark"]) table.trial-months th, :where(html[data-theme="dark"]) table.trial-months td { border-bottom: 1px solid var(--border); }
+:where(html[data-theme="dark"]) table.trial-months tbody th { color: inherit; }
+:where(html[data-theme="dark"]) table.trial-months thead th { color: #828fa3; }
+:where(html[data-theme="dark"]) table.trial-months td.trial-n-done { color: #65be8b; }
+:where(html[data-theme="dark"]) table.trial-months td.trial-n-error { color: #dd948f; }
+:where(html[data-theme="dark"]) table.trial-months tr.is-current { background: #1a2230; }
 /* sync-status.css */
 :where(html[data-theme="dark"]) .sheet-health { color: #9fb9db; background: #19212e; border: 1px solid #283750; }
 :where(html[data-theme="dark"]) .sheet-health-dot { background: currentColor; }
