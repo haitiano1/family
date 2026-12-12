@@ -1901,3 +1901,10 @@ table.trial-months thead th { color: #7a879b; font-size: 11.5px; font-weight: 70
 table.trial-months td.trial-n-done { color: #16794a; font-weight: 700; }
 table.trial-months td.trial-n-error { color: #b4232c; font-weight: 700; }
 table.trial-months tr.is-current { background: #f3f7ff; }
+table.trial-months td.trial-n-done, table.trial-months td.trial-n-error { background: transparent; }
+.trial-month-n { border: 0; background: transparent; color: inherit; font: inherit; font-weight: 700; padding: 3px 8px; border-radius: 8px; cursor: pointer; text-decoration: underline dotted; text-underline-offset: 3px; }
+.trial-month-n:hover { background: #eef3ff; color: var(--blue); }
+#modal:has(.trial-month-box) { width: min(900px, calc(100vw - 32px)); }
+#modal:has(.trial-month-box) #cancel-modal { display: none; }
+.trial-month-box .trial-group + .trial-group { margin-top: 14px; }
+.trial-month-box textarea { width: 100%; }
