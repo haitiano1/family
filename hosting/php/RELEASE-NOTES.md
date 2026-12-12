@@ -1,3 +1,12 @@
+**Nháp trial: bấm số trong Thống kê theo tháng để xem tài khoản.**
+
+- Ở **Thống kê theo tháng**, bấm vào số ở cột **Xong**, **Lỗi** hoặc **Tổng** là mở bảng các tài khoản của tháng đó.
+- Mỗi dòng một tài khoản, cách nhau bằng tab. Có nút **Copy cả dòng** và **Copy Gmail**; bấm Tổng thì thấy cả nhóm ✓ và nhóm ✗.
+
+Dùng Cập nhật một chạm. Không đổi cấu trúc dữ liệu.
+
+---
+
 **Gen mail mời mặc định Không tạo; Fix lỗi lấy được mail từ Nháp trial; Nháp trial có thống kê theo tháng.**
 
 - **Gen mail mời cho chủ mới** mặc định là **Không tạo**, ở cả Đổi Family (Family cần xử lý) và Fix lỗi. Cần gen thì chọn số mail như cũ.

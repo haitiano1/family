@@ -1,3 +1,7 @@
+# 0.62.1 — Thống kê theo tháng: bấm số để xem tài khoản
+
+Dùng **Cập nhật một chạm**. Không đổi cấu trúc dữ liệu. Chỉ đổi `public_html/trial.js`, `public_html/style.css`, `public_html/dark.css`. Sau khi cập nhật, tải lại trang.
+
 # 0.62.0 — Gen mail mời mặc định Không tạo; Fix lỗi lấy mail từ Nháp trial; thống kê theo tháng
 
 Dùng **Cập nhật một chạm**. Không đổi cấu trúc dữ liệu. Chỉ đổi `public_html/app.js`, `public_html/followups.js`, `public_html/trial.js`, `public_html/style.css`, `public_html/dark.css`. Sau khi cập nhật, tải lại trang.
