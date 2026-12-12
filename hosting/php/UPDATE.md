@@ -1,3 +1,7 @@
+# 0.62.0 — Gen mail mời mặc định Không tạo; Fix lỗi lấy mail từ Nháp trial; thống kê theo tháng
+
+Dùng **Cập nhật một chạm**. Không đổi cấu trúc dữ liệu. Chỉ đổi `public_html/app.js`, `public_html/followups.js`, `public_html/trial.js`, `public_html/style.css`, `public_html/dark.css`. Sau khi cập nhật, tải lại trang.
+
 # 0.61.0 — Family lưu trữ hiện thông tin tài khoản không cần mật khẩu Kho; lọc Mail trial lưu trữ
 
 Dùng **Cập nhật một chạm**. Không đổi cấu trúc bảng: bản sao thông tin của Family lưu trữ là một tài liệu `famarchive` trong bảng `vault_trial` (mã hóa bằng khóa Nháp trial, có trong sao lưu). Đổi `family-private/vault.php`, `public_html/app.js`, `public_html/trial.js`, `public_html/style.css`, `public_html/dark.css`. Sau khi cập nhật, mở Kho tài khoản một lần để web lưu thông tin các Family lưu trữ đang có.
