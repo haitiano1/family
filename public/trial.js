@@ -1000,10 +1000,21 @@ function monthsHtml(days, today) {
   if (!months.size) return '';
   const rows = [...months].sort(([a], [b]) => b.localeCompare(a)).map(([key, m]) => {
     const [y, mo] = key.split('-'), all = m.done + m.error, current = key === today.slice(0, 7);
-    return `<tr${current ? ' class="is-current"' : ''}><th scope="row">Tháng ${Number(mo)}/${y}${current ? ' <span class="subtext">(tháng này)</span>' : ''}</th><td class="trial-n-done">✓ ${m.done}</td><td class="trial-n-error">✗ ${m.error}</td><td>${all}</td><td>${m.days}</td><td>${(m.done / m.days).toLocaleString('vi-VN', { maximumFractionDigits: 1 })}</td><td>${all ? Math.round(m.error * 100 / all) : 0}%</td></tr>`;
+    // A number opens the accounts behind it (0.62.1).
+    const n = (status, text, count) => count ? `<button type="button" class="trial-month-n" data-trial-month="${key}" data-status="${status}" title="Xem ${count} tài khoản">${text}</button>` : text;
+    return `<tr${current ? ' class="is-current"' : ''}><th scope="row">Tháng ${Number(mo)}/${y}${current ? ' <span class="subtext">(tháng này)</span>' : ''}</th><td class="trial-n-done">${n('done', `✓ ${m.done}`, m.done)}</td><td class="trial-n-error">${n('error', `✗ ${m.error}`, m.error)}</td><td>${n('all', all, all)}</td><td>${m.days}</td><td>${(m.done / m.days).toLocaleString('vi-VN', { maximumFractionDigits: 1 })}</td><td>${all ? Math.round(m.error * 100 / all) : 0}%</td></tr>`;
   }).join('');
   return `<div class="trial-summary-head trial-months-head"><h2>Thống kê theo tháng</h2><span class="subtext">Cộng từ thống kê theo ngày ở trên.</span></div>`
     + `<div class="table-wrap"><table class="trial-months"><thead><tr><th>Tháng</th><th>Xong</th><th>Lỗi</th><th>Tổng</th><th>Số ngày làm</th><th>TB ✓ / ngày</th><th>Tỉ lệ lỗi</th></tr></thead><tbody>${rows}</tbody></table></div>`;
+}
+function showMonth(view, key, status) {
+  const rows = trialDays(view.rows).filter(d => d.key.startsWith(key + '-')).flatMap(d => d.rows), [y, mo] = key.split('-');
+  const groups = (status === 'all' ? ['done', 'error'] : [status]).map(kind => {
+    const g = trialGroupText(rows, kind), title = kind === 'done' ? '✓ Xong' : '✗ Lỗi'; if (!g.count) return '';
+    return `<div class="trial-group trial-group-${kind}"><div class="trial-group-head"><h4>${title} <b>${g.count}</b></h4><div class="row-actions"><button type="button" class="secondary tiny" data-action="copy-info" data-copy="${escape(JSON.stringify(g.lines))}" data-copy-label="${g.count} dòng">Copy cả dòng</button><button type="button" class="secondary tiny" data-action="copy-info" data-copy="${escape(JSON.stringify(g.mails))}" data-copy-label="${g.count} Gmail">Copy Gmail</button></div></div>`
+      + `<textarea readonly wrap="off" spellcheck="false" rows="${Math.min(14, Math.max(3, g.count))}" aria-label="${title} tháng ${Number(mo)}/${y}">${escape(g.lines)}</textarea></div>`;
+  }).join('');
+  view.ctx.modal(`Tháng ${Number(mo)}/${y} · ${status === 'done' ? '✓ Xong' : status === 'error' ? '✗ Lỗi' : 'Tất cả'}`, `<p class="subtext">Luồng «${escape(trialFlows()[view.flow]?.name || '')}». Mỗi dòng một tài khoản, cách nhau bằng tab (dán vào Google Sheets là ra đúng cột).</p><div class="trial-month-box">${groups || '<p>Không có tài khoản.</p>'}</div>`, () => {}, 'Đóng');
 }
 function summaryHtml(view) {
   const days = trialDays(view.rows), sheet = counts(sheetRows(view)), today = trialDay(Date.now());
@@ -1614,6 +1625,7 @@ export function mountTrial(container, ctx, flow = '') {
     if (event.target.closest('[data-trial-rename]')) return renameFlow(ctx, flow, () => render(view));
     if (event.target.closest('[data-trial-add-flow]')) return addFlow(ctx);
     if (event.target.closest('[data-trial-remove-flow]')) return removeFlow(ctx, flow, () => ({ route: 'trial' }));
+    const month = event.target.closest('[data-trial-month]'); if (month) return showMonth(view, month.dataset.trialMonth, month.dataset.status);
     const copy = event.target.closest('[data-trial-copy]');
     if (copy) {
       const [kind, part] = copy.dataset.trialCopy.split('-'), day = trialDays(view.rows).find(d => d.key === copy.dataset.day);
