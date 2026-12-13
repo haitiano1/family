@@ -1,3 +1,13 @@
+**Kho tài khoản: nút Báo lỗi trên mỗi mail.**
+
+- Ở **Kho tài khoản** (cả khi mở một Family từ trang Family), mỗi mail của Family đang dùng có nút **Báo lỗi** cạnh nút sửa.
+- Bấm là mở hộp thoại Báo lỗi Family giống trang Family, chọn sẵn đúng Family đó.
+- Family đang có lỗi chưa fix thì nút đổi thành **Xem lỗi** (màu đỏ), bấm là tới thẻ lỗi bên Fix lỗi.
+
+Dùng Cập nhật một chạm. Không đổi cấu trúc dữ liệu.
+
+---
+
 **Nháp trial: bấm số trong Thống kê theo tháng để xem tài khoản.**
 
 - Ở **Thống kê theo tháng**, bấm vào số ở cột **Xong**, **Lỗi** hoặc **Tổng** là mở bảng các tài khoản của tháng đó.
