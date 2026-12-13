@@ -1,8 +1,14 @@
-**Fix lỗi: Copy mail cả cột.**
+**Fix lỗi: Copy mail cả cột. Kho tự khóa sau 1 tiếng.**
 
 - Mỗi cột Chờ fix, Đang fix, Đã fix có nút **Copy mail** cạnh tên cột. Nút này sao chép toàn bộ mail lỗi trong cột, mỗi mail một dòng, theo đúng thứ tự đang xếp. Mail trùng chỉ lấy một lần.
 - Khi đang lọc hoặc tìm kiếm, nút chỉ chép các mail đang hiện trong cột.
 - Cột trống thì không hiện nút.
+
+**Kho tài khoản và Nháp trial tự khóa sau 1 tiếng** (trước là 30 phút), tính từ lúc nhập mật khẩu Kho.
+
+- Luồng bật «Không khoá luồng» vẫn không tự khóa khi đang mở, như cũ.
+- Nút **Khóa kho** vẫn khóa ngay khi bạn bấm.
+- Phiên đang mở trước khi cập nhật vẫn khóa theo hạn 30 phút cũ; lần mở sau mới tính 1 tiếng.
 
 Dùng Cập nhật một chạm. Không đổi cấu trúc dữ liệu.
 

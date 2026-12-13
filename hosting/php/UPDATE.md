@@ -1,6 +1,6 @@
-# 0.63.0 — Fix lỗi: Copy mail cả cột
+# 0.63.0 — Fix lỗi: Copy mail cả cột; Kho tự khóa sau 1 tiếng
 
-Dùng **Cập nhật một chạm**. Không đổi cấu trúc dữ liệu. Chỉ đổi `public_html/app.js`, `public_html/style.css`, `public_html/dark.css`. Sau khi cập nhật, tải lại trang.
+Dùng **Cập nhật một chạm**. Không đổi cấu trúc dữ liệu. Đổi `public_html/app.js`, `vault.js`, `trial.js`, `trial-store.js`, `style.css`, `dark.css` và `family-private/vault.php`. Sau khi cập nhật, tải lại trang.
 
 # 0.62.4 — Kho: nút Báo lỗi lên hàng nút trên cùng
 
