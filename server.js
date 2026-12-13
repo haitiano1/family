@@ -264,7 +264,9 @@ async function handle(req, res) {
           const oldMail=one('SELECT email FROM accounts WHERE id=?',old.manager_id)?.email;if(oldMail&&oldMail!==manager.email)run('UPDATE vault_items SET family_id=NULL,revision=revision+1,updated_at=? WHERE family_id=?',now(),id);if(oldMail&&oldMail!==manager.email)log(`${actor.username}: đổi mail Family #${id} từ ${oldMail} sang ${manager.email}`);log(`${actor.username}: sửa Family #${id}`);
           // Bù ngày cho khách (0.64.0): 0–365 days added to every customer's cycle in this Family.
           const extra=data.bonus_days===undefined||data.bonus_days===null||data.bonus_days===''?0:Number(data.bonus_days);if(!Number.isInteger(extra)||extra<0||extra>365)fail('Số ngày bù phải từ 0 đến 365.');
-          const bonus=extra?compensateFamily(db,id,extra):[];for(const m of bonus)log(`${actor.username}: bù ${extra} ngày cho khách ${m.email} (${name}), hạn ${m.old_expires_at} → ${m.expires_at}`);
+          const picked=data.bonus_member_ids===undefined||data.bonus_member_ids===null?null:String(data.bonus_member_ids).split(',').filter(Boolean).map(Number);if(picked&&!picked.every(Number.isInteger))fail('Danh sách khách được bù không hợp lệ.');
+          if(extra&&picked&&!picked.length)fail('Chọn ít nhất một khách để bù ngày.');
+          const bonus=extra?compensateFamily(db,id,extra,picked):[];for(const m of bonus)log(`${actor.username}: bù ${extra} ngày cho khách ${m.email} (${name}), hạn ${m.old_expires_at} → ${m.expires_at}`);
           db.exec('RELEASE family_save');return send(res,200,{ok:true,bonus_days:extra,compensated:bonus.length});
         } catch(error) {db.exec('ROLLBACK TO family_save; RELEASE family_save');throw error;}
       }

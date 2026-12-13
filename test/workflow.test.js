@@ -1105,5 +1105,8 @@ test('Bù ngày cho khách moves purchase and end dates of a Family on together 
   assert.deepEqual([rows['bonus2@example.com'].joined_at,rows['bonus2@example.com'].expires_at],['2027-01-03','2027-02-03']);
   assert.ok(rows['bonus1@example.com'].renewal_revision>before);
   await a('families/'+family.id,'PATCH',{name:'Bonus',manager_email:'bonus-owner@example.com',bonus_days:''});assert.equal((await a('state')).members.find(m=>m.id===one.id).expires_at,'2026-12-17');
+  await a('families/'+family.id,'PATCH',{name:'Bonus',manager_email:'bonus-owner@example.com',bonus_days:'3',bonus_member_ids:''},400);
+  const picked=await a('families/'+family.id,'PATCH',{name:'Bonus',manager_email:'bonus-owner@example.com',bonus_days:'3',bonus_member_ids:String(one.id)});assert.equal(picked.compensated,1);
+  const later=Object.fromEntries((await a('state')).members.map(m=>[m.email,m]));assert.equal(later['bonus1@example.com'].expires_at,'2026-12-20');assert.equal(later['bonus2@example.com'].expires_at,'2027-02-03');
  }finally{await f.close();}
 });

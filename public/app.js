@@ -339,7 +339,7 @@ document.addEventListener('click', async event => {
       const f=action==='edit-family' ? state.families.find(f=>f.id===Number(id)) : null;
       modal(f ? 'Sửa Family' : 'Thêm Family',input('name','Tên Family','text',f?.name,true,'maxlength="200"')+input('manager_email','Email quản lý Family','email',f?.manager_email,true,'maxlength="254"')+(f?'<p>Đổi email quản lý sẽ ngắt liên kết thông tin Kho của mail cũ. Mail mới không dùng lại mật khẩu hoặc 2FA cũ; bạn có thể bổ sung sau trong Kho.</p>':'')+input('trial_date','Ngày trial','date',f?.trial_date||'')+'<p>Nhập ngày bắt đầu trial của mail quản lý. Khi báo lỗi, ứng dụng lưu ngày này để tính số ngày đã sử dụng.</p>'+noteField(f?.note)+(f?bonusField(f):'')+(!f&&state.lookup_supported?inviteMailFields(lookupContext):''),async data=>{
         const {invite_count,...family}=data;
-        if(f){const result=await patch('families/'+id,{...family,service:f.service});toast(result?.compensated?`Đã lưu Family. Đã bù ${result.bonus_days} ngày cho ${result.compensated} khách.`:'Đã lưu Family.',result?.compensated?6000:undefined);return;}
+        if(f){if(Number(family.bonus_days)>0&&family.bonus_member_ids==='')throw new Error('Chọn ít nhất một khách để bù ngày, hoặc để số ngày là 0.');if(!Number(family.bonus_days))delete family.bonus_member_ids;const result=await patch('families/'+id,{...family,service:f.service});toast(result?.compensated?`Đã lưu Family. Đã bù ${result.bonus_days} ngày cho ${result.compensated} khách.`:'Đã lưu Family.',result?.compensated?6000:undefined);return;}
         const created=await post('families',{...family,service:'youtube'});toast('Đã lưu Family.');
         if(!Number(invite_count))return;
         // The Family exists now; a failed address batch is reported without losing it.
@@ -534,12 +534,23 @@ function archivedFamilyTable(){
 // date move on together. The line under the box shows what changes before saving.
 const bonusTargets=f=>(state.members||[]).filter(m=>m.family_id===f.id&&m.expires_at);
 const shiftDay=(value,days)=>{if(!value)return value;const d=new Date(value+'T00:00:00Z');d.setUTCDate(d.getUTCDate()+days);return d.toISOString().slice(0,10);};
-function bonusPreview(f,days){const rows=bonusTargets(f);if(!rows.length)return 'Family chưa có khách có hạn dùng để bù ngày.';if(!days)return `Để 0 thì không đổi. Nhập số ngày để cộng vào ngày mua và hạn dùng của ${rows.length} khách.`;
-  return `Cộng ${days} ngày cho ${rows.length} khách: `+rows.slice(0,3).map(m=>`${escape(m.email)} ${m.joined_at?day(m.joined_at)+'–':''}${day(m.expires_at)} → <b>${m.joined_at?day(shiftDay(m.joined_at,days))+'–':''}${day(shiftDay(m.expires_at,days))}</b>`).join('; ')+(rows.length>3?`; và ${rows.length-3} khách khác`:'')+'.';}
-function bonusField(f){return `<div class="bonus-days" data-bonus-family="${f.id}">`+input('bonus_days','Bù ngày cho khách','number','0',false,'min="0" max="365" step="1" inputmode="numeric"')+`<p class="subtext" id="bonus-preview">${bonusPreview(f,0)}</p></div>`;}
-function updateBonusPreview(event){const field=event.target;if(field.name!=='bonus_days')return;const box=field.closest('[data-bonus-family]'),f=box&&state.families.find(x=>x.id===Number(box.dataset.bonusFamily));if(!f)return;
-  const days=Number(field.value);$('#bonus-preview').innerHTML=Number.isInteger(days)&&days>=0&&days<=365?bonusPreview(f,days):'Nhập số ngày từ 0 đến 365.';}
+// Every customer with an end date is ticked at first; untick the ones who should not get the days.
+const bonusCycle=(m,days)=>(m.joined_at?day(shiftDay(m.joined_at,days))+'–':'')+day(shiftDay(m.expires_at,days));
+function bonusField(f){const rows=bonusTargets(f);
+  return `<div class="bonus-days" data-bonus-family="${f.id}">`+input('bonus_days','Bù ngày cho khách','number','0',false,'min="0" max="365" step="1" inputmode="numeric"')
+    +(rows.length?`<input type="hidden" name="bonus_member_ids" value="${rows.map(m=>m.id).join(',')}"><div class="bonus-pick"><label class="bonus-pick-all"><input type="checkbox" data-bonus-all checked><span id="bonus-count" data-total="${rows.length}">Chọn tất cả (${rows.length}/${rows.length} khách)</span></label>`
+      +rows.map(m=>`<label class="bonus-pick-row"><input type="checkbox" data-bonus-pick="${m.id}" checked><span class="bonus-pick-mail">${escape(m.email)}</span><span class="bonus-pick-cycle">${bonusCycle(m,0)}<b data-bonus-new="${m.id}" hidden></b></span></label>`).join('')+'</div>':'')
+    +`<p class="subtext" id="bonus-preview">${rows.length?'Để 0 thì không đổi. Nhập số ngày, chọn khách được bù; ngày mua và hạn dùng cùng lùi ra sau.':'Family chưa có khách có hạn dùng để bù ngày.'}</p></div>`;}
+function updateBonusPreview(event){const field=event.target,box=field.closest?.('[data-bonus-family]');if(!box)return;const f=state.families.find(x=>x.id===Number(box.dataset.bonusFamily));if(!f)return;
+  const picks=[...box.querySelectorAll('[data-bonus-pick]')];
+  if(field.matches('[data-bonus-all]'))picks.forEach(c=>c.checked=field.checked);
+  const chosen=picks.filter(c=>c.checked).map(c=>c.dataset.bonusPick),all=box.querySelector('[data-bonus-all]');
+  if(all){all.checked=chosen.length===picks.length;all.indeterminate=!!chosen.length&&chosen.length<picks.length;$('#bonus-count').textContent=`Chọn tất cả (${chosen.length}/${picks.length} khách)`;box.querySelector('[name=bonus_member_ids]').value=chosen.join(',');}
+  const raw=box.querySelector('[name=bonus_days]').value,days=Number(raw),ok=Number.isInteger(days)&&days>=0&&days<=365;
+  for(const m of bonusTargets(f)){const tag=box.querySelector(`[data-bonus-new="${m.id}"]`);if(!tag)continue;const on=ok&&days>0&&chosen.includes(String(m.id));tag.hidden=!on;tag.textContent=on?' → '+bonusCycle(m,days):'';}
+  $('#bonus-preview').textContent=!ok?'Nhập số ngày từ 0 đến 365.':!days?'Để 0 thì không đổi. Nhập số ngày, chọn khách được bù; ngày mua và hạn dùng cùng lùi ra sau.':chosen.length?`Sẽ cộng ${days} ngày cho ${chosen.length} khách đã chọn.`:'Chưa chọn khách nào: lưu sẽ không bù ngày.';}
 document.addEventListener('input',updateBonusPreview);
+document.addEventListener('change',updateBonusPreview);
 function updatePurchaseExpiry(event){
   const field=event.target,form=field.closest('[data-purchase-form]');if(!form||!['plan_months','joined_at'].includes(field.name))return;
   const purchased=form.querySelector('[name=joined_at]').value,months=Number(form.querySelector('[name=plan_months]').value);if(!purchased||!months)return;
