@@ -61,10 +61,22 @@ export function initIssues(db,{fail,text,email,log,familyStatus=()=>{},ownerRepl
     if(one('SELECT id FROM members WHERE family_id=? AND email=?',f.id,replacement))fail('Mail mới trùng khách trong Family.',409);
     const oldEmail=f.manager_email??one('SELECT email FROM accounts WHERE id=?',f.manager_id)?.email??'',name=familyNameForOwner(f.name,oldEmail,replacement);
     const prepared=reusePreparedOwner(f,replacement,now);let newTrial;
-    if(prepared){newTrial=trial||prepared.trial;if(trial)run('UPDATE families SET trial_date=? WHERE id=?',trial,f.id);}
-    else{newTrial=trial||today(new Date(now));run('UPDATE accounts SET email=? WHERE id=?',replacement,f.manager_id);run('UPDATE families SET trial_date=? WHERE id=?',newTrial,f.id);run('DELETE FROM vault_items WHERE family_id=?',f.id);}
+    let keptOld=false;
+    if(prepared){newTrial=trial||prepared.trial;if(trial)run('UPDATE families SET trial_date=? WHERE id=?',trial,f.id);keptOld=true;}
+    else{
+      newTrial=trial||today(new Date(now));const oldVault=one('SELECT id FROM vault_items WHERE family_id=?',f.id);
+      run('UPDATE accounts SET email=? WHERE id=?',replacement,f.manager_id);run('UPDATE families SET trial_date=? WHERE id=?',newTrial,f.id);
+      // The old owner keeps its Kho info (mật khẩu, 2FA, mail khôi phục, Note) in Family lưu trữ «… · Mail cũ» (0.62.3),
+      // as with a prepared mail, instead of being dropped.
+      if(oldVault&&oldEmail&&!one('SELECT id FROM accounts WHERE email=?',oldEmail)){
+        const account=Number(run('INSERT INTO accounts(email,note,created_at) VALUES (?,?,?)',oldEmail,'',now).lastInsertRowid);
+        const kept=Number(run('INSERT INTO families(name,manager_id,created_at,service,note,trial_date,archived_at) VALUES (?,?,?,?,?,?,?)',(f.name+' · Mail cũ').slice(0,200),account,now,f.service||'youtube',f.note||'',f.trial_date||'',now).lastInsertRowid);
+        run('UPDATE vault_items SET family_id=?,revision=revision+1,updated_at=? WHERE id=?',kept,now,oldVault.id);keptOld=true;
+      }
+      run('DELETE FROM vault_items WHERE family_id=?',f.id);
+    }
     if(name!==f.name)run('UPDATE families SET name=? WHERE id=?',name,f.id);
-    return {trial:newTrial,reused:!!prepared,name,handover:ownerReplaced(f.id,{since,donorId:prepared?.donor??null,count:inviteCount})};
+    return {trial:newTrial,reused:!!prepared,keptOld,name,handover:ownerReplaced(f.id,{since,donorId:prepared?.donor??null,count:inviteCount})};
   }
   function save(id,data){
     const old=id?one('SELECT * FROM issues WHERE id=?',id):null;if(id&&!old)fail('Không tìm thấy lỗi.',404);
@@ -82,9 +94,9 @@ export function initIssues(db,{fail,text,email,log,familyStatus=()=>{},ownerRepl
         const replacement=email(data.replacement_email);if(!current||current.email!==(data.expected_email??old.subject_email))fail('Mail trong Family đã thay đổi hoặc bị xóa. Tải lại để kiểm tra; chưa đổi mail.',409);if(replacement===current.email)fail('Mail mới cần khác mail hiện tại.');
         const f=one('SELECT f.*,a.email AS manager_email FROM families f JOIN accounts a ON a.id=f.manager_id WHERE f.id=?',old.family_id);
         let newTrial='';
-        let reused=false;if(old.target_type==='manager'){const replaced=replaceManager(f,replacement,{now,since:old.created_at,inviteCount:data.invite_count??0});reused=replaced.reused;newTrial=replaced.trial;handover=replaced.handover;}
+        let reused=false,keptOld=false;if(old.target_type==='manager'){const replaced=replaceManager(f,replacement,{now,since:old.created_at,inviteCount:data.invite_count??0});reused=replaced.reused;keptOld=replaced.keptOld;newTrial=replaced.trial;handover=replaced.handover;}
         else{if(replacement===f.manager_email||one('SELECT id FROM members WHERE family_id=? AND email=? AND id!=?',f.id,replacement,current.id))fail('Mail mới đã có trong Family.',409);run('UPDATE members SET email=?,renewal_revision=renewal_revision+1 WHERE id=?',replacement,current.id);}
-        resolutionNote=`Đã đổi từ ${current.email} sang ${replacement}.${newTrial?' Ngày trial mới: '+newTrial.split('-').reverse().join('/')+'. '+(reused?'Đã nhận đầy đủ thông tin Kho của mail mới; mail cũ được giữ trong Family lưu trữ.':'Đã để trống thông tin Kho để nhập lại cho mail mới.'):''}`;subject=replacement;
+        resolutionNote=`Đã đổi từ ${current.email} sang ${replacement}.${newTrial?' Ngày trial mới: '+newTrial.split('-').reverse().join('/')+'. '+(reused?'Đã nhận đầy đủ thông tin Kho của mail mới; mail cũ được giữ trong Family lưu trữ.':(keptOld?'Đã để trống thông tin Kho để nhập lại cho mail mới; mail cũ cùng thông tin Kho được giữ trong Family lưu trữ.':'Đã để trống thông tin Kho để nhập lại cho mail mới.')):''}`;subject=replacement;
       }else if(resolution==='move'){
         // Customers were moved to another Family; the broken one keeps its status.
         if(old.target_type!=='manager')fail('Chuyển khách sang Family mới chỉ dùng cho lỗi mail quản lý.');

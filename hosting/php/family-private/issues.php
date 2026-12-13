@@ -94,11 +94,22 @@ function issueReplaceManager(PDO $db,array $f,string $replacement,string $now,st
     if(one($db,'SELECT id FROM members WHERE family_id=? AND email=?',[$f['id'],$replacement]))fail('Mail mới trùng khách trong Family.',409);
     $oldEmail=(string)($f['manager_email']??(one($db,'SELECT email FROM accounts WHERE id=?',[$f['manager_id']])['email']??''));$name=issueNameForOwner((string)$f['name'],$oldEmail,$replacement);
     $reuse=issueReusePreparedOwner($db,$f,$replacement,$now);
-    if($reuse){$newTrial=$trial!==''?$trial:$reuse['trial'];if($trial!=='')q($db,'UPDATE families SET trial_date=? WHERE id=?',[$trial,$f['id']]);}
-    else{$newTrial=$trial!==''?$trial:(new DateTimeImmutable($now))->setTimezone(new DateTimeZone('Asia/Ho_Chi_Minh'))->format('Y-m-d');q($db,'UPDATE accounts SET email=? WHERE id=?',[$replacement,$f['manager_id']]);q($db,'UPDATE families SET trial_date=? WHERE id=?',[$newTrial,$f['id']]);q($db,'DELETE FROM vault_items WHERE family_id=?',[$f['id']]);}
+    $keptOld=false;
+    if($reuse){$newTrial=$trial!==''?$trial:$reuse['trial'];if($trial!=='')q($db,'UPDATE families SET trial_date=? WHERE id=?',[$trial,$f['id']]);$keptOld=true;}
+    else{
+        $newTrial=$trial!==''?$trial:(new DateTimeImmutable($now))->setTimezone(new DateTimeZone('Asia/Ho_Chi_Minh'))->format('Y-m-d');$oldVault=one($db,'SELECT id FROM vault_items WHERE family_id=?',[$f['id']]);
+        q($db,'UPDATE accounts SET email=? WHERE id=?',[$replacement,$f['manager_id']]);q($db,'UPDATE families SET trial_date=? WHERE id=?',[$newTrial,$f['id']]);
+        // The old owner keeps its Kho info in Family lưu trữ «… · Mail cũ» (0.62.3), as with a prepared mail.
+        if($oldVault&&$oldEmail!==''&&!one($db,'SELECT id FROM accounts WHERE email=?',[$oldEmail])){
+            q($db,'INSERT INTO accounts(email,note,created_at) VALUES (?,?,?)',[$oldEmail,'',$now]);$account=(int)$db->lastInsertId();
+            q($db,'INSERT INTO families(name,manager_id,created_at,service,note,trial_date,archived_at) VALUES (?,?,?,?,?,?,?)',[mb_substr((string)$f['name'].' · Mail cũ',0,200),$account,$now,(string)($f['service']??'youtube'),(string)($f['note']??''),(string)($f['trial_date']??''),$now]);$kept=(int)$db->lastInsertId();
+            q($db,'UPDATE vault_items SET family_id=?,revision=revision+1,updated_at=? WHERE id=?',[$kept,$now,$oldVault['id']]);$keptOld=true;
+        }
+        q($db,'DELETE FROM vault_items WHERE family_id=?',[$f['id']]);
+    }
     if($name!==(string)$f['name'])q($db,'UPDATE families SET name=? WHERE id=?',[$name,$f['id']]);
     $handover=function_exists('lookupOwnerReplaced')?lookupOwnerReplaced($db,(int)$f['id'],$since,$reuse['donor']??null,$inviteCount):null;
-    return ['trial'=>$newTrial,'reused'=>(bool)$reuse,'name'=>$name,'handover'=>$handover];
+    return ['trial'=>$newTrial,'reused'=>(bool)$reuse,'keptOld'=>$keptOld,'name'=>$name,'handover'=>$handover];
 }
 function saveIssue(PDO $db,?int $id,array $d): array {
     $old=$id?one($db,'SELECT * FROM issues WHERE id=?',[$id]):null;if($id&&!$old)fail('Không tìm thấy lỗi.',404);
@@ -119,9 +130,9 @@ function saveIssue(PDO $db,?int $id,array $d): array {
             $replacement=email($d['replacement_email']??'');if(!$target||$target['email']!==($d['expected_email']??$old['subject_email']))fail('Mail trong Family đã thay đổi hoặc bị xóa. Tải lại để kiểm tra; chưa đổi mail.',409);if($replacement===$target['email'])fail('Mail mới cần khác mail hiện tại.');
             $f=one($db,'SELECT f.*,a.email AS manager_email FROM families f JOIN accounts a ON a.id=f.manager_id WHERE f.id=?',[$old['family_id']]);
             $newTrial='';
-            if($old['target_type']==='manager'){$replaced=issueReplaceManager($db,$f,$replacement,$now,$old['created_at'],$d['invite_count']??0);$newTrial=$replaced['trial'];$reuse=$replaced['reused'];$handover=$replaced['handover'];}
+            if($old['target_type']==='manager'){$replaced=issueReplaceManager($db,$f,$replacement,$now,$old['created_at'],$d['invite_count']??0);$newTrial=$replaced['trial'];$reuse=$replaced['reused'];$keptOld=$replaced['keptOld'];$handover=$replaced['handover'];}
             else{if($replacement===$f['manager_email']||one($db,'SELECT id FROM members WHERE family_id=? AND email=? AND id!=?',[$f['id'],$replacement,$target['id']]))fail('Mail mới đã có trong Family.',409);q($db,'UPDATE members SET email=?,renewal_revision=renewal_revision+1 WHERE id=?',[$replacement,$target['id']]);}
-            $resolutionNote="Đã đổi từ {$target['email']} sang $replacement.".($newTrial?' Ngày trial mới: '.implode('/',array_reverse(explode('-',$newTrial))).'. '.(!empty($reuse)?'Đã nhận đầy đủ thông tin Kho của mail mới; mail cũ được giữ trong Family lưu trữ.':'Đã để trống thông tin Kho để nhập lại cho mail mới.'):'');$subject=$replacement;
+            $resolutionNote="Đã đổi từ {$target['email']} sang $replacement.".($newTrial?' Ngày trial mới: '.implode('/',array_reverse(explode('-',$newTrial))).'. '.(!empty($reuse)?'Đã nhận đầy đủ thông tin Kho của mail mới; mail cũ được giữ trong Family lưu trữ.':($keptOld??false?'Đã để trống thông tin Kho để nhập lại cho mail mới; mail cũ cùng thông tin Kho được giữ trong Family lưu trữ.':'Đã để trống thông tin Kho để nhập lại cho mail mới.')):'');$subject=$replacement;
         }elseif($resolution==='move'){
             // Customers were moved to another Family; the broken one keeps its status.
             if($old['target_type']!=='manager')fail('Chuyển khách sang Family mới chỉ dùng cho lỗi mail quản lý.');
