@@ -676,6 +676,8 @@ code { background: #f0f4fa; color: #3c5679; padding: 3px 6px; border-radius: 5px
 .issue-column-heading { display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:14px; }
 .issue-column-heading h2 { margin:0; }
 .issue-column-heading .tiny { padding:7px 9px; }
+/* Fix lỗi: Copy mail cả cột (0.63.0) */
+.issue-column-tools { display:flex; align-items:center; gap:6px; flex-shrink:0; }
 .issue-card-tools { display:flex; align-items:center; gap:7px; margin-bottom:11px; }
 .issue-drag-handle { font-size:24px; line-height:1; color:#687f9f; cursor:grab; }
 .issue-reported { margin:0; font-size:10px; flex:1; }

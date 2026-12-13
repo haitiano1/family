@@ -492,7 +492,7 @@ test('PHP vault enforces separate access, encrypts credentials and backups, revo
  const client=await vaultTestClient(()=>f.base,password),v=client.request,privatePassword='Vault-test-password',seed='GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ',secretPassword=' Account-Pass ! ';
  assert.deepEqual(await v('vault/status'),{configured:false,unlocked:false,session_expires:null,trial_expires:null,trial_open:true});await v('vault/items','GET',undefined,423);
  await v('vault/setup','POST',{password:'123456789',confirm_password:'123456789'},400);await v('vault/setup','POST',{password:privatePassword,confirm_password:'different'},400);
- const opened=await v('vault/setup','POST',{password:privatePassword,confirm_password:privatePassword});assert.ok(opened.session_expires>Date.now()+29*60000&&opened.session_expires<=Date.now()+30*60000);assert.equal((await v('vault/status')).session_expires,opened.session_expires);assert.equal((await v('vault/status')).unlocked,true);await v('vault/setup','POST',{password:privatePassword,confirm_password:privatePassword},409);
+ const opened=await v('vault/setup','POST',{password:privatePassword,confirm_password:privatePassword});assert.ok(opened.session_expires>Date.now()+59*60000&&opened.session_expires<=Date.now()+60*60000);assert.equal((await v('vault/status')).session_expires,opened.session_expires);assert.equal((await v('vault/status')).unlocked,true);await v('vault/setup','POST',{password:privatePassword,confirm_password:privatePassword},409);
  const fields={email:'private-only@example.com',label:'Private family label',note:'Private note that must stay encrypted',password:secretPassword,totp:seed.toLowerCase().match(/.{1,4}/g).join(' '),recovery_email:'private-recovery@example.com'},item=await v('vault/items','POST',fields);
  const listing=await v('vault/items');assert.equal(listing.items.length,1);assert.match(listing.items[0].code,/^\d{6}$/);assert.ok(listing.items[0].expires_at>listing.server_time&&listing.items[0].expires_at<=listing.server_time+30000);assert.equal(listing.items[0].totp_key,seed);assert.equal('password' in listing.items[0],false);
  const details=await v('vault/items/'+item.id);assert.equal(details.password,secretPassword);assert.equal(details.totp,seed);assert.equal(details.recovery_email,fields.recovery_email);assert.equal(details.note,fields.note);assert.equal(listing.items[0].note,fields.note);
@@ -536,7 +536,7 @@ test('PHP Nháp trial lives in the Kho on MySQL: encrypted, versioned saves writ
  {const cur=await v('vault/trial/sync','POST',{versions:{}});await v('vault/trial/save','POST',{docs:{flows:{version:cur.docs.flows.version,text:JSON.stringify({flows:{mine:{nolock:true}}})}}});}
  sql(`UPDATE ${f.db}.vault_sessions SET expires_at=${Date.now()+5000}`);
  assert.equal((await v('vault/trial/keep','POST',{flow:'others'})).nolock,false);
- {const k=await v('vault/trial/keep','POST',{flow:'mine'});assert.equal(k.nolock,true);assert.ok(k.trial_expires>Date.now()+29*60000);}
+ {const k=await v('vault/trial/keep','POST',{flow:'mine'});assert.equal(k.nolock,true);assert.ok(k.trial_expires>Date.now()+59*60000);}
  await v('vault/lock','POST',{trial:true});await v('vault/trial/sync','POST',{versions:{}},423);
  {const r=await v('vault/archived');assert.equal(r.needs_kho,false);assert.ok(Array.isArray(r.items));}
  // Documents sealed with the Kho key (before 0.53.0) wait for the Kho password once, then move to the trial key.

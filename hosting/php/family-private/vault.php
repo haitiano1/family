@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 const VAULT_ITERATIONS=600000;
-const VAULT_SESSION_MS=1800000;
+const VAULT_SESSION_MS=3600000;
 function vaultBytes(mixed $value,int $min,?int $max=null): string {
     $max=$max??$min;if(!is_string($value)||strlen($value)>(int)ceil($max/3)*4)throw new RuntimeException('Invalid encrypted data');$bytes=base64_decode($value,true);if($bytes===false||strlen($bytes)<$min||strlen($bytes)>$max||base64_encode($bytes)!==$value)throw new RuntimeException('Invalid encrypted data');return $bytes;
 }
@@ -31,8 +31,8 @@ function vaultValidateBackup(array $meta,array $items,array $trial=[],bool $tria
 function vaultMeta(PDO $db): string {return one($db,"SELECT value FROM vault_meta WHERE name='config'")['value']??'';}
 function vaultToken(): string {$raw=$_COOKIE['fam_vault']??'';return is_string($raw)&&strlen($raw)<5000?$raw:'';}
 function vaultSessionKey(array $c): string {return hash('sha256',"family-vault-session\0".$c['db_password']."\0".$c['access_password']."\0".$c['public_origin'],true);}
-// Nháp trial session (0.55.0): opened with the Kho password like the Kho, 30 minutes too, but kept going (trial/keep)
-// while a flow with «Không khoá luồng» is on screen; the Kho itself still locks on its own 30 minutes.
+// Nháp trial session (0.55.0): opened with the Kho password like the Kho, an hour too, but kept going (trial/keep)
+// while a flow with «Không khoá luồng» is on screen; the Kho itself still locks after its own hour.
 function vaultTrialToken(): string {$raw=$_COOKIE['fam_trial']??'';return is_string($raw)&&strlen($raw)<200?$raw:'';}
 function vaultTrialHash(string $raw): string {return hash('sha256',"family-trial-session\0".$raw);}
 function vaultTrialPass(PDO $db): ?array {$raw=vaultTrialToken();if($raw==='')return null;$row=one($db,'SELECT expires_at FROM vault_sessions WHERE token_hash=?',[vaultTrialHash($raw)]);return $row&&(int)$row['expires_at']>microtime(true)*1000?['expires'=>(int)$row['expires_at']]:null;}

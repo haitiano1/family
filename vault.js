@@ -44,8 +44,8 @@ export function initVault(db,{fail,email,text,calendarDate,service,commonPasswor
   const token=req=>{const value=(req.headers.cookie||'').split(';').map(s=>s.trim()).find(s=>s.startsWith('fam_vault='))?.slice(10);return value&&value.length<5000?value:'';};
   const addCookie=(res,line)=>{const prev=res.getHeader('Set-Cookie');res.setHeader('Set-Cookie',[...(prev?[].concat(prev):[]),line]);};
   function cookie(res,value,close=false){addCookie(res,`fam_vault=${value}; HttpOnly; SameSite=Strict; Path=/api/vault; Max-Age=${close?0:VAULT_SESSION_MS/1000}${secure?'; Secure':''}`);}
-  // Nháp trial session (0.55.0): opened with the Kho password like the Kho, 30 minutes too, but kept going (trial/keep)
-  // while a flow with «Không khoá luồng» is on screen; the Kho itself still locks on its own 30 minutes.
+  // Nháp trial session (0.55.0): opened with the Kho password like the Kho, hour too, but kept going (trial/keep)
+  // while a flow with «Không khoá luồng» is on screen; the Kho itself still locks on its own hour.
   const trialToken=req=>{const value=(req.headers.cookie||'').split(';').map(s=>s.trim()).find(s=>s.startsWith('fam_trial='))?.slice(10);return value&&value.length<200?value:'';};
   const trialHash=raw=>fingerprint('family-trial-session\0'+raw);
   function trialPass(req){const raw=trialToken(req);if(!raw)return null;const row=one('SELECT expires_at FROM vault_sessions WHERE token_hash=?',trialHash(raw));return row&&row.expires_at>Date.now()?{expires:row.expires_at}:null;}
