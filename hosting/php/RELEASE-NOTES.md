@@ -1,3 +1,13 @@
+**Fix lỗi: Copy mail cả cột.**
+
+- Mỗi cột Chờ fix, Đang fix, Đã fix có nút **Copy mail** cạnh tên cột. Nút này sao chép toàn bộ mail lỗi trong cột, mỗi mail một dòng, theo đúng thứ tự đang xếp. Mail trùng chỉ lấy một lần.
+- Khi đang lọc hoặc tìm kiếm, nút chỉ chép các mail đang hiện trong cột.
+- Cột trống thì không hiện nút.
+
+Dùng Cập nhật một chạm. Không đổi cấu trúc dữ liệu.
+
+---
+
 **Kho tài khoản: nút Báo lỗi nằm ở hàng nút trên cùng.**
 
 - Nút **Báo lỗi** chuyển lên hàng nút trên cùng, cạnh Bổ sung thông tin và Nhập từ Sheet. Cột thao tác trong bảng trở lại như cũ (chỉ còn ✎ ×).
