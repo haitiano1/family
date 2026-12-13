@@ -1908,7 +1908,5 @@ table.trial-months td.trial-n-done, table.trial-months td.trial-n-error { backgr
 #modal:has(.trial-month-box) #cancel-modal { display: none; }
 .trial-month-box .trial-group + .trial-group { margin-top: 14px; }
 .trial-month-box textarea { width: 100%; }
-/* Kho: Báo lỗi / Xem lỗi (0.62.2) */
-.trial-mini.vault-report { width: auto; padding: 0 8px; font-size: 12px; font-weight: 650; white-space: nowrap; color: #b45309; }
-.trial-mini.vault-report:hover { background: #fff4e5; border-color: #f5c27a; }
-.trial-mini.vault-report.is-open { color: #b4232c; background: #fdecec; border-color: #f3b4b4; }
+/* Kho: Báo lỗi / Xem lỗi on top (0.62.4) */
+.vault-report-open { color: #b4232c; background: #fdecec; border-color: #f3b4b4; }
