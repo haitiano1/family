@@ -1,3 +1,7 @@
+# 0.65.0 — Highlight ô vừa copy trên toàn web
+
+Dùng **Cập nhật một chạm**. Không đổi cấu trúc dữ liệu. Chỉ đổi `public_html/app.js`, `public_html/style.css`, `public_html/dark.css`. Sau khi cập nhật, tải lại trang.
+
 # 0.64.0 — Sửa Family: Bù ngày cho khách
 
 Dùng **Cập nhật một chạm**. Không đổi cấu trúc dữ liệu. Đổi `public_html/app.js` và `family-private/records.php`. Sau khi cập nhật, tải lại trang.
