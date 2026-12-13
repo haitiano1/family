@@ -2,6 +2,10 @@
 
 Dùng **Cập nhật một chạm**. Không đổi cấu trúc dữ liệu. Đổi `family-private/issues.php`, `public_html/app.js`. Sau khi cập nhật, tải lại trang.
 
+# 0.62.2 — Kho: Báo lỗi ngay trên mỗi mail
+
+Dùng **Cập nhật một chạm**. Không đổi cấu trúc dữ liệu. Chỉ đổi `public_html/vault.js`, `public_html/style.css`, `public_html/dark.css`. Sau khi cập nhật, tải lại trang.
+
 # 0.62.1 — Thống kê theo tháng: bấm số để xem tài khoản
 
 Dùng **Cập nhật một chạm**. Không đổi cấu trúc dữ liệu. Chỉ đổi `public_html/trial.js`, `public_html/style.css`, `public_html/dark.css`. Sau khi cập nhật, tải lại trang.

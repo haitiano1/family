@@ -74,7 +74,10 @@ export function mountVault(container,{familyId=null,families,members,issues=[],g
     if(key==='note')return td('vault-note-cell'+f,i.note?cell('note-copy','Note',i.id,`<span class="vault-note">${esc(i.note)}</span>`):none());
     return '';
   }
-  const tools=i=>i.vault_id?mini('edit','Sửa thông tin',i.id,'✎')+mini('delete','Xóa thông tin kho',i.id,'×',' trial-delete'):mini('edit','Nhập thông tin kho',i.id,'+ Nhập',' vault-add');
+  // Báo lỗi / Xem lỗi like on the Family page (0.62.2), for a mail of a Family in use; the page's own handler opens it.
+  const issueButton=i=>{if(!i.family_id||!view.families?.some(f=>f.id===i.family_id))return '';const open=(view.issues||[]).some(x=>x.family_id===i.family_id&&['todo','doing'].includes(x.status));
+    return `<button type="button" class="trial-mini vault-report${open?' is-open':''}" data-action="${open?'view-family-issue':'report-family'}" data-id="${i.family_id}" title="${open?'Xem lỗi đang mở của Family này':'Báo lỗi Family này'}">${open?'Xem lỗi':'Báo lỗi'}</button>`;};
+  const tools=i=>issueButton(i)+(i.vault_id?mini('edit','Sửa thông tin',i.id,'✎')+mini('delete','Xóa thông tin kho',i.id,'×',' trial-delete'):mini('edit','Nhập thông tin kho',i.id,'+ Nhập',' vault-add'));
   // Computer: drag a header to move its column, drag a header's right edge to resize it (double-click: original width).
   // The first column shown stays in view when scrolling sideways, next to #.
   function table(records,linked){
