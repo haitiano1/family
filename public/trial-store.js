@@ -9,7 +9,7 @@
 // The first time a browser opens it, what that browser kept itself is added once (a Gmail already there is skipped)
 // and then removed from the browser.
 // Since 0.53.0 Nháp trial has a key of its own (see trialKey in vault.js). 0.55.0: it opens with the Kho password again
-// (a Nháp trial session of 30 minutes, given with the Kho's); a flow with «Không khoá luồng» keeps that session going
+// (a Nháp trial session of hour, given with the Kho's); a flow with «Không khoá luồng» keeps that session going
 // while it is on screen (trialKeep), every other flow locks with the Kho. Đưa về Kho and Đổi Family need the Kho open.
 export const TRIAL_LEGACY = 'fam-trial-v1';
 export const TRIAL_DOC_MAX = 4 * 1024 * 1024;
@@ -191,7 +191,7 @@ export function trialAdoptLegacy(current, legacy) {
 // ---------- The documents of this page ----------
 // status: idle (not asked yet), checking, loading, ready, locked (only before the one-time move to its own key), failed.
 // The Kho itself (for Đưa về Kho, Đổi Family): khoConfigured, and expires while it is open; a change emits 'kho'.
-// Nháp trial's own session (0.55.0): passExpires, 30 minutes from the Kho password, kept going on a «Không khoá luồng» flow.
+// Nháp trial's own session (0.55.0): passExpires, hour from the Kho password, kept going on a «Không khoá luồng» flow.
 let passExpires = 0, passTimer = 0, khoConfigured = false, status = 'idle', message = '', docs = new Map(), work = new Map(), dirty = new Set(), inFlight = false, adopting = null;
 let expires = 0, offset = 0, lastPull = 0, conflicts = 0, saveTimer = 0, retryTimer = 0, expireTimer = 0, opening = null, queue = Promise.resolve();
 const listeners = new Set(), browser = typeof window !== 'undefined';
@@ -247,14 +247,14 @@ function session(result) {
   }
   if ([expires, khoConfigured].join() !== was) emit('kho');
 }
-// Nháp trial's 30 minutes are up, unless kept going (Không khoá luồng) or opened again meanwhile.
+// Nháp trial's hour are up, unless kept going (Không khoá luồng) or opened again meanwhile.
 async function passExpired() {
   if (status !== 'ready') return;
   try { const state = await call('status'); if (state.trial_expires || state.unlocked) { session(state); return; } } catch { /* treat as locked */ }
-  lock('Nháp trial đã tự khóa sau 30 phút. Nhập mật khẩu Kho để mở lại.');
+  lock('Nháp trial đã tự khóa sau 1 tiếng. Nhập mật khẩu Kho để mở lại.');
 }
 function khoClosed() { if (!expires) return; expires = 0; clearTimeout(expireTimer); emit('kho'); }
-// The 30 minutes are up, unless the Kho was opened again meanwhile (Kho tài khoản, another tab): that keeps going.
+// The hour are up, unless the Kho was opened again meanwhile (Kho tài khoản, another tab): that keeps going.
 async function expired() {
   try { const state = await call('status'); if (state.unlocked) { session(state); return; } } catch { /* treat as closed */ }
   khoClosed();
@@ -398,7 +398,7 @@ export async function trialLock() {
   try { await call('lock', { trial: true }); } finally { khoClosed(); lock(''); channel?.postMessage('locked-all'); }
 }
 // Không khoá luồng (0.55.0): called every few minutes while such a flow is on screen; the server checks the flow is
-// marked so and moves Nháp trial's 30 minutes on. The Kho keeps its own 30 minutes.
+// marked so and moves Nháp trial's hour on. The Kho keeps its own hour.
 export function trialKeep(flow) {
   if (status !== 'ready') return Promise.resolve(null);
   return run(async () => { const result = await call('trial/keep', { flow }); session(result); return result; })
@@ -432,7 +432,7 @@ if (browser) {
     else if (event.data === 'locked-all') { khoClosed(); lock(''); }
     else if (event.data === 'opened') reopenIfOpen();
   };
-  // Kho tài khoản locked (Khóa kho, its own 30 minutes) or opened: Nháp trial follows (trial.js locks every flow
+  // Kho tài khoản locked (Khóa kho, its own hour) or opened: Nháp trial follows (trial.js locks every flow
   // without «Không khoá luồng» while the Kho is closed).
   document.addEventListener('family-vault-locked', khoClosed);
   document.addEventListener('family-vault-state', event => { if (event.detail?.unlocked) { reopenIfOpen(); channel?.postMessage('opened'); } });

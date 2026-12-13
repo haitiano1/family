@@ -29,7 +29,7 @@ export const TRIAL_CUSTOM_MAX = 20;
 const CUSTOM_KEY = /^c[a-z0-9]{6,20}$/;
 // Saved as { mine: {name, hint}, others: {...}, c…: {name, hint, custom: true, at} } in the "flows" document; nokeep: true
 // (0.54.0, Không lưu data) means what is deleted there is gone for good: no Mail trial lưu trữ, no Log; nolock: true
-// (0.55.0, Không khoá luồng) keeps the flow open past the 30 minutes while it is on screen (see trialKeep).
+// (0.55.0, Không khoá luồng) keeps the flow open past the hour while it is on screen (see trialKeep).
 // (0.34.0 saved only renamed built-in flows, in the same shape).
 function savedNames() { const data = trialDoc('flows')?.flows; return data && typeof data === 'object' && !Array.isArray(data) ? { ...data } : {}; }
 function saveNames(saved) { if (!save('flows', { ...(trialDoc('flows') || {}), flows: saved })) throw Error(LOCKED_SAVE); }
@@ -1290,7 +1290,7 @@ function renderArea(view) {
   tick(view);
 }
 // Không khoá luồng (0.55.0): saved with the flow's name in "flows"; the server checks it before moving Nháp trial's
-// 30 minutes on (trialKeep). Off again while the Kho is closed: the flow locks at once.
+// hour on (trialKeep). Off again while the Kho is closed: the flow locks at once.
 function toggleNoLock(view, on) {
   const saved = savedNames(), key = view.flow, own = saved[key] && typeof saved[key] === 'object' ? saved[key] : {}, name = trialFlows()[key]?.name || '';
   label(`${on ? 'bật' : 'tắt'} Không khoá luồng «${name}»`);
@@ -1299,13 +1299,13 @@ function toggleNoLock(view, on) {
   view.kept = on ? Date.now() - 4 * 60000 + 2000 : 0; // keep right after the save
   const hero = view.container.querySelector('.trial-hero'); if (hero) hero.outerHTML = heroHtml(view);
   syncLine(view);
-  view.ctx.toast(on ? `«${name}» không tự khóa nữa khi đang mở. Kho vẫn tự khóa sau 30 phút.` : `«${name}» tự khóa lại sau 30 phút như thường.`, 6000);
+  view.ctx.toast(on ? `«${name}» không tự khóa nữa khi đang mở. Kho vẫn tự khóa sau 1 tiếng.` : `«${name}» tự khóa lại sau 1 tiếng như thường.`, 6000);
   if (!on && !trialKhoOpen()) { const { container, ctx, flow } = view; unmountTrial(); mountTrial(container, ctx, flow); }
 }
 function heroHtml(view) {
   const flows = trialFlows(), flow = flows[view.flow];
   return `<section class="card hero trial-hero"><div class="hero-copy"><span class="eyebrow">NHÁP TRIAL</span><h1 class="trial-title">${escape(flow.name)}${flow.nokeep ? ' <span class="badge red trial-nokeep" title="Mail xóa ở luồng này bị xóa hẳn, không lưu lại">Không lưu data</span>' : ''}${renameButton(view.flow, flow.name)}${flow.custom ? removeButton(view.flow, flow.name) : ''}</h1><p>${flow.hint ? escape(flow.hint) + (/[.!?…]$/.test(flow.hint) ? ' ' : '. ') : ''}Dán hoặc nhập file .txt: web tự xếp Gmail, mật khẩu, mail khôi phục, khóa 2FA vào đúng cột và hiện mã 2FA theo thời gian thực. Bấm vào ô để sao chép.</p>`
-    + `<div class="trial-nolock-row"><label class="trial-nolock"><input type="checkbox" role="switch" data-trial-nolock${flow.nolock ? ' checked' : ''}><span class="trial-nolock-track" aria-hidden="true"></span><span>Không khoá luồng</span></label><span class="subtext">${flow.nolock ? 'Đang bật: luồng này không tự khóa sau 30 phút khi đang mở. Kho vẫn tự khóa như cũ.' : 'Bật để luồng này không tự khóa sau 30 phút khi đang làm. Kho vẫn tự khóa như cũ.'}</span></div>`
+    + `<div class="trial-nolock-row"><label class="trial-nolock"><input type="checkbox" role="switch" data-trial-nolock${flow.nolock ? ' checked' : ''}><span class="trial-nolock-track" aria-hidden="true"></span><span>Không khoá luồng</span></label><span class="subtext">${flow.nolock ? 'Đang bật: luồng này không tự khóa sau 1 tiếng khi đang mở. Kho vẫn tự khóa như cũ.' : 'Bật để luồng này không tự khóa sau 1 tiếng khi đang làm. Kho vẫn tự khóa như cũ.'}</span></div>`
     + `<div class="trial-switch" role="navigation" aria-label="Luồng làm việc">${Object.entries(flows).map(([key, f]) => `<a href="#trial/${key}"${key === view.flow ? ' class="active" aria-current="page"' : ''}>${flowIcon(key)}${escape(f.name)}</a>`).join('')}<button type="button" class="trial-switch-add" data-trial-add-flow title="Thêm luồng mới">+ Thêm luồng</button><a href="#trial" class="trial-switch-back">Chọn luồng</a></div>${syncHtml()}</div>`
     + `<div class="hero-actions"><button type="button" class="primary" data-trial-act="file">Nhập file .txt</button><button type="button" class="secondary" data-trial-act="export">Tải .txt</button><button type="button" class="secondary" data-trial-act="clear">Xóa nháp</button><input id="trial-file" type="file" accept=".txt,.csv,.tsv,text/plain" hidden></div></section>`;
 }
@@ -1325,7 +1325,7 @@ function tick(view) {
   if (!view.container.isConnected) { unmountTrial(); return; }
   trialTouch(); syncLine(view);
   if (!trialKhoOpen() && !trialFlows()[view.flow]?.nolock) { const { container, ctx, flow } = view; unmountTrial(); mountTrial(container, ctx, flow); return; }
-  // Không khoá luồng: Nháp trial's 30 minutes move on every 4 minutes while this flow is open (also in a background tab).
+  // Không khoá luồng: Nháp trial's hour move on every 4 minutes while this flow is open (also in a background tab).
   if (trialFlows()[view.flow]?.nolock && Date.now() - (view.kept || 0) > 4 * 60000) { view.kept = Date.now(); trialKeep(view.flow); }
   if (view.stale && !busy(view)) { view.stale = false; redrawFromStore(view); }
   const now = Date.now(), left = PERIOD - Math.floor(now / 1000) % PERIOD, step = Math.floor(now / 1000 / PERIOD);
@@ -1506,7 +1506,7 @@ function syncState() {
   const message = trialMessage();
   if (trialStatus() === 'ready' && message) return { kind: 'error', text: `Chưa lưu được: ${message} Tự thử lại sau ít giây.` };
   if (trialPending()) return { kind: 'saving', text: 'Đang lưu…' };
-  // 0.55.0: a flow with «Không khoá luồng» stays open while on screen; the Kho keeps its own 30 minutes.
+  // 0.55.0: a flow with «Không khoá luồng» stays open while on screen; the Kho keeps its own hour.
   const open = trialKhoOpen(), time = open ? new Intl.DateTimeFormat('vi-VN', { timeZone: ZONE, hour: '2-digit', minute: '2-digit' }).format(trialExpires()) : '', free = !!trialFlows()[active?.flow]?.nolock;
   return { kind: 'saved', text: `Đã lưu${free ? (open ? ` · Luồng không tự khóa (Kho khóa lúc ${time})` : ' · Luồng không tự khóa (Kho đã khóa)') : time ? ` · Tự khóa lúc ${time}` : ''}` };
 }
@@ -1550,7 +1550,7 @@ function lockHtml() {
     : opening(state) ? `<h2>Đang mở Nháp trial…</h2><p class="subtext">${state === 'loading' ? 'Đang tải dữ liệu.' : 'Đang kết nối.'}</p>`
     : state === 'failed' ? `<h2>Chưa mở được Nháp trial</h2><p class="vault-error" role="alert">${escape(trialMessage() || 'Lỗi kết nối.')}</p><button type="button" class="primary" data-trial-retry>Thử lại</button>`
     : `<h2>Mở Nháp trial</h2><p>Nhập mật khẩu Kho (mật khẩu của Kho tài khoản).</p>${unlockForm('trial-vault-password', 'Mở khóa')}`;
-  const notes = [state !== 'unconfigured' && 'Tự khóa sau 30 phút. Luồng bật «Không khoá luồng» thì không tự khóa khi đang làm.', legacy && `Trình duyệt này còn ${legacy} tài khoản Nháp trial lưu riêng: mở là tự đưa lên máy chủ (Gmail đã có thì bỏ qua).`, pending && 'Còn thay đổi chưa lưu: mở để lưu.'].filter(Boolean);
+  const notes = [state !== 'unconfigured' && 'Tự khóa sau 1 tiếng. Luồng bật «Không khoá luồng» thì không tự khóa khi đang làm.', legacy && `Trình duyệt này còn ${legacy} tài khoản Nháp trial lưu riêng: mở là tự đưa lên máy chủ (Gmail đã có thì bỏ qua).`, pending && 'Còn thay đổi chưa lưu: mở để lưu.'].filter(Boolean);
   return `<div class="trial-page trial-locked"><section class="card hero"><div class="hero-copy"><span class="eyebrow">TIỆN ÍCH</span><h1>Nháp trial</h1><p>Nháp trial mã hóa trên máy chủ, mở bằng mật khẩu Kho: máy tính và điện thoại thấy cùng một dữ liệu.</p></div></section>`
     + `<section class="card vault-access trial-access">${body}${notes.length ? `<p>${notes.join(' ')}</p>` : ''}</section></div>`;
 }
