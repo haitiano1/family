@@ -737,6 +737,15 @@ function paintCopyMark(source){
   const row=source&&copyRowOf(source);if(!row)return;
   copyMark.cell=source.closest('.info-line,td,.vault-tile,.vault-chip')||source;copyMark.row=row;copyMark.cell.classList.add('copy-cell');row.classList.add('copy-row');
 }
+// A tap on the empty part of a cell copies too (0.65.1), as if on its text: the cell (or the line of a cell with several
+// lines) must hold exactly one copy button; buttons, links, fields and selected text keep their own behavior.
+document.addEventListener('click',event=>{
+  const target=event.target;if(event.defaultPrevented||event.button||!(target instanceof Element)||copySource(target))return;
+  if(target.closest('button,a,input,textarea,select,label,summary,details,[contenteditable="true"],[role="button"]')||String(getSelection?.()||'').trim())return;
+  const zone=target.closest('.info-line,td,.vault-tile');if(!zone||!copyRowOf(zone))return;
+  const sources=[...zone.querySelectorAll('[data-action="copy-info"],[data-vault-action$="-copy"]')].filter(el=>!el.classList.contains('code-chip'));
+  if(sources.length===1&&!sources[0].disabled)sources[0].click();
+});
 document.addEventListener('click',event=>{const source=copySource(event.target);if(!source||!copyRowOf(source))return;copyMark.key=copyKey(source);paintCopyMark(source);
   // The page's own handler may draw the rows again right after the copy.
   setTimeout(()=>{if(!copyMark.cell?.isConnected)paintCopyMark(document.querySelector(copyMark.key));},0);});
