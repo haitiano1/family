@@ -337,9 +337,9 @@ document.addEventListener('click', async event => {
       const f=state.archived_families.find(f=>f.id===Number(id));modal('Khôi phục Family',`<p>${escape(f.name)} · ${escape(f.manager_email)}</p><p>Khôi phục hồ sơ Family, ngày trial, ghi chú và ${f.customers} khách còn lưu trữ cùng Family.</p>`,async()=>{await post('archived-families/'+id+'/restore',{});toast('Đã khôi phục Family và khách.');return {route:'family/'+id};},'Khôi phục');
     } else if (['add-family','edit-family'].includes(action)) {
       const f=action==='edit-family' ? state.families.find(f=>f.id===Number(id)) : null;
-      modal(f ? 'Sửa Family' : 'Thêm Family',input('name','Tên Family','text',f?.name,true,'maxlength="200"')+input('manager_email','Email quản lý Family','email',f?.manager_email,true,'maxlength="254"')+(f?'<p>Đổi email quản lý sẽ ngắt liên kết thông tin Kho của mail cũ. Mail mới không dùng lại mật khẩu hoặc 2FA cũ; bạn có thể bổ sung sau trong Kho.</p>':'')+input('trial_date','Ngày trial','date',f?.trial_date||'')+'<p>Nhập ngày bắt đầu trial của mail quản lý. Khi báo lỗi, ứng dụng lưu ngày này để tính số ngày đã sử dụng.</p>'+noteField(f?.note)+(!f&&state.lookup_supported?inviteMailFields(lookupContext):''),async data=>{
+      modal(f ? 'Sửa Family' : 'Thêm Family',input('name','Tên Family','text',f?.name,true,'maxlength="200"')+input('manager_email','Email quản lý Family','email',f?.manager_email,true,'maxlength="254"')+(f?'<p>Đổi email quản lý sẽ ngắt liên kết thông tin Kho của mail cũ. Mail mới không dùng lại mật khẩu hoặc 2FA cũ; bạn có thể bổ sung sau trong Kho.</p>':'')+input('trial_date','Ngày trial','date',f?.trial_date||'')+'<p>Nhập ngày bắt đầu trial của mail quản lý. Khi báo lỗi, ứng dụng lưu ngày này để tính số ngày đã sử dụng.</p>'+noteField(f?.note)+(f?bonusField(f):'')+(!f&&state.lookup_supported?inviteMailFields(lookupContext):''),async data=>{
         const {invite_count,...family}=data;
-        if(f){await patch('families/'+id,{...family,service:f.service});toast('Đã lưu Family.');return;}
+        if(f){if(Number(family.bonus_days)>0&&family.bonus_member_ids==='')throw new Error('Chọn ít nhất một khách để bù ngày, hoặc để số ngày là 0.');if(!Number(family.bonus_days))delete family.bonus_member_ids;const result=await patch('families/'+id,{...family,service:f.service});toast(result?.compensated?`Đã lưu Family. Đã bù ${result.bonus_days} ngày cho ${result.compensated} khách.`:'Đã lưu Family.',result?.compensated?6000:undefined);return;}
         const created=await post('families',{...family,service:'youtube'});toast('Đã lưu Family.');
         if(!Number(invite_count))return;
         // The Family exists now; a failed address batch is reported without losing it.
@@ -530,6 +530,27 @@ function archivedFamilyTable(){
   const rows=state.archived_families||[];if(!rows.length)return '';
   return `<section class="card archived-families"><h2>Family lưu trữ <span class="archived-count">${rows.length}</span></h2><p class="subtext">Thông tin tài khoản của mail chủ cũ, bấm vào ô để sao chép. Web lưu lại mỗi khi Kho tài khoản mở, nên xem ở đây không cần mật khẩu Kho.</p><div class="trial-sheet vault-sheet archived-sheet"><table class="trial-grid vault-grid"><thead><tr><th class="trial-num">#</th><th>MAIL FAMILY</th><th>MẬT KHẨU</th><th>MÃ 2FA</th><th>NOTE</th><th>MAIL KHÔI PHỤC</th><th class="trial-actions"></th></tr></thead><tbody>${rows.map((f,n)=>`<tr data-archived-row="${f.id}" title="${escape(f.name)} · lưu trữ ${escape(date(f.archived_at))}"><td class="trial-num">${n+1}</td><td class="vault-account"><button type="button" class="trial-cell archived-mail" data-action="copy-info" data-copy="${escape(JSON.stringify(f.manager_email))}" data-copy-label="mail" title="Bấm để sao chép mail">${escape(f.manager_email)}</button></td><td data-archived-pass><span class="vault-empty">…</span></td><td data-archived-totp></td><td data-archived-note></td><td data-archived-recovery></td><td class="trial-actions"><div class="row-actions">${btn('family-archive-restore','Khôi phục Family','secondary tiny',`data-id="${f.id}"`)}${btn('family-archive-delete','Xóa khỏi lưu trữ','danger tiny',`data-id="${f.id}"`)}</div></td></tr>`).join('')}</tbody></table></div><p class="subtext" id="archived-kho-note"></p></section>`;
 }
+// Bù ngày cho khách (0.64.0): extra days for every customer of a Family that was down; the purchase date and the end
+// date move on together. The line under the box shows what changes before saving.
+const bonusTargets=f=>(state.members||[]).filter(m=>m.family_id===f.id&&m.expires_at);
+const shiftDay=(value,days)=>{if(!value)return value;const d=new Date(value+'T00:00:00Z');d.setUTCDate(d.getUTCDate()+days);return d.toISOString().slice(0,10);};
+// Every customer with an end date is ticked at first; untick the ones who should not get the days.
+const bonusCycle=(m,days)=>(m.joined_at?day(shiftDay(m.joined_at,days))+'–':'')+day(shiftDay(m.expires_at,days));
+function bonusField(f){const rows=bonusTargets(f);
+  return `<div class="bonus-days" data-bonus-family="${f.id}">`+input('bonus_days','Bù ngày cho khách','number','0',false,'min="0" max="365" step="1" inputmode="numeric"')
+    +(rows.length?`<input type="hidden" name="bonus_member_ids" value="${rows.map(m=>m.id).join(',')}"><div class="bonus-pick"><label class="bonus-pick-all"><input type="checkbox" data-bonus-all checked><span id="bonus-count" data-total="${rows.length}">Chọn tất cả (${rows.length}/${rows.length} khách)</span></label>`
+      +rows.map(m=>`<label class="bonus-pick-row"><input type="checkbox" data-bonus-pick="${m.id}" checked><span class="bonus-pick-mail">${escape(m.email)}</span><span class="bonus-pick-cycle">${bonusCycle(m,0)}<b data-bonus-new="${m.id}" hidden></b></span></label>`).join('')+'</div>':'')
+    +`<p class="subtext" id="bonus-preview">${rows.length?'Để 0 thì không đổi. Nhập số ngày, chọn khách được bù; ngày mua và hạn dùng cùng lùi ra sau.':'Family chưa có khách có hạn dùng để bù ngày.'}</p></div>`;}
+function updateBonusPreview(event){const field=event.target,box=field.closest?.('[data-bonus-family]');if(!box)return;const f=state.families.find(x=>x.id===Number(box.dataset.bonusFamily));if(!f)return;
+  const picks=[...box.querySelectorAll('[data-bonus-pick]')];
+  if(field.matches('[data-bonus-all]'))picks.forEach(c=>c.checked=field.checked);
+  const chosen=picks.filter(c=>c.checked).map(c=>c.dataset.bonusPick),all=box.querySelector('[data-bonus-all]');
+  if(all){all.checked=chosen.length===picks.length;all.indeterminate=!!chosen.length&&chosen.length<picks.length;$('#bonus-count').textContent=`Chọn tất cả (${chosen.length}/${picks.length} khách)`;box.querySelector('[name=bonus_member_ids]').value=chosen.join(',');}
+  const raw=box.querySelector('[name=bonus_days]').value,days=Number(raw),ok=Number.isInteger(days)&&days>=0&&days<=365;
+  for(const m of bonusTargets(f)){const tag=box.querySelector(`[data-bonus-new="${m.id}"]`);if(!tag)continue;const on=ok&&days>0&&chosen.includes(String(m.id));tag.hidden=!on;tag.textContent=on?' → '+bonusCycle(m,days):'';}
+  $('#bonus-preview').textContent=!ok?'Nhập số ngày từ 0 đến 365.':!days?'Để 0 thì không đổi. Nhập số ngày, chọn khách được bù; ngày mua và hạn dùng cùng lùi ra sau.':chosen.length?`Sẽ cộng ${days} ngày cho ${chosen.length} khách đã chọn.`:'Chưa chọn khách nào: lưu sẽ không bù ngày.';}
+document.addEventListener('input',updateBonusPreview);
+document.addEventListener('change',updateBonusPreview);
 function updatePurchaseExpiry(event){
   const field=event.target,form=field.closest('[data-purchase-form]');if(!form||!['plan_months','joined_at'].includes(field.name))return;
   const purchased=form.querySelector('[name=joined_at]').value,months=Number(form.querySelector('[name=plan_months]').value);if(!purchased||!months)return;

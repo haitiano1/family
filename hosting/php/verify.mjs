@@ -87,6 +87,23 @@ test('PHP Family/customer CRUD, late renewal, stale revision and calendar-month 
  await a('families/'+family.id,'PATCH',{name:'Edited',manager_email:'newmanager@example.com',note:'Family note'});assert.equal((await a('state')).families[0].manager_email,'newmanager@example.com');
  await f.restart();assert.equal((await a('state')).members[0].contact,'https://facebook.com/example');
 });
+test('PHP Bù ngày cho khách moves purchase and end dates of a Family on together (0.64.0)',async()=>{
+ const f=await fixture();await f.login();const a=f.req;
+  const family=await a('families','POST',{name:'Bonus',manager_email:'bonus-owner@example.com'},201);
+  const one=await a('members','POST',{family_id:family.id,email:'bonus1@example.com',joined_at:'2026-11-12',expires_at:'2026-12-12',plan_months:1},201);
+  await a('members','POST',{family_id:family.id,email:'bonus2@example.com',joined_at:'2026-12-29',expires_at:'2027-01-29',plan_months:1},201);
+  const before=(await a('state')).members.find(m=>m.id===one.id).renewal_revision;
+  await a('families/'+family.id,'PATCH',{name:'Bonus',manager_email:'bonus-owner@example.com',bonus_days:'400'},400);
+  const result=await a('families/'+family.id,'PATCH',{name:'Bonus',manager_email:'bonus-owner@example.com',bonus_days:'5'});assert.equal(result.compensated,2);
+  const rows=Object.fromEntries((await a('state')).members.map(m=>[m.email,m]));
+  assert.deepEqual([rows['bonus1@example.com'].joined_at,rows['bonus1@example.com'].expires_at],['2026-11-17','2026-12-17']);
+  assert.deepEqual([rows['bonus2@example.com'].joined_at,rows['bonus2@example.com'].expires_at],['2027-01-03','2027-02-03']);
+  assert.ok(rows['bonus1@example.com'].renewal_revision>before);
+  await a('families/'+family.id,'PATCH',{name:'Bonus',manager_email:'bonus-owner@example.com',bonus_days:''});assert.equal((await a('state')).members.find(m=>m.id===one.id).expires_at,'2026-12-17');
+  await a('families/'+family.id,'PATCH',{name:'Bonus',manager_email:'bonus-owner@example.com',bonus_days:'3',bonus_member_ids:''},400);
+  const picked=await a('families/'+family.id,'PATCH',{name:'Bonus',manager_email:'bonus-owner@example.com',bonus_days:'3',bonus_member_ids:String(one.id)});assert.equal(picked.compensated,1);
+  const later=Object.fromEntries((await a('state')).members.map(m=>[m.email,m]));assert.equal(later['bonus1@example.com'].expires_at,'2026-12-20');assert.equal(later['bonus2@example.com'].expires_at,'2027-02-03');
+});
 
 test('PHP enforces occupied capacity while retaining invitation records and protects Family conflicts',async()=>{
  const f=await fixture();await f.login();const a=f.req;

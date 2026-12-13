@@ -1912,3 +1912,12 @@ table.trial-months td.trial-n-done, table.trial-months td.trial-n-error { backgr
 .trial-month-box textarea { width: 100%; }
 /* Kho: Báo lỗi / Xem lỗi on top (0.62.4) */
 .vault-report-open { color: #b4232c; background: #fdecec; border-color: #f3b4b4; }
+
+/* Sửa Family: Bù ngày cho khách (0.64.0) */
+.bonus-pick { display:grid; gap:2px; margin:8px 0 4px; padding:8px 10px; border:1px solid var(--border); border-radius:12px; max-height:240px; overflow:auto; }
+.bonus-pick label { display:grid; grid-template-columns:18px minmax(0,1fr); align-items:start; column-gap:8px; font-weight:500; font-size:13px; margin:0; padding:5px 2px; cursor:pointer; }
+.bonus-pick input[type=checkbox] { width:16px; height:16px; margin:1px 0 0; }
+.bonus-pick-all { font-weight:650 !important; align-items:center !important; border-bottom:1px solid var(--border); padding-bottom:7px !important; margin-bottom:2px !important; }
+.bonus-pick-mail { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; color:var(--ink); }
+.bonus-pick-cycle { grid-column:2; color:var(--muted); font-size:12px; }
+.bonus-pick-cycle b { color:var(--blue); font-weight:650; }
