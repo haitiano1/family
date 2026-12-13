@@ -1,3 +1,15 @@
+**Sửa Family: Bù ngày cho khách.**
+
+- Hộp **Sửa Family** có thêm ô **Bù ngày cho khách** (0–365 ngày, mặc định 0 là không đổi).
+- Nhập số ngày thì mọi khách có hạn dùng trong Family đó được cộng thêm số ngày vào cả **ngày mua** và **hạn dùng**. Ví dụ khách 12/11/2026–12/12/2026 cộng 5 ngày thành 17/11/2026–17/12/2026.
+- Dưới ô có dòng xem trước chu kỳ mới của từng khách trước khi bấm Lưu. Sau khi lưu, mỗi khách được bù có một dòng trong Nhật ký (hạn cũ → hạn mới).
+- Mỗi lần lưu với số ngày khác 0 là cộng thêm một lần nữa; ô luôn về 0 khi mở lại.
+- Lịch sử mua mới giữ nguyên ngày mua ban đầu; trang tra cứu của khách hiện hạn mới ngay.
+
+Dùng Cập nhật một chạm. Không đổi cấu trúc dữ liệu.
+
+---
+
 **Fix lỗi: Copy mail cả cột. Kho tự khóa sau 1 tiếng.**
 
 - Mỗi cột Chờ fix, Đang fix, Đã fix có nút **Copy mail** cạnh tên cột. Nút này sao chép toàn bộ mail lỗi trong cột, mỗi mail một dòng, theo đúng thứ tự đang xếp. Mail trùng chỉ lấy một lần.
