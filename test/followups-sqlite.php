@@ -118,4 +118,12 @@ q($db,'UPDATE vault_items SET payload=? WHERE id=?',[json_encode(vaultSeal(json_
 vaultFamArchiveSnap($db,$kho);$copy=vaultFamArchiveRead($db,$own)[(string)$prep]??null;
 check(($copy['password']??'')==='Arch-pass-1'&&$copy['totp']['secret']==='JBSWY3DPEHPK3PXP'&&$copy['note']==='trial 9h','Family lưu trữ keeps the old owner account');
 q($db,'DELETE FROM vault_items WHERE id=?',[$archItem]);vaultFamArchiveSnap($db,$kho);check((vaultFamArchiveRead($db,$own)[(string)$prep]['password']??'')==='Arch-pass-1','kept after the Kho info is deleted');
+// Fix lỗi / Đổi Family to a typed new mail keeps the old owner and its Kho info in Family lưu trữ (0.62.3).
+q($db,'INSERT INTO accounts(email,note,created_at) VALUES (?,?,?)',['keep.old@example.com','',stamp()]);$oldAcc=(int)$db->lastInsertId();
+q($db,"INSERT INTO families(name,manager_id,created_at,service,note,trial_date,archived_at) VALUES ('Family Keep',?,?,'youtube','ghi chú','2026-11-02','')",[$oldAcc,stamp()]);$keepFam=(int)$db->lastInsertId();
+q($db,'INSERT INTO vault_items(payload,revision,created_at,updated_at,family_id) VALUES (?,0,?,?,?)',['{"sealed":1}',stamp(),stamp(),$keepFam]);$keepItem=(int)$db->lastInsertId();
+$fam=one($db,'SELECT f.*,a.email AS manager_email FROM families f JOIN accounts a ON a.id=f.manager_id WHERE f.id=?',[$keepFam]);
+$r=issueReplaceManager($db,$fam,'keep.new@example.com',stamp(),stamp(),0);
+$kept=one($db,"SELECT f.*,a.email FROM families f JOIN accounts a ON a.id=f.manager_id WHERE a.email='keep.old@example.com'");
+check($r['keptOld']===true&&$kept&&$kept['archived_at']!==''&&$kept['name']==='Family Keep · Mail cũ'&&(int)one($db,'SELECT family_id FROM vault_items WHERE id=?',[$keepItem])['family_id']===(int)$kept['id'],'old owner kept in Family lưu trữ with its Kho info');
 echo "ok\n";
