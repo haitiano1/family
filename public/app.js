@@ -723,3 +723,23 @@ document.addEventListener('keydown',event=>{if(event.key==='Escape'){document.qu
 // Start last: a page opened directly (refresh, bookmark) draws only after every top-level const above exists.
 try {await refresh();} catch {$('#main').innerHTML='<div class="error-box">Không thể tải dữ liệu. Kiểm tra máy chủ rồi tải lại trang.</div>';}
 setInterval(sync, 10000);
+
+// Copy highlight (0.65.0), on every page: tapping something to copy marks that cell and its whole row (bold), so the
+// account being worked on stays easy to spot. The mark stays until the next copy, also when the page draws again
+// (Kho codes, Nháp trial updates): it is found again by the copy button's own attributes. Copy buttons outside a row
+// (Copy tất cả mail, Copy mail of a column…) mark nothing.
+const copyMark={key:'',cell:null,row:null,queued:false};
+const copySource=el=>el?.closest?.('[data-action="copy-info"],[data-vault-action$="-copy"]');
+const copyRowOf=el=>el.closest('tr,.vault-card,.issue-card,li');
+function copyKey(el){return ['data-action','data-vault-action','data-id','data-copy-label','data-copy'].filter(a=>el.hasAttribute(a)).map(a=>`[${a}="${CSS.escape(el.getAttribute(a))}"]`).join('');}
+function paintCopyMark(source){
+  copyMark.cell?.classList.remove('copy-cell');copyMark.row?.classList.remove('copy-row');copyMark.cell=copyMark.row=null;
+  const row=source&&copyRowOf(source);if(!row)return;
+  copyMark.cell=source.closest('.info-line,td,.vault-tile,.vault-chip')||source;copyMark.row=row;copyMark.cell.classList.add('copy-cell');row.classList.add('copy-row');
+}
+document.addEventListener('click',event=>{const source=copySource(event.target);if(!source||!copyRowOf(source))return;copyMark.key=copyKey(source);paintCopyMark(source);
+  // The page's own handler may draw the rows again right after the copy.
+  setTimeout(()=>{if(!copyMark.cell?.isConnected)paintCopyMark(document.querySelector(copyMark.key));},0);});
+new MutationObserver(()=>{if(!copyMark.key||copyMark.queued||(copyMark.cell?.isConnected&&copyMark.cell.classList.contains('copy-cell')&&copyMark.row?.classList.contains('copy-row')))return;copyMark.queued=true;
+  requestAnimationFrame(()=>{copyMark.queued=false;if(copyMark.cell?.isConnected&&copyMark.cell.classList.contains('copy-cell')&&copyMark.row?.classList.contains('copy-row'))return;const source=document.querySelector(copyMark.key);if(source)paintCopyMark(source);else{copyMark.cell=copyMark.row=null;}});
+}).observe(document.body,{childList:true,subtree:true,attributes:true,attributeFilter:['class']});
