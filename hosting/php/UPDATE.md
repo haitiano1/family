@@ -1,3 +1,7 @@
+# 0.62.4 — Kho: nút Báo lỗi lên hàng nút trên cùng
+
+Dùng **Cập nhật một chạm**. Không đổi cấu trúc dữ liệu. Chỉ đổi `public_html/vault.js`, `public_html/style.css`, `public_html/dark.css`. Sau khi cập nhật, tải lại trang.
+
 # 0.62.3 — Đổi mail chủ: luôn giữ thông tin mail cũ trong Family lưu trữ
 
 Dùng **Cập nhật một chạm**. Không đổi cấu trúc dữ liệu. Đổi `family-private/issues.php`, `public_html/app.js`. Sau khi cập nhật, tải lại trang.

@@ -1,3 +1,13 @@
+**Kho tài khoản: nút Báo lỗi nằm ở hàng nút trên cùng.**
+
+- Nút **Báo lỗi** chuyển lên hàng nút trên cùng, cạnh Bổ sung thông tin và Nhập từ Sheet. Cột thao tác trong bảng trở lại như cũ (chỉ còn ✎ ×).
+- Khi mở Kho của một Family (từ trang Family), Báo lỗi chọn sẵn Family đó. Family đang có lỗi chưa fix thì nút thành **Xem lỗi** màu đỏ.
+- Khi xem tất cả Family, Báo lỗi mở hộp thoại để bạn chọn Family.
+
+Dùng Cập nhật một chạm. Không đổi cấu trúc dữ liệu.
+
+---
+
 **Đổi mail chủ: luôn giữ đủ thông tin mail cũ trong Family lưu trữ.**
 
 - Trước đây, khi Fix lỗi (hoặc Đổi Family) sang một mail mới **tự gõ tay**, thông tin Kho của mail cũ bị xóa.
