@@ -1921,3 +1921,13 @@ table.trial-months td.trial-n-done, table.trial-months td.trial-n-error { backgr
 .bonus-pick-mail { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; color:var(--ink); }
 .bonus-pick-cycle { grid-column:2; color:var(--muted); font-size:12px; }
 .bonus-pick-cycle b { color:var(--blue); font-weight:650; }
+
+/* Copy highlight (0.65.0): the copied cell and its whole row, on every page */
+tr.copy-row > td { background-color: #fff8ec; font-weight: 700; }
+tr.copy-row > td :is(button, span, a, strong, b, div) { font-weight: 700; }
+tr.copy-row > td.copy-cell, .trial-grid tr.copy-row > td.copy-cell, .trial-grid tr.copy-row > td.trial-mail.copy-cell { background-color: #fde68a; box-shadow: inset 0 0 0 2px #f59e0b; }
+tr.copy-row > td.copy-cell :is(button, span, a, strong, div), .trial-grid tr.copy-row > td.trial-mail.copy-cell .trial-cell { color: #7c2d12; }
+:is(.vault-card, .issue-card, li).copy-row { box-shadow: 0 0 0 2px #f59e0b; }
+:is(.vault-card, .issue-card, li).copy-row :is(button, span, a, strong, b, div) { font-weight: 700; }
+.info-line.copy-cell { background-color: #fde68a; box-shadow: 0 0 0 2px #f59e0b; border-radius: 6px; }
+:is(.vault-tile, .vault-chip, button).copy-cell { background-color: #fde68a !important; box-shadow: inset 0 0 0 2px #f59e0b; border-radius: 10px; }

@@ -1,3 +1,14 @@
+**Highlight ô vừa copy trên toàn web.**
+
+- Bấm vào ô nào để sao chép (mail, mật khẩu, khóa 2FA, mã 2FA, ngày trial… ở Nháp trial, Kho tài khoản, Family lưu trữ, bảng khách) thì **ô đó được tô vàng, viền cam** và **cả dòng in đậm**.
+- Ở Nháp trial và Kho, dòng vẫn được đánh dấu như cũ (mail tô cam); giờ thêm ô vừa copy và chữ in đậm.
+- Trong ô có nhiều dòng (tên, mail, liên hệ của khách) thì chỉ dòng vừa copy được tô.
+- Highlight giữ đến lần copy tiếp theo, kể cả khi trang tự vẽ lại (mã 2FA đổi, đồng bộ). Các nút copy cả nhóm (Copy tất cả mail, Copy mail của cột) không đổi highlight.
+
+Dùng Cập nhật một chạm. Không đổi cấu trúc dữ liệu.
+
+---
+
 **Sửa Family: Bù ngày cho khách.**
 
 - Hộp **Sửa Family** có thêm ô **Bù ngày cho khách** (0–365 ngày, mặc định 0 là không đổi).
