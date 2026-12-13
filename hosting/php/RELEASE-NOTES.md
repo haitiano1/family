@@ -1,3 +1,13 @@
+**Bấm khoảng trống trong ô cũng copy.**
+
+- Ở Nháp trial, Kho tài khoản, Family lưu trữ và bảng khách, bấm vào chỗ trống bất kỳ trong ô (bên phải hay bên dưới chữ) cũng copy nội dung ô và highlight ô đó, như bấm vào chữ.
+- Ô có nhiều dòng (tên, mail, liên hệ của khách): bấm vào dòng nào thì copy dòng đó.
+- Nút, đường link, ô ghi chú và chữ đang bôi đen vẫn làm việc của nó. Ở chế độ quét chuột, kéo để chọn nhiều dòng vẫn không copy.
+
+Dùng Cập nhật một chạm. Không đổi cấu trúc dữ liệu.
+
+---
+
 **Highlight ô vừa copy trên toàn web.**
 
 - Bấm vào ô nào để sao chép (mail, mật khẩu, khóa 2FA, mã 2FA, ngày trial… ở Nháp trial, Kho tài khoản, Family lưu trữ, bảng khách) thì **ô đó được tô vàng, viền cam** và **cả dòng in đậm**.
