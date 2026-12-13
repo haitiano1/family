@@ -1,3 +1,15 @@
+**Đổi mail chủ: luôn giữ đủ thông tin mail cũ.**
+
+- Trước đây, khi Fix lỗi (hoặc Đổi Family) sang một mail mới **tự gõ tay**, thông tin Kho của mail cũ bị xóa.
+- Từ bản này, mail cũ cùng **mật khẩu, 2FA, mail khôi phục và Note** luôn được giữ trong **Khách lưu trữ → Family lưu trữ** với tên «Tên Family · Mail cũ». Cách này giống khi đổi sang mail lấy từ Nháp trial hay mail đã chuẩn bị sẵn.
+- Xem được ở Family lưu trữ (không cần mật khẩu Kho, sau lần mở Kho kế tiếp) và trong Kho → Thông tin chưa ghép Family.
+- Ghi chú của thẻ Đã fix ghi thêm «mail cũ cùng thông tin Kho được giữ trong Family lưu trữ».
+- Các lần đổi mail trước bản này mà đã mất thông tin thì không lấy lại được.
+
+Dùng Cập nhật một chạm. Không đổi cấu trúc dữ liệu.
+
+---
+
 **Nháp trial: bấm số trong Thống kê theo tháng để xem tài khoản.**
 
 - Ở **Thống kê theo tháng**, bấm vào số ở cột **Xong**, **Lỗi** hoặc **Tổng** là mở bảng các tài khoản của tháng đó.
