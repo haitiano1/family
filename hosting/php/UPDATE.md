@@ -1,3 +1,7 @@
+# 0.66.2 — Lấy từ Nháp trial: bỏ mail đã vào Kho
+
+Dùng **Cập nhật một chạm**. Không đổi cấu trúc dữ liệu. Chỉ đổi `public_html/trial.js` và `public_html/followups.js`. Sau khi cập nhật, tải lại trang.
+
 # 0.66.1 — Fix lỗi: ✎ sửa nội dung lỗi
 
 Dùng **Cập nhật một chạm**. Không đổi cấu trúc dữ liệu. Chỉ đổi `public_html/app.js`, `public_html/style.css`, `public_html/dark.css`. Sau khi cập nhật, tải lại trang.
