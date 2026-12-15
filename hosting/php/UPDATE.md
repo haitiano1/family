@@ -1,3 +1,7 @@
+# 0.66.1 — Fix lỗi: ✎ sửa nội dung lỗi
+
+Dùng **Cập nhật một chạm**. Không đổi cấu trúc dữ liệu. Chỉ đổi `public_html/app.js`, `public_html/style.css`, `public_html/dark.css`. Sau khi cập nhật, tải lại trang.
+
 # 0.66.0 — Kho: Copy mail
 
 Dùng **Cập nhật một chạm**. Không đổi cấu trúc dữ liệu. Chỉ đổi `public_html/vault.js`, `public_html/style.css`, `public_html/dark.css`. Sau khi cập nhật, tải lại trang.

@@ -1,3 +1,12 @@
+**Fix lỗi: ✎ sửa nội dung lỗi.**
+
+- Mỗi thẻ lỗi có biểu tượng **✎** ngay cạnh nội dung lỗi (ví dụ «Bị quét»). Bấm vào để sửa nội dung lỗi và ghi chú trong một hộp nhỏ.
+- Hộp này không đổi trạng thái lỗi (Chờ fix, Đang fix, Đã fix). Muốn đổi trạng thái hoặc xử lý thì vẫn dùng «Sửa lỗi» hay «Đã fix» như cũ.
+
+Dùng Cập nhật một chạm. Không đổi cấu trúc dữ liệu.
+
+---
+
 **Kho tài khoản: Copy mail.**
 
 - Nút **Copy mail** cạnh «Tùy chỉnh cột» sao chép mọi mail Family đang hiện trong danh sách, mỗi mail một dòng, theo đúng thứ tự, để dán vào công cụ checklive.
