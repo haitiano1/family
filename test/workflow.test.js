@@ -1110,3 +1110,14 @@ test('Bù ngày cho khách moves purchase and end dates of a Family on together 
   const later=Object.fromEntries((await a('state')).members.map(m=>[m.email,m]));assert.equal(later['bonus1@example.com'].expires_at,'2026-12-20');assert.equal(later['bonus2@example.com'].expires_at,'2027-02-03');
  }finally{await f.close();}
 });
+test('Nhật ký gọn: journal entries carry their changes (0.67.0)',async()=>{
+ const f=await fixture();try{const a=f.admin;
+  const family=await a('families','POST',{name:'Nhật ký A',manager_email:'journal-a@example.com'},201),other=await a('families','POST',{name:'Nhật ký B',manager_email:'journal-b@example.com'},201);
+  const m=await a('members','POST',{family_id:family.id,email:'journal-guest@example.com',joined_at:'2026-11-12',expires_at:'2026-12-12',plan_months:1},201);
+  const member=(await a('state')).members.find(x=>x.id===m.id);
+  await a('members/transfer','POST',{family_id:other.id,source_family_id:family.id,expected_manager_email:'journal-b@example.com',members:[{id:m.id,revision:member.renewal_revision,expected_email:'journal-guest@example.com'}]});
+  const entry=(await a('journal?category=transfer')).entries[0];assert.equal(entry.change_count>=1,true);
+  const move=entry.changes.find(c=>c.table==='members');assert.equal(Number(move.before.family_id),family.id);assert.equal(Number(move.after.family_id),other.id);assert.equal(move.after.email,'journal-guest@example.com');
+  assert.deepEqual((await a('journal?category=transfer')).entries.filter(e=>e.kind==='log').length,0);
+ }finally{await f.close();}
+});

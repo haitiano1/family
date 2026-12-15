@@ -1939,3 +1939,8 @@ tr.copy-row > td.copy-cell :is(button, span, a, strong, div), .trial-grid tr.cop
 .issue-title-row { display:flex; align-items:center; gap:6px; margin:14px 0 7px; }
 .issue-title-row h3 { margin:0 !important; min-width:0; overflow-wrap:anywhere; }
 .issue-title-edit { width:28px; height:28px; min-width:28px; padding:0; font-size:14px; flex:none; }
+/* Nhật ký gọn (0.67.0) */
+.journal-message > div + div { margin-top: 3px; }
+.journal-message b { font-weight: 650; }
+.journal-fam { font-weight: 650; color: var(--blue); text-decoration: none; border-bottom: 1px dashed currentColor; }
+.journal-fam:hover { border-bottom-style: solid; }
