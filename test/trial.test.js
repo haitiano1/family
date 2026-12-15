@@ -164,16 +164,17 @@ test('Đổi Family lists the ✓ accounts of the last month that no Family with
       row(3, 'chu.cu@gmail.com', '2026-12-05T01:00:00.000Z'), // the Family's own mail
       row(4, 'khach.f1@gmail.com', '2026-12-05T01:00:00.000Z'), // one of its customers
       row(5, 'da.co.khach@gmail.com', '2026-12-05T01:00:00.000Z'), // owns a Family with customers
-      row(6, 'kho.trong@gmail.com', '2026-12-04T01:00:00.000Z', { family_id: 3, hidden: true }), // Đưa về Kho made it, still empty
+      row(11, 'kho.chua.ghep@gmail.com', '2026-12-05T02:00:00.000Z', { kho_at: '2026-12-05T03:00:00.000Z' }), // sent to the Kho
+      row(6, 'kho.trong@gmail.com', '2026-12-04T01:00:00.000Z', { family_id: 3, hidden: true }), // Đưa về Kho made it, still empty: in the Kho, so left out (0.66.2)
       row(7, 'chua.xong@gmail.com', '', { status: '' }), row(8, 'loi@gmail.com', '2026-12-05T01:00:00.000Z', { status: 'error' }),
       row(9, 'qua.cu@gmail.com', '2026-11-04T01:00:00.000Z'), row(10, 'khong-phai-mail', '2026-12-05T01:00:00.000Z')] },
     { key: 'others', name: 'Làm cho người khác', rows: [row(1, 'moi.nhat@gmail.com', '2026-12-05T15:00:00.000Z'), row(2, 'nguoi.khac@gmail.com', '2026-12-06T01:00:00.000Z')] },
     { key: 'cempty12345', name: 'Trống', rows: [] }];
   const groups = trialSwitchRows(flows, { family, families, members, today: '2026-12-06' });
-  assert.deepEqual(groups.map(g => [g.key, g.name, g.rows.map(r => r.id)]), [['mine', 'Bên tôi', [2, 6, 1]], ['others', 'Làm cho người khác', [2]]], 'newest first, once per Gmail, empty flows left out');
+  assert.deepEqual(groups.map(g => [g.key, g.name, g.rows.map(r => r.id)]), [['mine', 'Bên tôi', [2, 1]], ['others', 'Làm cho người khác', [2]]], 'newest first, once per Gmail, nothing already in the Kho, empty flows left out');
   assert.equal(TRIAL_SWITCH_DAYS, 31);
   assert.equal(TRIAL_SWITCH_FLOW, 'mine', 'the dialog lists Bên tôi only: accounts made for others are not for the shop\'s Families');
-  assert.deepEqual(trialSwitchRows(flows, { family, families, members, today: '2026-12-05' })[0].rows.map(r => r.id), [2, 6, 1, 9], '04/11 is still within a month of 05/12');
+  assert.deepEqual(trialSwitchRows(flows, { family, families, members, today: '2026-12-05' })[0].rows.map(r => r.id), [2, 1, 9], '04/11 is still within a month of 05/12');
   assert.equal(trialSwitchLabel(flows[0].rows[1]), 'moi.nhat@gmail.com · ✓ 21:07 05/12 · trial 21h07');
   assert.equal(trialSwitchLabel(row(1, 'a@gmail.com', 'x')), 'a@gmail.com');
 });

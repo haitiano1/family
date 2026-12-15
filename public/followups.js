@@ -168,10 +168,10 @@ function trialPickHtml(ctx, f) {
     + '<p class="subtext" id="followup-kho-help" role="status">Kho đang khóa: Đổi Family cần Kho để lưu mail cũ vào Nháp trial → Lưu trữ. Nhập mật khẩu ở đây (bấm Đổi Family là tự mở).</p>';
   if (status === 'ready') {
     const groups = trialSwitchChoices({ family: f, families: state.families || [], members: state.members || [], today: state.today });
-    if (!groups.length) return `${title}<p class="subtext">Luồng Bên tôi chưa có tài khoản ✓ dùng được: cần ✓ trong ${TRIAL_SWITCH_DAYS} ngày gần đây và chưa là chủ Family có khách.</p>${kho}`;
+    if (!groups.length) return `${title}<p class="subtext">Luồng Bên tôi chưa có tài khoản ✓ dùng được: cần ✓ trong ${TRIAL_SWITCH_DAYS} ngày gần đây và chưa vào Kho.</p>${kho}`;
     return `${title}<select id="field-trial_pick" name="trial_pick"><option value="">Không lấy, tự nhập mail chủ mới</option>`
       + groups.map(g => `<optgroup label="${escape(g.name)}">${g.rows.map(r => `<option value="${g.key}:${r.id}">${escape(trialSwitchLabel(r))}</option>`).join('')}</optgroup>`).join('')
-      + `</select><p class="subtext">Tài khoản ✓ ở luồng Bên tôi trong ${TRIAL_SWITCH_DAYS} ngày gần đây, mới nhất trước. Chọn là tự điền mail chủ mới và giờ ✓.</p>${kho}`;
+      + `</select><p class="subtext">Tài khoản ✓ ở luồng Bên tôi trong ${TRIAL_SWITCH_DAYS} ngày gần đây, chưa vào Kho, mới nhất trước. Chọn là tự điền mail chủ mới và giờ ✓.</p>${kho}`;
   }
   if (status === 'locked') return `<label>Lấy từ Nháp trial</label><p class="subtext">Nháp trial đang khóa: mở Kho (ô dưới) để chọn tài khoản ✓, hoặc tự nhập mail chủ mới.</p>${kho}`;
   if (status === 'failed') return `<label>Lấy từ Nháp trial</label><p class="subtext">Chưa mở được Nháp trial: ${escape(trialMessage() || 'lỗi kết nối.')} <button type="button" class="secondary tiny" data-followup-trial-retry>Thử lại</button></p>${kho}`;

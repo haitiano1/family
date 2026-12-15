@@ -1,3 +1,13 @@
+**Lấy từ Nháp trial: không còn hiện mail đã vào Kho.**
+
+- Danh sách «Lấy từ Nháp trial» (Fix lỗi → Đổi sang Gmail chủ mới, và Family cần xử lý → Đổi Family) giờ bỏ mọi mail đã vào Kho: mail đã bấm Đưa về Kho, hoặc mail đang là chủ của bất kỳ Family nào (kể cả Family trống chưa có khách).
+- Danh sách chỉ còn tài khoản ✓ ở luồng Bên tôi trong 31 ngày gần đây và chưa dùng đến.
+- Nếu vẫn muốn lấy một mail đã ở Kho làm chủ mới, chọn «Không lấy, tự nhập mail chủ mới» rồi gõ mail đó: thông tin Kho của mail vẫn được dùng như trước.
+
+Dùng Cập nhật một chạm. Không đổi cấu trúc dữ liệu.
+
+---
+
 **Fix lỗi: ✎ sửa nội dung lỗi.**
 
 - Mỗi thẻ lỗi có biểu tượng **✎** ngay cạnh nội dung lỗi (ví dụ «Bị quét»). Bấm vào để sửa nội dung lỗi và ghi chú trong một hộp nhỏ.

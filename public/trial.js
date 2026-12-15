@@ -1217,16 +1217,16 @@ function toKho(view, picked) {
 
 // ---------- Đổi Family từ Nháp trial (0.47.0) ----------
 // Family cần xử lý → Đổi Family offers the ✓ accounts of the flow Bên tôi (the shop's own trials; accounts made for
-// others are not for its Families) of the last month, newest first, once per Gmail. Left out: the Family's own mail and its customers, and a Gmail that owns another Family with
-// customers (a Family made by Đưa về Kho, still empty, is fine: its Kho info comes along).
+// others are not for its Families) of the last month, newest first, once per Gmail. Left out: the Family's own mail and its customers, and every
+// Gmail already in the Kho (0.66.2): moved there with Đưa về Kho, or the owner of any Family. Such a mail can still be typed in by hand.
 export const TRIAL_SWITCH_DAYS = 31;
 export function trialSwitchRows(flows, { family, families = [], members = [], today }) {
   const since = new Date(Date.parse(today + 'T12:00:00Z') - TRIAL_SWITCH_DAYS * 86400000).toISOString().slice(0, 10);
-  const owners = new Map(families.map(f => [String(f.manager_email).toLowerCase(), f])), busy = new Set(members.map(m => m.family_id));
+  const owners = new Set(families.map(f => String(f.manager_email).toLowerCase()));
   const guests = new Set(members.filter(m => m.family_id === family.id).map(m => String(m.email).toLowerCase())), seen = new Set();
   return flows.map(({ key, name, rows }) => ({ key, name, rows: rows.filter(row => {
-    const mail = row.email.trim().toLowerCase(), owner = owners.get(mail), day = row.status === 'done' ? trialDay(row.status_at) : '';
-    if (!day || day < since || !EMAIL.test(mail) || seen.has(mail) || guests.has(mail) || (owner && (owner.id === family.id || busy.has(owner.id)))) return false;
+    const mail = row.email.trim().toLowerCase(), day = row.status === 'done' ? trialDay(row.status_at) : '';
+    if (!day || day < since || !EMAIL.test(mail) || seen.has(mail) || guests.has(mail) || owners.has(mail) || row.family_id || row.kho_at) return false;
     seen.add(mail); return true;
   }).sort((a, b) => b.status_at.localeCompare(a.status_at) || b.id - a.id) })).filter(group => group.rows.length);
 }
