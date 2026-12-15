@@ -1935,3 +1935,7 @@ tr.copy-row > td.copy-cell :is(button, span, a, strong, div), .trial-grid tr.cop
 :is(.trial-grid, .customer-table) td:has(:is([data-action="copy-info"], [data-vault-action$="-copy"])) { cursor: pointer; }
 /* Kho: Copy mail cạnh Tùy chỉnh cột (0.66.0) */
 .vault-list-tools { display:flex; align-items:center; gap:6px; flex-wrap:wrap; }
+/* Fix lỗi: ✎ cạnh nội dung lỗi (0.66.1) */
+.issue-title-row { display:flex; align-items:center; gap:6px; margin:14px 0 7px; }
+.issue-title-row h3 { margin:0 !important; min-width:0; overflow-wrap:anywhere; }
+.issue-title-edit { width:28px; height:28px; min-width:28px; padding:0; font-size:14px; flex:none; }
