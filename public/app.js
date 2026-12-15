@@ -685,8 +685,56 @@ function journalAction(entry){
   const label=entry.category==='other'?'':journalCategories[entry.category],color={delete:'red',edit:'amber',create:'green',restore:'green',renewal:'blue',transfer:'blue',import:'blue'}[entry.category]||'';
   return `<span class="badge ${color}">${escape(label||entry.action)}</span>${label?`<span class="subtext">${escape(entry.action)}</span>`:''}`;
 }
+// Nhật ký gọn (0.67.0): one short line per change, from the changes the list now carries, e.g.
+// «khách a@gmail.com: Family A → Family B». Family names open that Family's Kho info (#vault/<id>) while it is in use.
+// Xem chi tiết keeps every field; entries without changes keep their old text.
+const journalHidden=new Set(['renewal_revision','revision','updated_at','created_at','done_at','resolution_note','order_custom','sort_order','snapshot']);
+function journalSummary(entry){
+  const changes=entry.changes||[],rows=(c)=>c.after||c.before||{},same=(a,b)=>String(a??'')===String(b??'');
+  const famRows=new Map(changes.filter(c=>c.table==='families').map(c=>[Number(c.id),rows(c)]));
+  // Mail of a manager id: the accounts changed here, else the Families as they are now (an owner swap keeps its accounts).
+  const mails=new Map([...(state.families||[]).map(f=>[Number(f.manager_id),f.manager_email]),...changes.filter(c=>c.table==='accounts').flatMap(c=>[c.before,c.after].filter(Boolean).map(r=>[Number(r.id),r.email]))]);
+  const famName=id=>{id=Number(id);const known=(state.families||[]).find(f=>f.id===id),issue=changes.find(c=>c.table==='issues'&&Number(rows(c).family_id)===id);return famRows.get(id)?.name||known?.name||(issue&&rows(issue).family_name)||(id?'Family #'+id:'Family');};
+  const fam=id=>{const known=(state.families||[]).find(f=>f.id===Number(id)&&!f.archived_at);return known?`<a class="journal-fam" href="#vault/${known.id}" title="Xem thông tin Kho của Family này">${escape(famName(id))}</a>`:`<b>${escape(famName(id))}</b>`;};
+  const val=(k,v)=>{const text=String(auditValue(k,v));return escape(text.length>40?text.slice(0,40)+'…':text);};
+  const diff=(c,skip=[])=>Object.keys({...c.before,...c.after}).filter(k=>auditLabels[k]&&!journalHidden.has(k)&&!auditHiddenFields.has(k)&&!skip.includes(k)&&!same(c.before?.[k],c.after?.[k]));
+  const parts=(c,keys)=>keys.slice(0,3).map(k=>`${escape(auditLabels[k])}: ${val(k,c.before?.[k])} → ${val(k,c.after?.[k])}`).join(', ')+(keys.length>3?', …':'');
+  const who=mail=>`<b>${escape(mail||'')}</b>`,lines=[],has=table=>changes.some(c=>c.table===table);
+  for(const c of changes){const r=rows(c),add=!c.before,gone=!c.after;
+    if(c.table==='members'){
+      if(add)lines.push(`Thêm khách ${who(r.email)} vào ${fam(r.family_id)}${r.expires_at?` · hạn ${day(r.expires_at)}`:''}`);
+      else if(gone)lines.push(`Xóa khách ${who(r.email)} khỏi ${fam(r.family_id)}`);
+      else{const moved=!same(c.before.family_id,c.after.family_id),cycle=!same(c.before.joined_at,c.after.joined_at)&&!same(c.before.expires_at,c.after.expires_at),keys=diff(c,['family_id',...(cycle?['joined_at','expires_at']:[])]);
+        if(moved)lines.push(`${who(c.after.email)}: ${fam(c.before.family_id)} → ${fam(c.after.family_id)}`);
+        // Both dates moved (Bù ngày, Gia hạn): one «chu kỳ» part.
+        const bits=[...(cycle?[`chu kỳ ${val('joined_at',c.before.joined_at)}–${val('expires_at',c.before.expires_at)} → ${val('joined_at',c.after.joined_at)}–${val('expires_at',c.after.expires_at)}`]:[]),...(keys.length?[parts(c,keys)]:[])];if(bits.length)lines.push(`${who(c.after.email)}: ${bits.join(', ')}`);}
+    }else if(c.table==='families'){
+      if(add)lines.push(`Thêm ${fam(c.id)}${mails.get(Number(r.manager_id))?` · ${who(mails.get(Number(r.manager_id)))}`:''}`);
+      else if(gone)lines.push(`Xóa ${fam(c.id)}`);
+      else if(!c.before.archived_at&&c.after.archived_at)lines.push(`Lưu trữ ${fam(c.id)}${mails.get(Number(c.after.manager_id))?` · ${who(mails.get(Number(c.after.manager_id)))}`:''}`); // a Family put away: one line, whatever else changed
+      else{if(c.before.archived_at&&!c.after.archived_at)lines.push(`Khôi phục ${fam(c.id)}`);
+        if(!same(c.before.manager_id,c.after.manager_id)){const from=mails.get(Number(c.before.manager_id)),to=mails.get(Number(c.after.manager_id));if(from&&to)lines.push(`${fam(c.id)}: mail chủ ${who(from)} → ${who(to)}`);else if(!changes.some(x=>x.table==='issues'&&x.before&&x.after&&!same(x.before.subject_email,x.after.subject_email)))lines.push(`${fam(c.id)}: đổi mail chủ`);}
+        const keys=diff(c,['archived_at','manager_id']);if(keys.length)lines.push(`${fam(c.id)}: ${parts(c,keys)}`);}
+    }else if(c.table==='issues'){
+      const where=r.family_id?fam(r.family_id):`<b>${escape(r.family_name||'')}</b>`;
+      if(add)lines.push(`Báo lỗi ${who(r.subject_email)} · ${where}: ${escape(r.title||'')}`);
+      else if(gone)lines.push(`Xóa lỗi ${who(r.subject_email)} · ${where}`);
+      else{// The parts that matter on the board: status, the new mail, the text; the fix details stay in Xem chi tiết.
+        const bits=[];if(!same(c.before.status,c.after.status))bits.push(`${val('status',c.before.status)} → ${val('status',c.after.status)}`);if(!same(c.before.subject_email,c.after.subject_email))bits.push(`đổi sang ${who(c.after.subject_email)}`);
+        const keys=diff(c,['family_name','family_id','status','subject_email','resolution','resolution_email','original_email']);if(keys.length)bits.push(parts(c,keys));if(bits.length)lines.unshift(`Lỗi ${who(c.before.subject_email)} · ${where}: ${bits.join(', ')}`);}
+    }else if(c.table==='archived_customers'){if(add)lines.push(`Lưu trữ khách ${who(r.email)}`);else if(gone)lines.push(`Khôi phục khách ${who(r.email)}`);}
+    else if(c.table==='renewal_history'){if(add)lines.push(`Gia hạn ${who(r.email)}: hạn ${val('expires_at',r.old_expires_at)} → ${val('expires_at',r.new_expires_at)}`);else if(gone)lines.push(`Xóa lượt gia hạn ${who(r.email)}`);else{const keys=diff(c);if(keys.length)lines.push(`Lượt gia hạn ${who(r.email)}: ${parts(c,keys)}`);}}
+    else if(c.table==='new_purchase_history'){if(!has('members')){if(add)lines.push(`Mua mới ${who(r.email)}`);else if(gone)lines.push(`Xóa lượt mua mới ${who(r.email)}`);else{const keys=diff(c);if(keys.length)lines.push(`Lượt mua mới ${who(r.email)}: ${parts(c,keys)}`);}}}
+    else if(c.table==='other_purchases'){if(add)lines.push(`Thêm sản phẩm ${escape(auditValue('product',r.product))} · ${who(r.email)}`);else if(gone)lines.push(`Xóa sản phẩm ${escape(auditValue('product',r.product))} · ${who(r.email)}`);else{const keys=diff(c);if(keys.length)lines.push(`Sản phẩm ${who(r.email)}: ${parts(c,keys)}`);}}
+    else if(c.table==='accounts'&&!has('families')&&!add&&!gone&&!same(c.before.email,c.after.email))lines.push(`Mail quản lý ${who(c.before.email)} → ${who(c.after.email)}`);
+  }
+  const notes=(entry.notes||[]).map(n=>String(n).replace(/^(Cá nhân|Hệ thống):\s*/,''));
+  if(!lines.length)return escape(notes.length?notes.join(' · '):String(entry.message||'').replace(new RegExp('^'+String(entry.action||'').replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'( · )?'),'').replace(/(^| · )(Cá nhân|Hệ thống):\s*/g,'$1'));
+  const more=Math.max(0,lines.length-4)+Math.max(0,(entry.change_count||0)-changes.length);
+  return lines.slice(0,4).map(l=>`<div>${l}</div>`).join('')+(more?`<div class="subtext">+ ${more} thay đổi khác · bấm Xem chi tiết</div>`:'');
+}
 async function loadJournal(){
-  const token=++journalToken;try{const data=await api('journal?'+new URLSearchParams({search:journalSearch,category:journalCategory,page:journalPage}));if(token!==journalToken||route()[0]!=='journal'||!$('#journal-list'))return;$('#journal-list').innerHTML=(data.entries.length?`<div class="table-wrap"><table><thead><tr><th>THỜI GIAN</th><th>THAO TÁC</th><th>NỘI DUNG</th><th>CHI TIẾT</th></tr></thead><tbody>${data.entries.map(e=>`<tr><td>${date(e.created_at)}<span class="subtext">${escape(e.actor)}</span></td><td>${journalAction(e)}</td><td class="journal-message">${escape(e.message)}</td><td>${btn('journal-details','Xem chi tiết','secondary tiny',`data-kind="${e.kind}" data-id="${e.id}"`)}</td></tr>`).join('')}</tbody></table></div>`:empty('Chưa có nhật ký phù hợp','Điều chỉnh tìm kiếm hoặc thực hiện một thao tác.'))+`<div class="journal-pages"><span>${data.total} mục · Trang ${data.page}</span>${btn('journal-page','← Trước','secondary tiny',`data-page="${Math.max(1,data.page-1)}" ${data.page<=1?'disabled':''}`)}${btn('journal-page','Sau →','secondary tiny',`data-page="${data.page+1}" ${data.page*data.page_size>=data.total?'disabled':''}`)}</div>`;labelTables();}catch(error){if(token===journalToken&&$('#journal-list'))$('#journal-list').innerHTML='<p class="error-box">'+escape(error.message)+'</p>';}
+  const token=++journalToken;try{const data=await api('journal?'+new URLSearchParams({search:journalSearch,category:journalCategory,page:journalPage}));if(token!==journalToken||route()[0]!=='journal'||!$('#journal-list'))return;$('#journal-list').innerHTML=(data.entries.length?`<div class="table-wrap"><table><thead><tr><th>THỜI GIAN</th><th>THAO TÁC</th><th>NỘI DUNG</th><th>CHI TIẾT</th></tr></thead><tbody>${data.entries.map(e=>`<tr><td>${date(e.created_at)}<span class="subtext">${escape(e.actor)}</span></td><td>${journalAction(e)}</td><td class="journal-message">${e.kind==='audit'?journalSummary(e):escape(String(e.message||'').replace(/^(Cá nhân|Hệ thống):\s*/,''))}</td><td>${btn('journal-details','Xem chi tiết','secondary tiny',`data-kind="${e.kind}" data-id="${e.id}"`)}</td></tr>`).join('')}</tbody></table></div>`:empty('Chưa có nhật ký phù hợp','Điều chỉnh tìm kiếm hoặc thực hiện một thao tác.'))+`<div class="journal-pages"><span>${data.total} mục · Trang ${data.page}</span>${btn('journal-page','← Trước','secondary tiny',`data-page="${Math.max(1,data.page-1)}" ${data.page<=1?'disabled':''}`)}${btn('journal-page','Sau →','secondary tiny',`data-page="${data.page+1}" ${data.page*data.page_size>=data.total?'disabled':''}`)}</div>`;labelTables();}catch(error){if(token===journalToken&&$('#journal-list'))$('#journal-list').innerHTML='<p class="error-box">'+escape(error.message)+'</p>';}
 }
 const auditLabels={accounts:'Email quản lý',families:'Family',members:'Khách',archived_customers:'Khách lưu trữ',renewal_history:'Lịch sử gia hạn',new_purchase_history:'Lịch sử mua mới',other_purchases:'Sản phẩm khác',issues:'Lỗi',email:'Email',subject_email:'Mail gặp lỗi',original_email:'Mail báo lỗi ban đầu',customer_name:'Tên khách',contact:'Contact',name:'Tên',title:'Nội dung lỗi',note:'Ghi chú',joined_at:'Ngày mua',expires_at:'Ngày hết hạn',payment_status:'Thanh toán',amount:'Số tiền',plan_months:'Gói tháng',status:'Trạng thái lỗi',resolution_note:'Kết quả fix',resolution_email:'Mail sau fix',resolution:'Lựa chọn khi fix',renewal_status:'Trạng thái gia hạn'};
 Object.assign(auditLabels,{purchase_source:'Nguồn mua',trial_date:'Ngày trial',reported_on:'Ngày lỗi',service:'Dịch vụ',product:'Sản phẩm',family_name:'Tên Family',manager_email:'Mail quản lý',old_expires_at:'Hạn cũ',new_expires_at:'Hạn mới',old_purchase_at:'Ngày mua cũ',new_purchase_at:'Ngày mua mới',paid_at:'Ngày nhận tiền',renewal_amount:'Tiền gia hạn',renewal_paid_at:'Ngày nhận tiền gia hạn',renewal_note:'Ghi chú gia hạn',declined_at:'Ngày chọn Không gia hạn',membership_status:'Trạng thái thành viên',archived_at:'Ngày lưu trữ',restored_at:'Ngày khôi phục',reason:'Lý do lưu trữ',done_at:'Ngày Đã fix',target_type:'Loại mail',snapshot:'Hồ sơ khách đã lưu'});

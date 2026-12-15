@@ -1,3 +1,19 @@
+**Nhật ký gọn, dễ đọc.**
+
+- Cột Nội dung của Nhật ký giờ ghi mỗi thay đổi một dòng ngắn thay vì một chuỗi dài mail và tên ghép lại. Ví dụ:
+  - Chuyển Family: «khách a@gmail.com: Family A → Family B».
+  - Bù ngày, gia hạn: «khách a@gmail.com: chu kỳ 12/11/2026–12/12/2026 → 17/11/2026–17/12/2026».
+  - Fix lỗi: «Lỗi a@gmail.com · Family A: Chờ fix → Đã fix, đổi sang b@gmail.com».
+  - Sửa khách: «khách a@gmail.com: Ghi chú: — → khách quen».
+  - Thêm khách, báo lỗi, lưu trữ Family… cũng một dòng.
+- Tên Family (gạch chân chấm) bấm được: mở **thông tin Kho của Family đó** (cần mở Kho). Family đã lưu trữ thì chỉ hiện tên.
+- Mỗi mục hiện tối đa 4 dòng; nhiều hơn thì có «+ N thay đổi khác», bấm **Xem chi tiết** để xem đủ như trước.
+- Tìm kiếm vẫn tìm được theo mail và tên Family như cũ. Nhật ký cũ (trước khi có dữ liệu thay đổi) vẫn hiện như trước, bỏ chữ «Cá nhân:».
+
+Dùng Cập nhật một chạm. Không đổi cấu trúc dữ liệu.
+
+---
+
 **Lấy từ Nháp trial: không còn hiện mail đã vào Kho.**
 
 - Danh sách «Lấy từ Nháp trial» (Fix lỗi → Đổi sang Gmail chủ mới, và Family cần xử lý → Đổi Family) giờ bỏ mọi mail đã vào Kho: mail đã bấm Đưa về Kho, hoặc mail đang là chủ của bất kỳ Family nào (kể cả Family trống chưa có khách).

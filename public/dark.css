@@ -659,6 +659,8 @@ html:where([data-theme="dark"]).trial-focus .trial-focus-toggle { color: var(--b
 :where(html[data-theme="dark"]) :is(.vault-card, .issue-card, li).copy-row { box-shadow: 0 0 0 2px #64400d; }
 :where(html[data-theme="dark"]) .info-line.copy-cell { background-color: #322b0f; box-shadow: 0 0 0 2px #64400d; }
 :where(html[data-theme="dark"]) :is(.vault-tile, .vault-chip, button).copy-cell { background-color: #322b0f !important; box-shadow: inset 0 0 0 2px #64400d; }
+:where(html[data-theme="dark"]) .journal-fam { color: var(--blue-fg); text-decoration: none; border-bottom: 1px dashed currentColor; }
+:where(html[data-theme="dark"]) .journal-fam:hover { border-bottom-style: solid; }
 /* sync-status.css */
 :where(html[data-theme="dark"]) .sheet-health { color: #9fb9db; background: #19212e; border: 1px solid #283750; }
 :where(html[data-theme="dark"]) .sheet-health-dot { background: currentColor; }

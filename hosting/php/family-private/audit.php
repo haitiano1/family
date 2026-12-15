@@ -11,7 +11,7 @@ function finishAudit(bool $success=true): void {
     try{
         $after=snapshot($db);$changes=[];$identities=[];
         foreach(TRACKED_TABLES as $t){$beforeMap=array_column($s['before'][$t],null,'id');$afterMap=array_column($after[$t],null,'id');foreach(array_unique([...array_keys($beforeMap),...array_keys($afterMap)])as $id){$before=$beforeMap[$id]??null;$next=$afterMap[$id]??null;if($before!=$next){$changes[]=['table'=>$t,'id'=>$id,'before'=>$before,'after'=>$next];foreach([$before,$next]as $row)if($row){foreach(['email','subject_email','original_email','name','family_name']as $f)if(!empty($row[$f]))$identities[]=$row[$f];if($t==='families')foreach([...$s['before']['accounts'],...$after['accounts']]as $account)if($account['id']===$row['manager_id'])$identities[]=$account['email'];}}}}
-        if($changes||$s['messages'])q($db,'INSERT INTO audit_events(action,actor,message,details,created_at) VALUES (?,?,?,?,?)',[$s['action'],$s['actor'],implode(' · ',[$s['action'],...array_unique($identities),...$s['messages']]),json_encode(['changes'=>$changes],JSON_UNESCAPED_UNICODE|JSON_THROW_ON_ERROR),stamp()]);
+        if($changes||$s['messages'])q($db,'INSERT INTO audit_events(action,actor,message,details,created_at) VALUES (?,?,?,?,?)',[$s['action'],$s['actor'],implode(' · ',[$s['action'],...array_unique($identities),...$s['messages']]),json_encode(['changes'=>$changes,'messages'=>$s['messages']],JSON_UNESCAPED_UNICODE|JSON_THROW_ON_ERROR),stamp()]);
         $db->commit();
     }catch(Throwable $e){if($db->inTransaction())$db->rollBack();throw $e;}
 }
@@ -32,7 +32,15 @@ function journal(PDO $db): array {
     // conflicts between UNION literals and PDO native bound parameters on MariaDB.
     $union="SELECT id,'audit' AS kind,action,actor,message,created_at,CASE WHEN action LIKE 'Xóa %' OR action LIKE 'Lưu trữ %' OR action LIKE 'Tự động lưu trữ%' THEN 'delete' WHEN action LIKE 'Sửa %' OR action='Đổi mật khẩu kho' THEN 'edit' WHEN action LIKE 'Thêm %' OR action='Tạo mật khẩu kho' THEN 'create' WHEN action LIKE 'Gia hạn %' THEN 'renewal' WHEN action='Chuyển Family' THEN 'transfer' WHEN action LIKE 'Khôi phục %' THEN 'restore' WHEN action LIKE 'Nhập %' OR action LIKE 'Xem trước CSV%' THEN 'import' ELSE 'other' END AS category FROM audit_events UNION ALL SELECT id,'log' AS kind,'Nhật ký cũ' AS action,'Cá nhân' AS actor,message,created_at,'other' AS category FROM logs";$where=" WHERE LOWER(message) LIKE LOWER(?) ESCAPE '!'".($category==='all'?'':' AND CAST(category AS BINARY)=CAST(? AS BINARY)');$values=$category==='all'?[$pattern]:[$pattern,$category];
     $total=one($db,"SELECT COUNT(*) AS n FROM ($union) j$where",$values)['n'];$offset=($page-1)*50;
-    return ['entries'=>all($db,"SELECT * FROM ($union) j$where ORDER BY created_at DESC,id DESC LIMIT 50 OFFSET $offset",$values),'total'=>$total,'page'=>$page,'page_size'=>50];
+    $entries=all($db,"SELECT * FROM ($union) j$where ORDER BY created_at DESC,id DESC LIMIT 50 OFFSET $offset",$values);
+    foreach($entries as &$e)if($e['kind']==='audit')$e=[...$e,...journalBrief((string)(one($db,'SELECT details FROM audit_events WHERE id=?',[$e['id']])['details']??''))];unset($e);
+    return ['entries'=>$entries,'total'=>$total,'page'=>$page,'page_size'=>50];
+}
+// Nhật ký gọn (0.67.0): the first changes of each entry (long texts cut) for one short line per change.
+function journalBrief(string $raw): array {
+    $data=json_decode($raw?:'{}',true);if(!is_array($data))return ['changes'=>[],'change_count'=>0];$all=is_array($data['changes']??null)?$data['changes']:[];
+    $cut=fn($row)=>is_array($row)?array_map(fn($v)=>is_string($v)&&mb_strlen($v)>160?mb_substr($v,0,160).'…':$v,$row):$row;
+    return ['changes'=>array_map(fn($c)=>['table'=>$c['table'],'id'=>$c['id'],'before'=>$cut($c['before']),'after'=>$cut($c['after'])],array_slice($all,0,30)),'change_count'=>count($all),'notes'=>is_array($data['messages']??null)?array_slice($data['messages'],0,5):null];
 }
 function journalEntry(PDO $db,string $kind,int $id): array {
     $table=$kind==='audit'?'audit_events':'logs';$row=one($db,"SELECT * FROM `$table` WHERE id=?",[$id]);if(!$row)fail('Không tìm thấy nhật ký.',404);return [...$row,'kind'=>$kind,'changes'=>$kind==='audit'?json_decode($row['details'],true,512,JSON_THROW_ON_ERROR)['changes']:[]];
