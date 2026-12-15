@@ -1,3 +1,13 @@
+**Kho tài khoản: Copy mail.**
+
+- Nút **Copy mail** cạnh «Tùy chỉnh cột» sao chép mọi mail Family đang hiện trong danh sách, mỗi mail một dòng, theo đúng thứ tự, để dán vào công cụ checklive.
+- Nút theo tìm kiếm và bộ lọc: đang lọc «Fam đang lỗi» thì chỉ chép mail các Family đang lỗi; đang mở Kho của một Family thì chỉ chép mail Family đó.
+- Thông tin chưa ghép Family không được chép.
+
+Dùng Cập nhật một chạm. Không đổi cấu trúc dữ liệu.
+
+---
+
 **Bấm khoảng trống trong ô cũng copy.**
 
 - Ở Nháp trial, Kho tài khoản, Family lưu trữ và bảng khách, bấm vào chỗ trống bất kỳ trong ô (bên phải hay bên dưới chữ) cũng copy nội dung ô và highlight ô đó, như bấm vào chữ.
