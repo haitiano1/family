@@ -1933,3 +1933,5 @@ tr.copy-row > td.copy-cell :is(button, span, a, strong, div), .trial-grid tr.cop
 :is(.vault-tile, .vault-chip, button).copy-cell { background-color: #fde68a !important; box-shadow: inset 0 0 0 2px #f59e0b; border-radius: 10px; }
 /* A tap anywhere in a copy cell copies it (0.65.1) */
 :is(.trial-grid, .customer-table) td:has(:is([data-action="copy-info"], [data-vault-action$="-copy"])) { cursor: pointer; }
+/* Kho: Copy mail cạnh Tùy chỉnh cột (0.66.0) */
+.vault-list-tools { display:flex; align-items:center; gap:6px; flex-wrap:wrap; }
