@@ -13,7 +13,7 @@ import { renewalStatistics } from './statistics.js';
 import { recordNewPurchase, compensateFamily } from './purchases.js';
 import { initImporter } from './importer.js';
 import { today, expiry, isPendingPayment, sortCustomers, sortFamilies, purchaseExpiry } from './domain.js';
-import { beginAudit,finishAudit,cancelAudit,auditLog,auditAction,journal,journalEntry,withAudit } from './audit.js';
+import { beginAudit,finishAudit,cancelAudit,auditLog,auditAction,journal,journalEntry,withAudit,undoAudit } from './audit.js';
 import { initIssues } from './issues.js';
 import { initTransfers } from './transfer.js';
 import { initVault } from './vault.js';
@@ -165,6 +165,7 @@ async function handle(req, res) {
     if(url.pathname.startsWith('/api/vault/'))return send(res,200,await vaultRoute(req,res,url.pathname,['GET','HEAD'].includes(req.method)?{}:await body(req)));
     if(req.method==='GET'&&url.pathname==='/api/statistics')return send(res,200,renewalStatistics(db,Object.fromEntries(url.searchParams)));
     if(req.method==='GET'&&url.pathname==='/api/journal')return send(res,200,journal(db,url.searchParams));
+    if(req.method==='POST'&&/^\/api\/journal\/audit\/\d+\/undo$/.test(url.pathname))return send(res,200,undoAudit(db,Number(url.pathname.split('/')[4])));
     if(req.method==='GET'&&/^\/api\/journal\/(audit|log)\/\d+$/.test(url.pathname)){const [,,,kind,id]=url.pathname.split('/');const entry=journalEntry(db,kind,Number(id));if(!entry)fail('Không tìm thấy nhật ký.',404);return send(res,200,entry);}
     if(req.method==='POST'&&url.pathname==='/api/issues/order')return send(res,200,issues.reorder(await body(req,262144)));
     if(req.method==='POST'&&url.pathname==='/api/other-products/import/preview')return send(res,200,productImport.preview(await body(req,2000000)));

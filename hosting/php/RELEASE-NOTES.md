@@ -1,3 +1,14 @@
+**Hoàn tác trong Nhật ký.**
+
+- Các thao tác thường có nút **↶ Hoàn tác** cạnh «Xem chi tiết» trong Nhật ký: thêm, sửa, xóa khách; sửa thanh toán; gia hạn, sửa/xóa lượt gia hạn và mua mới; chuyển Family; sửa Family (cả **Bù ngày**); thêm, sửa, xóa lỗi; khôi phục hồ sơ lưu trữ.
+- Bấm Hoàn tác thì web hỏi lại, rồi đưa đúng các dòng của thao tác đó về như trước. Lần hoàn tác cũng được ghi vào Nhật ký; mục cũ hiện «Đã hoàn tác».
+- An toàn: chỉ hoàn tác được trong **7 ngày**, và chỉ khi các dòng đó **chưa bị sửa tiếp** sau thao tác. Ví dụ bù 5 ngày rồi bù thêm 2 ngày thì phải hoàn tác lần bù 2 ngày trước. Nếu có gì không khớp, web báo và không đổi gì.
+- Không hoàn tác được các thao tác đụng tới Kho hoặc đổi mail chủ (Fix lỗi đổi sang Gmail chủ mới, đổi email quản lý), lưu trữ/xóa Family, nhập Sheet/CSV, Đưa về Kho. Những mục này không có nút.
+
+Dùng Cập nhật một chạm. Không đổi cấu trúc dữ liệu.
+
+---
+
 **Nhật ký gọn, dễ đọc.**
 
 - Cột Nội dung của Nhật ký giờ ghi mỗi thay đổi một dòng ngắn thay vì một chuỗi dài mail và tên ghép lại. Ví dụ:

@@ -37,6 +37,7 @@ try {
     lookupAdminRequest($db,$route,$method);
     if($route==='/api/statistics'&&$method==='GET')reply(renewalStatistics($db,$_GET));
     if($route==='/api/journal'&&$method==='GET')reply(journal($db));
+    if(preg_match('~^/api/journal/audit/(\d+)/undo$~D',$route,$p)&&$method==='POST')reply(undoAudit($db,(int)$p[1]));
     if(preg_match('~^/api/journal/(audit|log)/(\d+)$~D',$route,$p)&&$method==='GET')reply(journalEntry($db,$p[1],(int)$p[2]));
     if($route==='/api/issues/order'&&$method==='POST')reply(reorderIssues($db,body(262144)));
     if($route==='/api/other-products/import/preview'&&$method==='POST')reply(productImportPreview($db,body(2000000)));
