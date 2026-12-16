@@ -1,3 +1,7 @@
+# 0.68.0 — Hoàn tác trong Nhật ký
+
+Dùng **Cập nhật một chạm**. Không đổi cấu trúc dữ liệu. Đổi `public_html/app.js`, `style.css`, `dark.css`, `public_html/api.php` và `family-private/audit.php`. Sau khi cập nhật, tải lại trang.
+
 # 0.67.0 — Nhật ký gọn
 
 Dùng **Cập nhật một chạm**. Không đổi cấu trúc dữ liệu. Đổi `public_html/app.js`, `style.css`, `dark.css` và `family-private/audit.php`. Sau khi cập nhật, tải lại trang.
