@@ -1156,3 +1156,30 @@ test('PHP Nhật ký gọn: journal entries carry their changes (0.67.0)',async(
   const move=entry.changes.find(c=>c.table==='members');assert.equal(Number(move.before.family_id),family.id);assert.equal(Number(move.after.family_id),other.id);assert.equal(move.after.email,'journal-guest@example.com');
   assert.deepEqual((await a('journal?category=transfer')).entries.filter(e=>e.kind==='log').length,0);
 });
+test('PHP Hoàn tác puts a journal entry back and refuses when the rows changed later (0.68.0)',async()=>{
+ const f=await fixture();await f.login();const a=f.req;
+  const family=await a('families','POST',{name:'Hoàn tác A',manager_email:'undo-a@example.com'},201),other=await a('families','POST',{name:'Hoàn tác B',manager_email:'undo-b@example.com'},201);
+  const m=await a('members','POST',{family_id:family.id,email:'undo-guest@example.com',joined_at:'2026-11-12',expires_at:'2026-12-12',plan_months:1,note:'cũ'},201);
+  let member=(await a('state')).members.find(x=>x.id===m.id);
+  await a('members/transfer','POST',{family_id:other.id,source_family_id:family.id,expected_manager_email:'undo-b@example.com',members:[{id:m.id,revision:member.renewal_revision,expected_email:'undo-guest@example.com'}]});
+  let entry=(await a('journal?category=transfer')).entries.find(e=>e.kind==='audit');assert.equal(entry.undo,'ok');
+  const undone=await a('journal/audit/'+entry.id+'/undo','POST',{});assert.equal(undone.action,'Chuyển Family');
+  assert.equal((await a('state')).members.find(x=>x.id===m.id).family_id,family.id);
+  assert.equal((await a('journal?category=transfer')).entries.find(e=>e.id===entry.id&&e.kind==='audit').undo,'done');
+  await a('journal/audit/'+entry.id+'/undo','POST',{},409);
+  // A later change to the same customer blocks undoing the earlier one; the latest one can still be undone.
+  member=(await a('state')).members.find(x=>x.id===m.id);
+  await a('families/'+family.id,'PATCH',{name:'Hoàn tác A',manager_email:'undo-a@example.com',bonus_days:'5'});
+  const bonus=(await a('journal')).entries.find(e=>e.kind==='audit'&&e.action==='Sửa Family');assert.equal(bonus.undo,'ok');
+  member=(await a('state')).members.find(x=>x.id===m.id);assert.equal(member.expires_at,'2026-12-17');
+  await a('families/'+family.id,'PATCH',{name:'Hoàn tác A',manager_email:'undo-a@example.com',bonus_days:'2'});
+  await a('journal/audit/'+bonus.id+'/undo','POST',{},409);assert.equal((await a('state')).members.find(x=>x.id===m.id).expires_at,'2026-12-19');
+  const last=(await a('journal')).entries.find(e=>e.kind==='audit'&&e.action==='Sửa Family');await a('journal/audit/'+last.id+'/undo','POST',{});
+  assert.equal((await a('state')).members.find(x=>x.id===m.id).expires_at,'2026-12-17');
+  // Adding a customer can be undone too; changing the owner mail cannot.
+  const added=await a('members','POST',{family_id:family.id,email:'undo-new@example.com',joined_at:'2026-12-01',expires_at:'2027-01-01',plan_months:1},201);
+  const create=(await a('journal')).entries.find(e=>e.kind==='audit'&&e.action==='Thêm khách');await a('journal/audit/'+create.id+'/undo','POST',{});
+  assert.equal((await a('state')).members.some(x=>x.id===added.id),false);
+  await a('families/'+family.id,'PATCH',{name:'Hoàn tác A',manager_email:'undo-a2@example.com'});
+  const owner=(await a('journal')).entries.find(e=>e.kind==='audit'&&e.action==='Sửa Family');assert.equal(owner.undo,null);await a('journal/audit/'+owner.id+'/undo','POST',{},400);
+});

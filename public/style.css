@@ -1944,3 +1944,8 @@ tr.copy-row > td.copy-cell :is(button, span, a, strong, div), .trial-grid tr.cop
 .journal-message b { font-weight: 650; }
 .journal-fam { font-weight: 650; color: var(--blue); text-decoration: none; border-bottom: 1px dashed currentColor; }
 .journal-fam:hover { border-bottom-style: solid; }
+/* Hoàn tác (0.68.0) */
+.journal-undo { margin-left: 6px; }
+.journal-undone { display: inline-block; margin-left: 6px; padding: 3px 8px; border-radius: 999px; font-size: 11px; font-weight: 650; color: var(--muted); background: var(--soft, #eef2f7); white-space: nowrap; }
+.journal-undo-preview { padding: 10px 12px; border: 1px solid var(--border); border-radius: 12px; font-size: 13px; margin-bottom: 10px; }
+.journal-undo-preview > div + div { margin-top: 3px; }
