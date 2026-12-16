@@ -261,7 +261,6 @@ for (const eventName of ['input','change']) document.addEventListener(eventName,
 document.addEventListener('click', async event => {
   const button = event.target.closest('[data-action]'); if (!button) return;
   const { action, id, kind, email } = button.dataset;
-  if(action==='toggle-theme'){const text=window.familyTheme?.flip?.();if(text)toast(text,5000);return;}
   try {
     if(action.startsWith('followup-')){await followupAction(lookupContext,action,button);return;}
     if(await handleLookupAction(lookupContext,action,button))return;

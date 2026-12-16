@@ -1,3 +1,13 @@
+**Bỏ chế độ tối.**
+
+- Web quản lý và trang nhập mật khẩu luôn dùng **nền sáng**, cả ban đêm.
+- Không còn công tắc **Tối** trên thanh trên cùng; trên điện thoại, nút Tiện ích dời vào chỗ đó.
+- Trang tra cứu của khách không đổi (vốn luôn nền sáng).
+
+Dùng Cập nhật một chạm. Không đổi cấu trúc dữ liệu.
+
+---
+
 **Hoàn tác trong Nhật ký.**
 
 - Các thao tác thường có nút **↶ Hoàn tác** cạnh «Xem chi tiết» trong Nhật ký: thêm, sửa, xóa khách; sửa thanh toán; gia hạn, sửa/xóa lượt gia hạn và mua mới; chuyển Family; sửa Family (cả **Bù ngày**); thêm, sửa, xóa lỗi; khôi phục hồ sơ lưu trữ.
