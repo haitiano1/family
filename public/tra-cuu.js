@@ -71,6 +71,7 @@ function loginView(error = '', email = '', code = codeFromLink()) {
 
 const plan = item => item.plan_months ? `${item.plan_months} tháng` : 'Gói đang dùng';
 function expiryLine(item) {
+  if (item.frozen) return `<span class="sub ok">Đang bảo lưu · còn ${item.days_left} ngày</span>`;
   if (item.expiry_status === 'unknown') return '<span class="sub">Shop chưa nhập hạn</span>';
   if (item.expiry_status === 'expired') return `<span class="sub bad">Đã hết hạn ${Math.abs(item.days_left)} ngày</span>`;
   return `<span class="sub ok">${item.days_left === 0 ? 'Hết hạn hôm nay' : `Còn ${item.days_left} ngày`}</span>`;

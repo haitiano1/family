@@ -101,6 +101,7 @@ function renew(PDO $db,int $id,array $d,bool $apply): array {
             if ($p['paid_at'] && $p['paid_at']>today()) fail('Ngày đã nhận tiền không được ở tương lai.');
         }
         if ($apply || ($d['apply_now']??false)) {
+            if (!empty($m['frozen_at'])) fail('Khách đang bảo lưu hạn. Bỏ bảo lưu trong Sửa khách trước khi gia hạn.');
             if ($p['status']!=='paid') fail('Cần ghi nhận đã thanh toán đủ tiền gia hạn trước.');
             $plan=integer($d['plan_months']??0,1,120,'Chọn gói gia hạn từ 1 đến 120 tháng.');
             if (!$m['expires_at']) fail('Khách chưa có ngày hết hạn. Bổ sung hạn hiện tại trước khi gia hạn.');
@@ -236,6 +237,7 @@ function restoreBackup(PDO $db,array $d): array {
                 // Thống kê sửa/xóa (0.32.26): files made before have no deleted_at; their rows are all live.
                 if(in_array($t,['renewal_history','new_purchase_history'],true))$row=['deleted_at'=>'',...$row];
                 if($t==='invite_mails')$row=['auto_assign'=>0,...$row];
+                if($t==='members')$row=['frozen_at'=>'',...$row]; // Bảo lưu hạn (0.70.0): older files have no frozen_at
                 if($t==='family_followups')$row=['hidden_at'=>'',...$row]; // 0.50.0 Family đã xử lý
                 if($t==='family_statuses')$row=['notice'=>'','notice_at'=>'','notice_video'=>'','notice_link'=>'','notice_link_note'=>'',...$row];
                 foreach($columns as $c) if (!array_key_exists($c,$row) || (!is_null($row[$c]) && !is_string($row[$c]) && !is_int($row[$c]) && !is_float($row[$c]))) fail('Dữ liệu sao lưu thiếu trường hoặc sai định dạng.');

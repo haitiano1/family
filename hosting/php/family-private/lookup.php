@@ -909,7 +909,7 @@ function lookupAllocateJoin(PDO $db,array $m,array $status,array $period): bool 
 function lookupResult(PDO $db,string $address): array {
     $items=[];
     foreach(all($db,"SELECT m.*,f.name AS family_name FROM members m JOIN families f ON f.id=m.family_id WHERE m.email=? AND f.archived_at='' ORDER BY m.id",[$address]) as $m){
-        $status=lookupStatusRow($db,(int)$m['family_id']);$period=expiry($m['expires_at']);$allocated=lookupAllocateJoin($db,$m,$status,$period);
+        $status=lookupStatusRow($db,(int)$m['family_id']);$frozenRow=frozenView($m);$period=['expiry_status'=>$frozenRow['expiry_status'],'days_left'=>$frozenRow['days_left']];$allocated=lookupAllocateJoin($db,$m,$status,$period);
         $latest=one($db,"SELECT * FROM member_moves WHERE member_id=? AND state<>'cancelled' AND dismissed_at='' ORDER BY id DESC LIMIT 1",[$m['id']]);$move=null;
         // A "Đã mời, chưa vào" customer sees the Family as usual unless the shop gave them a link.
         if($latest&&$m['membership_status']==='invited'&&in_array($latest['state'],LOOKUP_OPEN_STATES,true)&&$latest['invite_id']===null)$latest=null;
@@ -922,7 +922,7 @@ function lookupResult(PDO $db,string $address): array {
         }
         $waiting=!$allocated&&!$move&&lookupJoinable($m)&&$status['status']==='active';$problem=lookupLatestReport($db,(int)$m['id']);
         $view=$move&&in_array($move['state'],LOOKUP_OPEN_STATES,true)?'move':(in_array($status['status'],LOOKUP_PROBLEM_STATUSES,true)?'incident':(($problem['state']??'')==='open'?'reported':($waiting?'waiting':($period['expiry_status']==='expired'?'expired':'normal'))));
-        $items[]=['member_ref'=>(int)$m['id'],'problem'=>$problem,'family_name'=>$m['family_name'],'plan_months'=>(int)$m['plan_months'],'expires_at'=>$m['expires_at'],...$period,'membership_status'=>$m['membership_status'],'status'=>$status['status'],'status_note'=>$status['note'],'notice'=>(string)($status['notice']??''),'notice_at'=>(string)($status['notice_at']??''),'notice_video'=>lookupVideoUrl($db,(string)($status['notice_video']??'')),'notice_link'=>(string)($status['notice_link']??''),'notice_link_note'=>(string)($status['notice_link_note']??''),'status_updated_at'=>$status['updated_at'],'view'=>$view,'move'=>$move];
+        $items[]=['member_ref'=>(int)$m['id'],'problem'=>$problem,'family_name'=>$m['family_name'],'plan_months'=>(int)$m['plan_months'],'expires_at'=>$frozenRow['expires_at'],...$period,'frozen'=>!empty($m['frozen_at']),'membership_status'=>$m['membership_status'],'status'=>$status['status'],'status_note'=>$status['note'],'notice'=>(string)($status['notice']??''),'notice_at'=>(string)($status['notice_at']??''),'notice_video'=>lookupVideoUrl($db,(string)($status['notice_video']??'')),'notice_link'=>(string)($status['notice_link']??''),'notice_link_note'=>(string)($status['notice_link_note']??''),'status_updated_at'=>$status['updated_at'],'view'=>$view,'move'=>$move];
     }
     return ['email'=>$address,'today'=>today(),'shop'=>lookupShopFor($db),'items'=>$items];
 }

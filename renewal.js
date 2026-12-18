@@ -21,6 +21,7 @@ export function initRenewals(db, { fail, text, calendarDate, log }) {
         payment = { status:data.status, amount, paid_at:paid, note };
       }
       if (apply || data.apply_now) {
+        if (m.frozen_at) fail('Khách đang bảo lưu hạn. Bỏ bảo lưu trong Sửa khách trước khi gia hạn.');
         if (payment.status !== 'paid') fail('Cần ghi nhận đã thanh toán đủ tiền gia hạn trước.');
         const plan = Number(data.plan_months || 0); let dates;
         try { dates = renewalDates(m.expires_at,payment.paid_at,plan); } catch (error) { fail(error.message); }

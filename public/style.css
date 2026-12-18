@@ -1939,3 +1939,12 @@ tr.copy-row > td.copy-cell :is(button, span, a, strong, div), .trial-grid tr.cop
 .journal-undone { display: inline-block; margin-left: 6px; padding: 3px 8px; border-radius: 999px; font-size: 11px; font-weight: 650; color: var(--muted); background: var(--soft, #eef2f7); white-space: nowrap; }
 .journal-undo-preview { padding: 10px 12px; border: 1px solid var(--border); border-radius: 12px; font-size: 13px; margin-bottom: 10px; }
 .journal-undo-preview > div + div { margin-top: 3px; }
+/* Bảo lưu hạn (0.70.0) */
+.badge.frozen { background: #e0f2fe; color: #075985; border-color: #bae6fd; }
+.freeze-box { margin: 2px 0 12px; padding: 10px 12px; border: 1px solid var(--border); border-radius: 12px; background: #f8fbff; }
+.freeze-toggle { display: flex; align-items: center; gap: 8px; font-weight: 650; margin: 0; cursor: pointer; }
+.freeze-toggle input { width: 17px; height: 17px; margin: 0; }
+.freeze-date { margin-top: 10px; }
+.freeze-date .form-field { margin-bottom: 4px; }
+#freeze-preview { margin: 6px 0 0; }
+#freeze-preview .bad { color: #b4232c; }
