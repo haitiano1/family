@@ -1,13 +1,12 @@
 **Bảo lưu hạn.**
 
-- Hộp **Sửa khách** có thêm mục **Bảo lưu hạn**, ngay dưới Ngày mua / Ngày hết hạn.
-- Tick vào thì hiện ô **Ngày bảo lưu** (mặc định hôm nay, sửa được, không được sau hôm nay) và dòng tính sẵn **còn bao nhiêu ngày** từ ngày đó đến hạn.
-- Lưu xong, khách được **đóng băng**: số ngày còn lại giữ nguyên mỗi ngày, không bị nhắc gia hạn, bảng khách hiện nhãn «❄ Bảo lưu · còn N ngày». Trang tra cứu của khách hiện «Đang bảo lưu · còn N ngày».
-- **Bỏ tick** rồi lưu: hạn tính tiếp từ hôm nay với đúng số ngày đã giữ (dòng xem trước cho biết hạn mới).
-- Trong lúc bảo lưu, ô Ngày hết hạn chỉ để xem; muốn gia hạn thì bỏ bảo lưu trước. Bù ngày cho Family vẫn cộng thêm vào số ngày đang giữ.
-- Mọi lần bảo lưu / bỏ bảo lưu được ghi vào Nhật ký và hoàn tác được.
+- Hộp **Sửa khách** có thêm mục **Bảo lưu hạn** ngay dưới Ngày mua / Ngày hết hạn. Tick vào thì hiện **Ngày bảo lưu** (mặc định hôm nay, sửa được) và dòng tính sẵn **còn bao nhiêu ngày** tới hạn.
+- Lưu xong, khách **rời Family** (trống 1 slot) và nằm trong **Khách lưu trữ** với nhãn «❄ Bảo lưu · giữ N ngày». Số ngày này giữ nguyên, không giảm theo ngày.
+- Khi khách dùng lại: vào Khách lưu trữ, bấm **Khôi phục**. Hộp «Bỏ bảo lưu · khôi phục khách» cho nhập **Ngày mua** và **Ngày hết hạn** mới, kèm dòng «Bảo lưu N ngày, cộng vào?»: ô số ngày sửa được; bấm **+ Cộng vào** thì cộng số ngày đó vào Ngày hết hạn (bấm lại để bỏ cộng). Không bấm thì giữ đúng hạn bạn nhập.
+- Khôi phục (mọi khách lưu trữ) giờ có **ô tìm Family** và danh sách Family kèm số slot đã dùng; Family đủ 5 khách không chọn được.
+- Bảo lưu và khôi phục được ghi vào Nhật ký và hoàn tác được.
 
-Dùng Cập nhật một chạm. Web tự thêm cột mới vào database.
+Dùng Cập nhật một chạm. Không đổi cấu trúc dữ liệu.
 
 ---
 

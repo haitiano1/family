@@ -1,6 +1,6 @@
 # 0.70.0 — Bảo lưu hạn
 
-Dùng **Cập nhật một chạm**. Web tự thêm cột `frozen_at` vào bảng `members` ở lần chạy đầu (không mất dữ liệu). Đổi `public_html/app.js`, `tra-cuu.js`, `style.css`, `api.php` và `family-private/core.php`, `records.php`, `business.php`, `lookup.php`, `schema.sql`. Sau khi cập nhật, tải lại trang.
+Dùng **Cập nhật một chạm**. Không đổi cấu trúc dữ liệu. Đổi `public_html/app.js`, `style.css` và `family-private/business.php`, `records.php`. Sau khi cập nhật, tải lại trang.
 
 # 0.69.0 — Bỏ chế độ tối
 
