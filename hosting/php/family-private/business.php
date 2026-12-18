@@ -101,7 +101,6 @@ function renew(PDO $db,int $id,array $d,bool $apply): array {
             if ($p['paid_at'] && $p['paid_at']>today()) fail('Ngày đã nhận tiền không được ở tương lai.');
         }
         if ($apply || ($d['apply_now']??false)) {
-            if (!empty($m['frozen_at'])) fail('Khách đang bảo lưu hạn. Bỏ bảo lưu trong Sửa khách trước khi gia hạn.');
             if ($p['status']!=='paid') fail('Cần ghi nhận đã thanh toán đủ tiền gia hạn trước.');
             $plan=integer($d['plan_months']??0,1,120,'Chọn gói gia hạn từ 1 đến 120 tháng.');
             if (!$m['expires_at']) fail('Khách chưa có ngày hết hạn. Bổ sung hạn hiện tại trước khi gia hạn.');
@@ -117,6 +116,16 @@ function renew(PDO $db,int $id,array $d,bool $apply): array {
         q($db,'UPDATE members SET renewal_status=?,renewal_amount=?,renewal_paid_at=?,renewal_note=?,declined_at=?,renewal_revision=renewal_revision+1 WHERE id=?',[$p['status'],$p['amount'],$p['paid_at'],$p['note'],$p['status']==='declined'?($m['declined_at']?:stamp()):'',$id]);
         logEntry($db,"Cá nhân: cập nhật gia hạn khách #$id: {$p['status']}");if($p['status']==='declined'){sweep($db);$record=one($db,'SELECT id FROM archived_customers WHERE original_member_id=? AND restored_at IS NULL ORDER BY id DESC LIMIT 1',[$id]);return ['ok'=>true,'applied'=>false,'archived'=>true,'archive_id'=>$record['id']];}return ['ok'=>true,'applied'=>false];
     });
+}
+// Bảo lưu hạn (0.70.0): the customer leaves the Family (the slot is free) and waits in Khách lưu trữ with the days left on
+// the freeze day; those days never go down. Khôi phục takes new dates, with the days kept added when asked.
+function freezeDays(string $from,string $to): int {return (int)round((strtotime($to.' UTC')-strtotime($from.' UTC'))/86400);}
+function freezeMember(PDO $db,int $id,string $frozenAt): array {
+    $m=one($db,'SELECT m.*,f.name AS family_name,f.service,a.email AS manager_email FROM members m JOIN families f ON f.id=m.family_id JOIN accounts a ON a.id=f.manager_id WHERE m.id=?',[$id]);if(!$m)fail('Không tìm thấy khách.',404);
+    $frozenAt=calendarDate($frozenAt);if(!$frozenAt)fail('Ngày bảo lưu không hợp lệ.');if(!$m['expires_at'])fail('Cần có Ngày hết hạn để bảo lưu hạn.');if($frozenAt>today())fail('Ngày bảo lưu không được sau hôm nay.');
+    $kept=freezeDays($frozenAt,(string)$m['expires_at']);if($kept<0)fail('Khách đã hết hạn trước ngày bảo lưu.');
+    $archive=archiveMemberRow($db,[...$m,'frozen_at'=>$frozenAt,'frozen_days'=>$kept],'Bảo lưu hạn từ '.implode('/',array_reverse(explode('-',$frozenAt))).", giữ $kept ngày.");
+    return ['ok'=>true,'frozen'=>true,'archive_id'=>$archive,'frozen_days'=>$kept];
 }
 function archiveMemberRow(PDO $db,array $m,string $reason,?int $familyArchive=null): int {
     q($db,'INSERT INTO archived_customers(original_member_id,email,customer_name,family_name,manager_email,snapshot,archived_at,reason,family_archive_id) VALUES (?,?,?,?,?,?,?,?,?)',[$m['id'],$m['email'],$m['customer_name'],$m['family_name'],$m['manager_email'],json_encode($m,JSON_UNESCAPED_UNICODE|JSON_THROW_ON_ERROR),stamp(),$reason,$familyArchive]);$archive=(int)$db->lastInsertId();
@@ -191,11 +200,14 @@ function restoreArchive(PDO $db,int $id,array $d,bool $wholeFamily=false): array
         }
         $family=one($db,'SELECT f.*,a.email FROM families f JOIN accounts a ON a.id=f.manager_id WHERE f.id=?',[(int)($d['family_id']??0)]);if (!$family || $family['archived_at']) fail('Chọn Family đang tồn tại để khôi phục.');
         if ($family['email']===$m['email']) fail('Email khách trùng tài khoản quản lý.');if (one($db,'SELECT id FROM members WHERE family_id=? AND email=?',[$family['id'],$m['email']])) fail('Email khách đã có trong Family này.',409);
+        // A customer back from Bảo lưu: the new dates from Khôi phục; without dates the days kept count from today.
+        if(!empty($m['frozen_at'])){$joined=is_string($d['joined_at']??null)&&$d['joined_at']!==''?calendarDate($d['joined_at']):(string)$m['joined_at'];$expires=is_string($d['expires_at']??null)&&$d['expires_at']!==''?calendarDate($d['expires_at']):gmdate('Y-m-d',strtotime(today().' UTC')+(int)($m['frozen_days']??0)*86400);
+            if($joined&&$expires<$joined)fail('Ngày hết hạn phải từ ngày mua trở đi.');$m['joined_at']=$joined;$m['expires_at']=$expires;}
         if (!$wholeFamily && ($m['membership_status']??'unknown')!=='invited' && one($db,"SELECT COUNT(*) AS n FROM members WHERE family_id=? AND membership_status!='invited'",[$family['id']])['n']>=5) fail('Family đã đủ 5 khách.');
         q($db,"INSERT INTO members(family_id,email,customer_name,contact,joined_at,expires_at,payment_status,amount,note,plan_months,membership_status,renewal_revision) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",[$family['id'],...memberValues($m),$m['renewal_revision']+1]);$new=(int)$db->lastInsertId();
         if($m['renewal_status']!=='declined')q($db,'UPDATE members SET renewal_status=?,renewal_amount=?,renewal_paid_at=?,renewal_note=?,declined_at=? WHERE id=?',[$m['renewal_status'],$m['renewal_amount'],$m['renewal_paid_at'],$m['renewal_note'],$m['declined_at'],$new]);
         q($db,"UPDATE issues SET family_id=?,family_name=?,target_id=?,revision=revision+1 WHERE family_id=? AND target_type='member' AND target_id=? AND subject_email=? AND created_at<=?",[$family['id'],$family['name'],$new,$m['family_id'],$m['id'],$m['email'],$r['archived_at']]);
-        q($db,'UPDATE archived_customers SET restored_at=?,restored_by=?,restored_member_id=? WHERE id=?',[stamp(),'Cá nhân',$new,$id]);q($db,'UPDATE renewal_history SET member_id=? WHERE archive_id=?',[$new,$id]);q($db,'UPDATE new_purchase_history SET member_id=? WHERE archive_id=?',[$new,$id]);logEntry($db,"Cá nhân: khôi phục khách lưu trữ #$id vào Family #{$family['id']}");return ['ok'=>true,'member_id'=>$new];
+        q($db,'UPDATE archived_customers SET restored_at=?,restored_by=?,restored_member_id=? WHERE id=?',[stamp(),'Cá nhân',$new,$id]);q($db,'UPDATE renewal_history SET member_id=? WHERE archive_id=?',[$new,$id]);q($db,'UPDATE new_purchase_history SET member_id=? WHERE archive_id=?',[$new,$id]);logEntry($db,"Cá nhân: khôi phục khách lưu trữ #$id vào Family #{$family['id']}".(!empty($m['frozen_at'])?"; bỏ bảo lưu, hạn {$m['joined_at']} → {$m['expires_at']}":''));return ['ok'=>true,'member_id'=>$new];
     });
 }
 const BASE_BACKUP_TABLES=['accounts','families','members','archived_customers','renewal_history','other_purchases','logs'];
@@ -237,7 +249,6 @@ function restoreBackup(PDO $db,array $d): array {
                 // Thống kê sửa/xóa (0.32.26): files made before have no deleted_at; their rows are all live.
                 if(in_array($t,['renewal_history','new_purchase_history'],true))$row=['deleted_at'=>'',...$row];
                 if($t==='invite_mails')$row=['auto_assign'=>0,...$row];
-                if($t==='members')$row=['frozen_at'=>'',...$row]; // Bảo lưu hạn (0.70.0): older files have no frozen_at
                 if($t==='family_followups')$row=['hidden_at'=>'',...$row]; // 0.50.0 Family đã xử lý
                 if($t==='family_statuses')$row=['notice'=>'','notice_at'=>'','notice_video'=>'','notice_link'=>'','notice_link_note'=>'',...$row];
                 foreach($columns as $c) if (!array_key_exists($c,$row) || (!is_null($row[$c]) && !is_string($row[$c]) && !is_int($row[$c]) && !is_float($row[$c]))) fail('Dữ liệu sao lưu thiếu trường hoặc sai định dạng.');

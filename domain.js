@@ -8,18 +8,6 @@ export function expiry(value, current = today()) {
   const days = Math.round((Date.parse(value) - Date.parse(current)) / 86400000);
   return { expiry_status: days < 0 ? 'expired' : days <= 2 ? 'due_soon' : 'active', days_left: days };
 }
-// Bảo lưu hạn (0.70.0): a frozen customer keeps the days left on the day of the freeze (frozen_at). The stored end
-// date stays as it was; the page sees it moved on every day (today + days kept), so the days left never go down.
-const dayMs=86400000,utc=value=>Date.parse(value+'T00:00:00Z');
-export const daysBetween=(from,to)=>Math.round((utc(to)-utc(from))/dayMs);
-export const addDays=(value,days)=>new Date(utc(value)+days*dayMs).toISOString().slice(0,10);
-export function frozenView(m,current=today()){
-  if(!m.frozen_at||!m.expires_at)return {...m,...expiry(m.expires_at,current)};
-  const kept=Math.max(0,daysBetween(m.frozen_at,m.expires_at));
-  return {...m,frozen_expires_at:m.expires_at,expires_at:addDays(current,kept),expiry_status:'active',days_left:kept,frozen_days:kept};
-}
-// The new end date when the freeze ends on `resume` (normally today): the days kept count from there.
-export const unfreezeExpiry=(m,resume=today())=>addDays(resume,Math.max(0,daysBetween(m.frozen_at,m.expires_at)));
 export const services = ['google_one', 'google_ai', 'youtube', 'other'];
 export const familyStatusLabels = { active:'Đang hoạt động', checking:'Đang kiểm tra', scanned:'Bị quét', disabled:'Bị vô hiệu hoá' };
 // Google family invitations expire two weeks after they are sent.

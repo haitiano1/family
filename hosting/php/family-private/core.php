@@ -96,16 +96,6 @@ function integer(mixed $value,int $min,int $max,string $message): int {
     if ($min===0 && is_string($value) && trim($value)==='') return 0;
     if ((!is_int($value) && !is_float($value) && !is_string($value)) || !is_numeric($value) || (float)$value!=(int)$value || (float)$value<$min || (float)$value>$max) fail($message);return (int)$value;
 }
-// Bảo lưu hạn (0.70.0): a frozen customer keeps the days left on the day of the freeze (frozen_at). The stored end date
-// stays as it was; the page sees it moved on every day (today + days kept), so the days left never go down.
-function daysBetween(string $from,string $to): int {return (int)round((strtotime($to.' UTC')-strtotime($from.' UTC'))/86400);}
-function addDays(string $value,int $days): string {return gmdate('Y-m-d',strtotime($value.' UTC')+$days*86400);}
-function frozenView(array $m): array {
-    if(empty($m['frozen_at'])||empty($m['expires_at']))return [...$m,...expiry((string)$m['expires_at'])];
-    $kept=max(0,daysBetween($m['frozen_at'],$m['expires_at']));
-    return [...$m,'frozen_expires_at'=>$m['expires_at'],'expires_at'=>addDays(today(),$kept),'expiry_status'=>'active','days_left'=>$kept,'frozen_days'=>$kept];
-}
-function unfreezeExpiry(array $m): string {return addDays(today(),max(0,daysBetween($m['frozen_at'],$m['expires_at'])));}
 function memberValues(array $d): array {
     $joined=calendarDate($d['joined_at']??'');$expires=calendarDate($d['expires_at']??'');if ($joined && $expires && $expires<$joined) fail('Ngày hết hạn phải từ ngày mua trở đi.');
     $payment=$d['payment_status']??'unpaid';if (!in_array($payment,['unknown','unpaid','partial','paid'],true)) fail('Trạng thái thanh toán không hợp lệ.');
@@ -133,7 +123,7 @@ function initializeSchema(PDO $db): void {
     foreach(explode(';',file_get_contents(__DIR__.'/schema.sql')) as $sql) if (trim($sql)) $db->exec($sql);
     foreach(explode(';',file_get_contents(__DIR__.'/features.sql')) as $sql)if(trim($sql))$db->exec($sql);
     foreach(['families'=>['trial_date'],'issues'=>['trial_date','reported_on']]as $table=>$fields){$known=array_column(all($db,"SHOW COLUMNS FROM `$table`"),'Field');foreach($fields as $field)if(!in_array($field,$known,true))$db->exec("ALTER TABLE `$table` ADD COLUMN `$field` VARCHAR(10) NOT NULL DEFAULT ''");}
-    foreach(['families'=>['archived_at'=>"VARCHAR(32) NOT NULL DEFAULT ''"],'archived_customers'=>['family_archive_id'=>'BIGINT NULL'],'other_purchases'=>['plan_months'=>'INT NOT NULL DEFAULT 0','purchase_source'=>"VARCHAR(200) NOT NULL DEFAULT ''"],'members'=>['frozen_at'=>"VARCHAR(10) NOT NULL DEFAULT ''"]] as $table=>$fields){$known=array_column(all($db,"SHOW COLUMNS FROM `$table`"),'Field');foreach($fields as $field=>$type)if(!in_array($field,$known,true))$db->exec("ALTER TABLE `$table` ADD COLUMN `$field` $type");}
+    foreach(['families'=>['archived_at'=>"VARCHAR(32) NOT NULL DEFAULT ''"],'archived_customers'=>['family_archive_id'=>'BIGINT NULL'],'other_purchases'=>['plan_months'=>'INT NOT NULL DEFAULT 0','purchase_source'=>"VARCHAR(200) NOT NULL DEFAULT ''"]] as $table=>$fields){$known=array_column(all($db,"SHOW COLUMNS FROM `$table`"),'Field');foreach($fields as $field=>$type)if(!in_array($field,$known,true))$db->exec("ALTER TABLE `$table` ADD COLUMN `$field` $type");}
     foreach(explode(';',file_get_contents(__DIR__.'/vault.sql')) as $sql)if(trim($sql))$db->exec($sql);
     if(!in_array('family_id',array_column(all($db,'SHOW COLUMNS FROM vault_items'),'Field'),true))$db->exec('ALTER TABLE vault_items ADD COLUMN family_id INT NULL, ADD UNIQUE KEY vault_family_link(family_id), ADD CONSTRAINT vault_family_fk FOREIGN KEY(family_id) REFERENCES families(id)');
     q($db,"INSERT INTO app_meta(name,value) VALUES ('schema_version',?) ON DUPLICATE KEY UPDATE value=VALUES(value)",[(string)FAMILY_DATA_SCHEMA_VERSION]);

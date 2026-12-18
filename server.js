@@ -12,7 +12,7 @@ import { initHistoryEdits } from './history-edits.js';
 import { renewalStatistics } from './statistics.js';
 import { recordNewPurchase, compensateFamily } from './purchases.js';
 import { initImporter } from './importer.js';
-import { today, expiry, isPendingPayment, sortCustomers, sortFamilies, purchaseExpiry, frozenView, unfreezeExpiry } from './domain.js';
+import { today, expiry, isPendingPayment, sortCustomers, sortFamilies, purchaseExpiry } from './domain.js';
 import { beginAudit,finishAudit,cancelAudit,auditLog,auditAction,journal,journalEntry,withAudit,undoAudit } from './audit.js';
 import { initIssues } from './issues.js';
 import { initTransfers } from './transfer.js';
@@ -38,7 +38,7 @@ const productImport=initProductImport(db,{fail,text,email,calendarDate,log,saveO
 const issues=initIssues(db,{fail,text,email,log,familyStatus:(familyId,event)=>lookup.issueStatus(familyId,event),ownerReplaced:(familyId,options)=>lookup.ownerReplaced(familyId,options)});
 const transferMember=initTransfers(db,{fail,email,log});
 const vaultRoute=initVault(db,{fail,email,text,calendarDate,service,commonPassword:process.env.ACCESS_PASSWORD||'',secure:access.enabled,switchFamily:(...args)=>lookup.switchFamily(...args)});
-const archive = initArchive(db, { fail,log });
+const archive = initArchive(db, { fail,log,today });
 const lookup=initLookup(db,{fail,email,text,calendarDate,log,mediaDir:path.join(dir,'media'),replaceManager:(...args)=>issues.replaceManager(...args),requireNoOpenIssue:(...args)=>issues.requireNoOpenIssue(...args)});
 await withAudit(db,'Tự động lưu trữ',()=>archive.sweep(),'Hệ thống');
 let requestQueue=Promise.resolve();
@@ -193,7 +193,7 @@ async function handle(req, res) {
     if(req.method==='POST'&&/^\/api\/archived-families\/\d+\/restore$/.test(url.pathname))return send(res,200,archive.restoreFamily(Number(url.pathname.split('/')[3]),actor));
     if(req.method==='DELETE'&&/^\/api\/archives\/\d+$/.test(url.pathname))return send(res,200,archive.remove(Number(url.pathname.split('/')[3]),await body(req),actor));
     if (req.method === 'POST' && /^\/api\/archives\/\d+\/restore$/.test(url.pathname)) {
-      const data = await body(req); return send(res,200,archive.restore(Number(url.pathname.split('/')[3]),data.family_id,actor));
+      const data = await body(req); return send(res,200,archive.restore(Number(url.pathname.split('/')[3]),data.family_id,actor,false,{joined_at:typeof data.joined_at==='string'?data.joined_at:'',expires_at:typeof data.expires_at==='string'?data.expires_at:''}));
     }
     if (req.method === 'GET' && /^\/api\/archives\/\d+\/history$/.test(url.pathname)) return send(res,200,{ history:all("SELECT * FROM renewal_history WHERE archive_id=? AND deleted_at='' ORDER BY id DESC",Number(url.pathname.split('/')[3])) });
     // Thống kê: sửa/xóa một lượt gia hạn hoặc mua mới (xóa = không tính doanh thu, hồ sơ khách giữ nguyên).
@@ -214,7 +214,7 @@ async function handle(req, res) {
     }
     if (req.method === 'GET' && url.pathname === '/api/state') {
       archive.sweep();
-      const members = sortCustomers(all('SELECT m.*,f.name AS family_name,f.service,a.email AS manager_email FROM members m JOIN families f ON f.id=m.family_id JOIN accounts a ON a.id=f.manager_id').map(m => frozenView(m)));
+      const members = sortCustomers(all('SELECT m.*,f.name AS family_name,f.service,a.email AS manager_email FROM members m JOIN families f ON f.id=m.family_id JOIN accounts a ON a.id=f.manager_id').map(m => ({ ...m, ...expiry(m.expires_at) })));
       const other_products=all('SELECT * FROM other_purchases ORDER BY id DESC').map(p=>({...p,...expiry(p.expires_at)}));
       const archives=archive.list();
       return send(res, 200, {
@@ -289,15 +289,12 @@ async function handle(req, res) {
       }
       if (req.method === 'PATCH') {
         if (values[9] !== 'invited' && prior.membership_status === 'invited' && one("SELECT COUNT(*) AS n FROM members WHERE family_id=? AND id!=? AND membership_status!='invited'", family.id,id).n >= 5) fail('Family đã đủ 5 thành viên ghi nhận.');
-        // Bảo lưu hạn (0.70.0): ticked → the end date is kept as it is and the days left stop going down; unticked → the
-        // end date becomes today + the days kept. While frozen, the end date in the form is not used.
-        const frozen=data.frozen_at?calendarDate(String(data.frozen_at)):'';
-        if(frozen){const end=prior.frozen_at?prior.expires_at:values[4];if(!end)fail('Cần có Ngày hết hạn để bảo lưu hạn.');if(frozen>today())fail('Ngày bảo lưu không được sau hôm nay.');if(frozen>end)fail('Khách đã hết hạn trước ngày bảo lưu.');values[4]=end;}
-        else if(prior.frozen_at)values[4]=unfreezeExpiry(prior);
-        run('UPDATE members SET email=?,customer_name=?,contact=?,joined_at=?,expires_at=?,payment_status=?,amount=?,note=?,plan_months=?,membership_status=?,frozen_at=?,renewal_revision=renewal_revision+1 WHERE id=?', ...values, frozen, id);
-        if(frozen!==prior.frozen_at)log(`${actor.username}: ${frozen?`bảo lưu hạn khách #${id} từ ${frozen}, giữ ${Math.max(0,Math.round((Date.parse(values[4])-Date.parse(frozen))/86400000))} ngày`:`bỏ bảo lưu hạn khách #${id}, hạn mới ${values[4]}`}`);
+        run('UPDATE members SET email=?,customer_name=?,contact=?,joined_at=?,expires_at=?,payment_status=?,amount=?,note=?,plan_months=?,membership_status=?,renewal_revision=renewal_revision+1 WHERE id=?', ...values, id);
         recordNewPurchase(db,id);
-        log(`${actor.username}: cập nhật khách #${id}, hạn ${values[4] || 'chưa đặt'}, thanh toán ${values[5]}`); return send(res, 200, { ok: true });
+        log(`${actor.username}: cập nhật khách #${id}, hạn ${values[4] || 'chưa đặt'}, thanh toán ${values[5]}`);
+        // Bảo lưu hạn (0.70.0): ticked in Sửa khách → the customer moves to Khách lưu trữ with the days left.
+        if(data.frozen_at)return send(res,200,archive.freezeMember(id,String(data.frozen_at)));
+        return send(res, 200, { ok: true });
       }
     }
     if (req.method === 'DELETE' && /^\/api\/(accounts|families|members)\/\d+$/.test(url.pathname)) {

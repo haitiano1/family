@@ -3,7 +3,7 @@
 import { createHash, createHmac, randomBytes, randomInt, timingSafeEqual } from 'node:crypto';
 import { appendFileSync, closeSync, existsSync, mkdirSync, openSync, readSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import { today, expiry, frozenView, familyStatusLabels, inviteExpiry, familyDue, familyRenewalNote, holdUntil } from './domain.js';
+import { today, expiry, familyStatusLabels, inviteExpiry, familyDue, familyRenewalNote, holdUntil } from './domain.js';
 
 export const familyStatuses = ['active', 'checking', 'scanned', 'disabled'];
 export const problemStatuses = ['checking', 'scanned', 'disabled'];
@@ -818,7 +818,7 @@ export function initLookup(db, { fail, email, text, calendarDate, log, mediaDir 
   function result(address) {
     const current = today();
     const items = all("SELECT m.*,f.name AS family_name FROM members m JOIN families f ON f.id=m.family_id WHERE m.email=? AND f.archived_at='' ORDER BY m.id", address).map(member => {
-      const status = statusRow(member.family_id), frozenRow = frozenView(member, current), period = { expiry_status: frozenRow.expiry_status, days_left: frozenRow.days_left };
+      const status = statusRow(member.family_id), period = expiry(member.expires_at, current);
       const allocated = allocateJoin(member, status, period, current);
       const found = one("SELECT * FROM member_moves WHERE member_id=? AND state!='cancelled' AND dismissed_at='' ORDER BY id DESC LIMIT 1", member.id);
       // A "Đã mời, chưa vào" customer sees the Family as usual unless the shop gave them a link.
@@ -834,7 +834,7 @@ export function initLookup(db, { fail, email, text, calendarDate, log, mediaDir 
       }
       const waiting = !allocated && !move && joinable(member) && status.status === 'active', problem = latestReport(member.id);
       const view = move && openMoveStates.includes(move.state) ? 'move' : problemStatuses.includes(status.status) ? 'incident' : problem?.state === 'open' ? 'reported' : waiting ? 'waiting' : period.expiry_status === 'expired' ? 'expired' : 'normal';
-      return { member_ref: member.id, problem, family_name: member.family_name, plan_months: member.plan_months, expires_at: frozenRow.expires_at, ...period, frozen: !!member.frozen_at, membership_status: member.membership_status, status: status.status, status_note: status.note, status_updated_at: status.updated_at, notice: status.notice || '', notice_at: status.notice_at || '', notice_video: videoUrl(status.notice_video), notice_link: status.notice_link || '', notice_link_note: status.notice_link_note || '', view, move };
+      return { member_ref: member.id, problem, family_name: member.family_name, plan_months: member.plan_months, expires_at: member.expires_at, ...period, membership_status: member.membership_status, status: status.status, status_note: status.note, status_updated_at: status.updated_at, notice: status.notice || '', notice_at: status.notice_at || '', notice_video: videoUrl(status.notice_video), notice_link: status.notice_link || '', notice_link_note: status.notice_link_note || '', view, move };
     });
     return { email: address, today: current, shop: settings(), items };
   }

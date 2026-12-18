@@ -1183,22 +1183,24 @@ test('PHP Hoàn tác puts a journal entry back and refuses when the rows changed
   await a('families/'+family.id,'PATCH',{name:'Hoàn tác A',manager_email:'undo-a2@example.com'});
   const owner=(await a('journal')).entries.find(e=>e.kind==='audit'&&e.action==='Sửa Family');assert.equal(owner.undo,null);await a('journal/audit/'+owner.id+'/undo','POST',{},400);
 });
-test('PHP Bảo lưu hạn keeps the days left until the freeze ends (0.70.0)',async()=>{
+test('PHP Bảo lưu hạn moves the customer to Khách lưu trữ with the days kept, Khôi phục takes new dates (0.70.0)',async()=>{
  const f=await fixture();await f.login();const a=f.req;
   const vn=new Date(Date.now()+7*3600000),day=n=>new Date(Date.UTC(vn.getUTCFullYear(),vn.getUTCMonth(),vn.getUTCDate())+n*86400000).toISOString().slice(0,10);
-  const family=await a('families','POST',{name:'Bảo lưu',manager_email:'freeze-owner@example.com'},201);
-  const m=await a('members','POST',{family_id:family.id,email:'freeze-guest@example.com',joined_at:day(-30),expires_at:day(20),plan_months:1},201);
-  const base={email:'freeze-guest@example.com',joined_at:day(-30),expires_at:day(20),plan_months:1,payment_status:'paid',amount:0,note:'',membership_status:'active'};
-  await a('members/'+m.id,'PATCH',{...base,frozen_at:day(1)},400);
-  await a('members/'+m.id,'PATCH',{...base,frozen_at:day(-5)});
-  let row=(await a('state')).members.find(x=>x.id===m.id);
-  assert.equal(row.frozen_at,day(-5));assert.equal(row.frozen_expires_at,day(20));assert.equal(row.days_left,25);assert.equal(row.expires_at,day(25));assert.equal(row.expiry_status,'active');
-  // Saving again while frozen keeps the stored end date, whatever the form sends.
-  await a('members/'+m.id,'PATCH',{...base,expires_at:day(90),frozen_at:day(-5),note:'giữ chỗ'});
-  row=(await a('state')).members.find(x=>x.id===m.id);assert.equal(row.frozen_expires_at,day(20));assert.equal(row.days_left,25);assert.equal(row.note,'giữ chỗ');
-  await a('members/'+m.id+'/renewal','PATCH',{revision:row.renewal_revision,status:'paid',amount:100000,paid_at:day(0),apply_now:true,plan_months:1},400);
-  // Unticked: counting starts again from today with the days kept.
-  await a('members/'+m.id,'PATCH',{...base,frozen_at:''});
-  row=(await a('state')).members.find(x=>x.id===m.id);assert.equal(row.frozen_at,'');assert.equal(row.expires_at,day(25));assert.equal(row.days_left,25);
-  await a('members/'+m.id,'PATCH',{...base,expires_at:day(-2),frozen_at:day(0)},400);
+  const family=await a('families','POST',{name:'Bảo lưu',manager_email:'freeze-owner@example.com'},201),other=await a('families','POST',{name:'Nhận lại',manager_email:'freeze-other@example.com'},201);
+  const one=await a('members','POST',{family_id:family.id,email:'freeze-guest@example.com',joined_at:day(-30),expires_at:day(20),plan_months:1},201);
+  const two=await a('members','POST',{family_id:family.id,email:'freeze-second@example.com',joined_at:day(-30),expires_at:day(10),plan_months:1},201);
+  const base={joined_at:day(-30),expires_at:day(20),plan_months:1,payment_status:'paid',amount:0,note:'',membership_status:'active'};
+  await a('members/'+one.id,'PATCH',{...base,email:'freeze-guest@example.com',frozen_at:day(1)},400);
+  const frozen=await a('members/'+one.id,'PATCH',{...base,email:'freeze-guest@example.com',frozen_at:day(-5)});assert.equal(frozen.frozen,true);assert.equal(frozen.frozen_days,25);
+  let state=await a('state');assert.equal(state.members.some(m=>m.id===one.id),false,'the slot is free');
+  const record=state.archives.find(r=>r.email==='freeze-guest@example.com');assert.equal(record.member.frozen_at,day(-5));assert.equal(Number(record.member.frozen_days),25);assert.match(record.reason,/^Bảo lưu hạn từ .*giữ 25 ngày\.$/);
+  // Back with new dates, the 25 days added by the page (18/12 → 18/01 + 25).
+  await a('archives/'+record.id+'/restore','POST',{family_id:other.id,joined_at:day(0),expires_at:day(55)});
+  state=await a('state');let back=state.members.find(m=>m.email==='freeze-guest@example.com');assert.equal(back.family_id,other.id);assert.equal(back.joined_at,day(0));assert.equal(back.expires_at,day(55));
+  // Without dates: the days kept count from today.
+  await a('members/'+two.id,'PATCH',{...base,email:'freeze-second@example.com',expires_at:day(10),frozen_at:day(0)});
+  const second=(await a('state')).archives.find(r=>r.email==='freeze-second@example.com');assert.equal(Number(second.member.frozen_days),10);
+  await a('archives/'+second.id+'/restore','POST',{family_id:family.id});
+  back=(await a('state')).members.find(m=>m.email==='freeze-second@example.com');assert.equal(back.expires_at,day(10));
+  await a('members/'+back.id,'PATCH',{...base,email:'freeze-second@example.com',expires_at:day(-2),frozen_at:day(0)},400);
 });

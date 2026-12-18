@@ -42,8 +42,6 @@ export function restoreCustomers(db,data,fail) {
         // Thống kê sửa/xóa (0.32.26): files made before have no deleted_at; their rows are all live.
         if(['renewal_history','new_purchase_history'].includes(table)&&row&&typeof row==='object')row={deleted_at:'',...row};
         if(table==='invite_mails'&&row&&typeof row==='object')row={auto_assign:0,...row};
-        // Bảo lưu hạn (0.70.0): files made before have no frozen_at; no customer is frozen.
-        if(table==='members'&&row&&typeof row==='object')row={frozen_at:'',...row};
         // Family đã xử lý (0.50.0): files made before have no hidden_at; every case is still on the list.
         if(table==='family_followups'&&row&&typeof row==='object')row={hidden_at:'',...row};
         if(table==='family_statuses'&&row&&typeof row==='object')row={notice:'',notice_at:'',notice_video:'',notice_link:'',notice_link_note:'',...row};
