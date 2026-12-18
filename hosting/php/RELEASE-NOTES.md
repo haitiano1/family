@@ -1,3 +1,16 @@
+**Bảo lưu hạn.**
+
+- Hộp **Sửa khách** có thêm mục **Bảo lưu hạn**, ngay dưới Ngày mua / Ngày hết hạn.
+- Tick vào thì hiện ô **Ngày bảo lưu** (mặc định hôm nay, sửa được, không được sau hôm nay) và dòng tính sẵn **còn bao nhiêu ngày** từ ngày đó đến hạn.
+- Lưu xong, khách được **đóng băng**: số ngày còn lại giữ nguyên mỗi ngày, không bị nhắc gia hạn, bảng khách hiện nhãn «❄ Bảo lưu · còn N ngày». Trang tra cứu của khách hiện «Đang bảo lưu · còn N ngày».
+- **Bỏ tick** rồi lưu: hạn tính tiếp từ hôm nay với đúng số ngày đã giữ (dòng xem trước cho biết hạn mới).
+- Trong lúc bảo lưu, ô Ngày hết hạn chỉ để xem; muốn gia hạn thì bỏ bảo lưu trước. Bù ngày cho Family vẫn cộng thêm vào số ngày đang giữ.
+- Mọi lần bảo lưu / bỏ bảo lưu được ghi vào Nhật ký và hoàn tác được.
+
+Dùng Cập nhật một chạm. Web tự thêm cột mới vào database.
+
+---
+
 **Bỏ chế độ tối.**
 
 - Web quản lý và trang nhập mật khẩu luôn dùng **nền sáng**, cả ban đêm.
