@@ -241,6 +241,7 @@ function familyPicker(selected){
   return `<div class="form-field"><label for="family-pick-search">Family nhận khách</label><input id="family-pick-search" type="search" placeholder="Tìm tên Family hoặc mail chủ…" autocomplete="off" data-family-search-box><div class="family-pick">${rows||'<p class="subtext">Chưa có Family đang hoạt động.</p>'}</div></div>`;
 }
 document.addEventListener('input',event=>{const box=event.target.closest?.('[data-family-search-box]');if(!box)return;const q=box.value.trim().toLowerCase();for(const row of box.parentElement.querySelectorAll('[data-family-search]'))row.hidden=!!q&&!row.dataset.familySearch.includes(q);});
+document.addEventListener('input',event=>{if(event.target.name!=='expires_at')return;const plus=event.target.closest('form')?.querySelector('[data-freeze-plus]');if(!plus||!plus.dataset.added)return;delete plus.dataset.added;plus.textContent='+ Cộng vào';$('#freeze-result').textContent='Hạn bạn nhập chưa gồm số ngày bảo lưu. Bấm + Cộng vào nếu muốn cộng thêm.';});
 document.addEventListener('click',event=>{const plus=event.target.closest?.('[data-freeze-plus]');if(!plus)return;const form=plus.closest('form'),end=form.querySelector('[name=expires_at]'),start=form.querySelector('[name=joined_at]').value||state.today,days=Number(form.querySelector('[data-freeze-days]').value),line=$('#freeze-result');
   if(plus.dataset.added){end.value=dayAdd(end.value,-Number(plus.dataset.added));delete plus.dataset.added;plus.textContent='+ Cộng vào';line.textContent=`Đã bỏ cộng. Hạn: ${day(end.value)}.`;return;}
   if(!Number.isInteger(days)||days<0){line.textContent='Nhập số ngày từ 0 trở lên.';return;}
@@ -367,8 +368,8 @@ document.addEventListener('click', async event => {
       // with the days kept added only when «+ Cộng vào» is pressed.
       const frozen=a.member.frozen_at,kept=Number(a.member.frozen_days)||0;
       const intro=frozen?`<p><strong>${escape(a.email)}</strong> đang bảo lưu, giữ <b>${kept} ngày</b> (từ ${day(a.member.frozen_at)}). Nhập hạn mới rồi chọn Family.</p>`
-        +'<div class="form-grid">'+input('joined_at','Ngày mua','date',state.today,true)+input('expires_at','Ngày hết hạn','date','',true)+'</div>'
-        +`<div class="freeze-add" data-freeze-add><span>Bảo lưu</span><input type="number" min="0" max="3650" step="1" value="${kept}" data-freeze-days aria-label="Số ngày bảo lưu"><span>ngày, cộng vào?</span><button type="button" class="secondary tiny" data-freeze-plus>+ Cộng vào</button></div><p class="subtext" id="freeze-result"></p>`
+        +'<div class="form-grid">'+input('joined_at','Ngày mua','date',state.today,true)+input('expires_at','Ngày hết hạn','date',dayAdd(state.today,kept),true)+'</div>'
+        +`<div class="freeze-add" data-freeze-add><span>Bảo lưu</span><input type="number" min="0" max="3650" step="1" value="${kept}" data-freeze-days aria-label="Số ngày bảo lưu"><span>ngày, cộng vào?</span><button type="button" class="secondary tiny" data-freeze-plus data-added="${kept}">↶ Bỏ cộng</button></div><p class="subtext" id="freeze-result">Hạn đã gồm ${kept} ngày bảo lưu (hôm nay + ${kept} ngày). Sửa ngày tự do; nhập hạn mới thì bấm + Cộng vào để cộng thêm.</p>`
         :`<p>${escape(a.email)} sẽ trở lại danh sách hoạt động. Hạn cũ, thanh toán và lịch sử được giữ. Khách đã chọn Không gia hạn sẽ trở về Chưa nhắc.</p>`;
       modal(frozen?'Bỏ bảo lưu · khôi phục khách':'Khôi phục khách',intro+familyPicker(a.member.family_id),async data=>{if(!data.family_id)throw new Error('Chọn Family nhận khách.');await post('archives/'+id+'/restore',data);toast(frozen?'Đã bỏ bảo lưu và khôi phục khách.':'Đã khôi phục khách và lịch sử.');},'Khôi phục');
     } else if(action==='family-archive-delete'){
