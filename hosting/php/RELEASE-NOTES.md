@@ -1,3 +1,15 @@
+**Bảo lưu hạn.**
+
+- Hộp **Sửa khách** có thêm mục **Bảo lưu hạn** ngay dưới Ngày mua / Ngày hết hạn. Tick vào thì hiện **Ngày bảo lưu** (mặc định hôm nay, sửa được) và dòng tính sẵn **còn bao nhiêu ngày** tới hạn.
+- Lưu xong, khách **rời Family** (trống 1 slot) và nằm trong **Khách lưu trữ** với nhãn «❄ Bảo lưu · giữ N ngày». Số ngày này giữ nguyên, không giảm theo ngày.
+- Khi khách dùng lại: vào Khách lưu trữ, bấm **Khôi phục**. Hộp «Bỏ bảo lưu · khôi phục khách» cho nhập **Ngày mua** và **Ngày hết hạn** mới, kèm dòng «Bảo lưu N ngày, cộng vào?»: ô số ngày sửa được; bấm **+ Cộng vào** thì cộng số ngày đó vào Ngày hết hạn (bấm lại để bỏ cộng). Không bấm thì giữ đúng hạn bạn nhập.
+- Khôi phục (mọi khách lưu trữ) giờ có **ô tìm Family** và danh sách Family kèm số slot đã dùng; Family đủ 5 khách không chọn được.
+- Bảo lưu và khôi phục được ghi vào Nhật ký và hoàn tác được.
+
+Dùng Cập nhật một chạm. Không đổi cấu trúc dữ liệu.
+
+---
+
 **Bỏ chế độ tối.**
 
 - Web quản lý và trang nhập mật khẩu luôn dùng **nền sáng**, cả ban đêm.

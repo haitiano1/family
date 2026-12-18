@@ -1,3 +1,7 @@
+# 0.70.0 — Bảo lưu hạn
+
+Dùng **Cập nhật một chạm**. Không đổi cấu trúc dữ liệu. Đổi `public_html/app.js`, `style.css` và `family-private/business.php`, `records.php`. Sau khi cập nhật, tải lại trang.
+
 # 0.69.0 — Bỏ chế độ tối
 
 Dùng **Cập nhật một chạm**. Không đổi cấu trúc dữ liệu. Đổi `public_html/index.html`, `access.html`, `app.js`, `style.css`, `sync-status.css`. Hai file `public_html/dark.css` và `public_html/theme.js` không còn dùng; để lại trên hosting cũng không sao, hoặc xóa tay nếu muốn. Sau khi cập nhật, tải lại trang.
