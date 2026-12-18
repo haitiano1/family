@@ -1,3 +1,12 @@
+**Khôi phục khách bảo lưu: điền sẵn ngày.**
+
+- Bấm Khôi phục một khách đang bảo lưu: **Ngày mua** điền sẵn hôm nay, **Ngày hết hạn** điền sẵn hôm nay + số ngày bảo lưu. Cả hai sửa được.
+- Nút cạnh dòng «Bảo lưu N ngày» hiện «↶ Bỏ cộng» (hạn đã gồm số ngày bảo lưu). Nếu bạn gõ hạn mới (ví dụ gói 1 tháng mới), nút trở về **+ Cộng vào** để cộng thêm số ngày bảo lưu khi muốn.
+
+Dùng Cập nhật một chạm. Không đổi cấu trúc dữ liệu.
+
+---
+
 **Bảo lưu hạn.**
 
 - Hộp **Sửa khách** có thêm mục **Bảo lưu hạn** ngay dưới Ngày mua / Ngày hết hạn. Tick vào thì hiện **Ngày bảo lưu** (mặc định hôm nay, sửa được) và dòng tính sẵn **còn bao nhiêu ngày** tới hạn.
