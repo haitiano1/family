@@ -40,11 +40,11 @@ export function trialFlowsFrom(saved) {
   const flows = Object.create(null);
   for (const [key, base] of Object.entries(TRIAL_FLOWS)) {
     const own = saved?.[key] && typeof saved[key] === 'object' ? saved[key] : {};
-    flows[key] = { name: clean(own.name, NAME_MAX) || base.name, hint: typeof own.hint === 'string' ? clean(own.hint, HINT_MAX) : base.hint, custom: false, nokeep: key !== 'kept' && own.nokeep === true, nolock: own.nolock === true };
+    flows[key] = { name: clean(own.name, NAME_MAX) || base.name, hint: typeof own.hint === 'string' ? clean(own.hint, HINT_MAX) : base.hint, custom: false, nokeep: key !== 'kept' && own.nokeep === true, nolock: own.nolock === true, nodim: own.nodim === true };
   }
   Object.entries(saved || {}).filter(([key, f]) => CUSTOM_KEY.test(key) && f?.custom === true && clean(f.name, NAME_MAX))
     .sort((a, b) => (Number(a[1].at) || 0) - (Number(b[1].at) || 0) || (a[0] < b[0] ? -1 : 1)).slice(0, TRIAL_CUSTOM_MAX)
-    .forEach(([key, f]) => { flows[key] = { name: clean(f.name, NAME_MAX), hint: clean(f.hint, HINT_MAX), custom: true, nokeep: f.nokeep === true, nolock: f.nolock === true }; });
+    .forEach(([key, f]) => { flows[key] = { name: clean(f.name, NAME_MAX), hint: clean(f.hint, HINT_MAX), custom: true, nokeep: f.nokeep === true, nolock: f.nolock === true, nodim: f.nodim === true }; });
   return flows;
 }
 export const trialFlows = () => trialFlowsFrom(savedNames());
@@ -369,7 +369,7 @@ function closeLog() {
 let logOpen = null, logShown = 50;
 const LOG_PAGE = 50;
 const logEntries = () => [...(trialDoc(TRIAL_LOG_OLD)?.entries || []), ...(trialDoc(TRIAL_LOG)?.entries || [])].sort((a, b) => b.id - a.id);
-const LOG_NAMES = { forever: 'Hết hạn', mark_at: 'Mốc', restored_at: 'Khôi phục', email: 'Gmail', password: 'Mật khẩu', recovery: 'Mail khôi phục', secret: 'Khóa 2FA', extras: 'Thông tin thêm', status: 'Trạng thái', note: 'Ghi chú', hidden: 'Trong bảng', family_id: 'Kho' };
+const LOG_NAMES = { forever: 'Hết hạn', mark_at: 'Mốc', mark_label: 'Tên mốc', restored_at: 'Khôi phục', email: 'Gmail', password: 'Mật khẩu', recovery: 'Mail khôi phục', secret: 'Khóa 2FA', extras: 'Thông tin thêm', status: 'Trạng thái', note: 'Ghi chú', hidden: 'Trong bảng', family_id: 'Kho' };
 function logValue(field, value) {
   if (field === 'status') return value === 'done' ? '✓ Xong' : value === 'error' ? '✗ Lỗi' : 'Chưa làm';
   if (field === 'hidden') return value ? 'ẩn (Xóa nháp, vẫn ở Thống kê)' : 'hiện';
@@ -676,22 +676,51 @@ function rowHtml(view, row, n, cols, now) {
 // the new ones stand out. ⚑ on a row, or Đặt mốc with rows picked (under the last of them). When the row leaves
 // (deleted, moved, ✗ to the bottom) the divider stays where it was: it goes to the row just above.
 const markSpan = cols => 7 + (cols.recovery ? 1 : 0) + (cols.secret ? 2 : 0) + cols.extras + (cols.kept ? 1 : 0);
-function markHtml(view, row, cols) {
-  const when = `${new Intl.DateTimeFormat('vi-VN', { timeZone: ZONE, hour: '2-digit', minute: '2-digit' }).format(new Date(row.mark_at))} ${dmyDay(trialDay(row.mark_at))}`;
-  return `<tr class="trial-mark-row"><td colspan="${markSpan(cols)}"><div class="trial-mark"><span class="trial-mark-label">Đã làm đến đây · ${escape(when)}</span><button type="button" class="trial-mark-off" data-trial-mark="${row.id}" title="Bỏ mốc này">Bỏ mốc</button></div></td></tr>`;
+// 0.71.0: the name can be changed (✎), a count shows what was done since the divider (down to the next one), and the
+// dimming above can be turned off for the flow (Làm mờ phía trên).
+function markCount(view, id) {
+  const rows = sheetRows(view), start = rows.findIndex(r => r.id === id); if (start < 0) return { done: 0, error: 0, total: 0 };
+  const below = []; for (const r of rows.slice(start + 1)) { below.push(r); if (r.mark_at) break; }
+  return { done: below.filter(r => r.status === 'done').length, error: below.filter(r => r.status === 'error').length, total: below.length };
 }
-// The rows above the last divider (in the sheet's order): dimmed.
+function markHtml(view, row, cols) {
+  const when = `${new Intl.DateTimeFormat('vi-VN', { timeZone: ZONE, hour: '2-digit', minute: '2-digit' }).format(new Date(row.mark_at))} ${dmyDay(trialDay(row.mark_at))}`, count = markCount(view, row.id), dim = !trialFlows()[view.flow]?.nodim;
+  const tally = `<span class="trial-mark-count" title="Từ mốc này xuống mốc kế tiếp (hoặc cuối bảng)"><b>${count.done}</b> mail ✓ kể từ mốc${count.error ? ` · ${count.error} ✗` : ''} · ${count.total} dòng</span>`;
+  return `<tr class="trial-mark-row"><td colspan="${markSpan(cols)}"><div class="trial-mark"><span class="trial-mark-label">${escape(row.mark_label || 'Đã làm đến đây')} · ${escape(when)}</span><button type="button" class="trial-mark-edit" data-trial-mark-name="${row.id}" title="Sửa tên mốc" aria-label="Sửa tên mốc">✎</button>${tally}`
+    + `<span class="trial-mark-tools"><label class="trial-mark-dim" title="Làm mờ các dòng phía trên mốc cuối"><input type="checkbox" data-trial-mark-dim${dim ? ' checked' : ''}> Làm mờ phía trên</label><button type="button" class="trial-mark-off" data-trial-mark="${row.id}" title="Bỏ mốc này">Bỏ mốc</button></span></div></td></tr>`;
+}
+// The rows above the last divider (in the sheet's order): dimmed, unless the flow turned it off.
 function sentRows(view) {
+  if (trialFlows()[view.flow]?.nodim) return new Set();
   const rows = sheetRows(view), last = rows.findLastIndex(r => r.mark_at);
   return new Set(last < 0 ? [] : rows.slice(0, last + 1).map(r => r.id));
+}
+function renameMark(view, id, button) {
+  const row = view.rows.find(r => r.id === id); if (!row) return;
+  const span = button.previousElementSibling, field = document.createElement('input');
+  field.className = 'trial-mark-input'; field.maxLength = 80; field.value = row.mark_label || 'Đã làm đến đây'; field.setAttribute('aria-label', 'Tên mốc');
+  span.replaceWith(field); button.hidden = true; field.focus(); field.select();
+  let done = false;
+  const finish = save => { if (done) return; done = true; const name = field.value.trim().slice(0, 80);
+    if (save && name !== (row.mark_label || 'Đã làm đến đây')) { label(`đổi tên mốc dưới ${row.email}`); view.rows = view.rows.map(r => r.id !== id ? r : name && name !== 'Đã làm đến đây' ? { ...r, mark_label: name } : (({ mark_label, ...rest }) => rest)(r)); writeRows(view); }
+    renderArea(view); };
+  field.addEventListener('keydown', event => { event.stopPropagation(); if (event.key === 'Enter') { event.preventDefault(); finish(true); } else if (event.key === 'Escape') { event.preventDefault(); finish(false); } });
+  field.addEventListener('blur', () => finish(true));
+}
+function toggleDim(view, on) {
+  const saved = savedNames(), key = view.flow, own = saved[key] && typeof saved[key] === 'object' ? saved[key] : {};
+  label(`${on ? 'bật' : 'tắt'} làm mờ phía trên mốc ở «${trialFlows()[key]?.name || ''}»`);
+  saved[key] = { ...own, ...(TRIAL_FLOWS[key] ? {} : { custom: true }), nodim: !on };
+  try { saveNames(saved); } catch (error) { view.ctx.toast(error.message, 8000); return; }
+  renderArea(view);
 }
 function toggleMark(view, id, on) {
   const row = view.rows.find(r => r.id === id); if (!row) return;
   on ??= !row.mark_at;
   label(on ? `đặt mốc dưới ${row.email}` : `bỏ mốc dưới ${row.email}`);
-  view.rows = view.rows.map(r => r.id !== id ? r : on ? { ...r, mark_at: new Date().toISOString() } : (({ mark_at, ...rest }) => rest)(r));
+  view.rows = view.rows.map(r => r.id !== id ? r : on ? { ...r, mark_at: new Date().toISOString() } : (({ mark_at, mark_label, ...rest }) => rest)(r));
   writeRows(view); renderArea(view);
-  view.ctx.toast(on ? 'Đã đặt mốc «Đã làm đến đây». Các dòng phía trên được làm mờ.' : 'Đã bỏ mốc.', 4000);
+  view.ctx.toast(on ? `Đã đặt mốc «Đã làm đến đây».${trialFlows()[view.flow]?.nodim ? '' : ' Các dòng phía trên được làm mờ.'} Bấm ✎ để đổi tên mốc.` : 'Đã bỏ mốc.', 4000);
 }
 // The last divider right under the sheet's header (a sliver of the row above it still shows).
 function scrollToMark(view) {
@@ -704,9 +733,9 @@ function carryMarks(view, gone) {
   const give = new Map(); let keep = null;
   for (const row of view.rows) {
     if (!gone.has(row.id)) { if (!row.hidden) keep = row; continue; }
-    if (row.mark_at && keep && !keep.mark_at && !give.has(keep.id)) give.set(keep.id, row.mark_at);
+    if (row.mark_at && keep && !keep.mark_at && !give.has(keep.id)) give.set(keep.id, { mark_at: row.mark_at, ...(row.mark_label ? { mark_label: row.mark_label } : {}) });
   }
-  view.rows = view.rows.map(row => give.has(row.id) ? { ...row, mark_at: give.get(row.id) } : gone.has(row.id) && row.mark_at ? (({ mark_at, ...rest }) => rest)(row) : row);
+  view.rows = view.rows.map(row => give.has(row.id) ? { ...row, ...give.get(row.id) } : gone.has(row.id) && row.mark_at ? (({ mark_at, mark_label, ...rest }) => rest)(row) : row);
 }
 function filtersHtml(view) {
   const c = counts(sheetRows(view)), chip = (key, label) => `<button type="button" class="trial-chip${view.filter === key ? ' active' : ''}" data-trial-filter="${key}" aria-pressed="${view.filter === key}">${label} <b>${c[key]}</b></button>`;
@@ -771,7 +800,7 @@ function dropRows(view, ids, target, after) {
   const markHere = after && anchor.mark_at; // dropped right above a divider: they stay above it
   carryMarks(view, ids);
   const fresh = view.rows.filter(r => ids.has(r.id)); let rest = view.rows.filter(r => !ids.has(r.id));
-  if (markHere) { const mark = rest.find(r => r.id === target).mark_at; rest = rest.map(r => r.id === target ? (({ mark_at, ...x }) => x)(r) : r); fresh[fresh.length - 1] = { ...fresh.at(-1), mark_at: mark }; }
+  if (markHere) { const was = rest.find(r => r.id === target), mark = { mark_at: was.mark_at, ...(was.mark_label ? { mark_label: was.mark_label } : {}) }; rest = rest.map(r => r.id === target ? (({ mark_at, mark_label, ...x }) => x)(r) : r); fresh[fresh.length - 1] = { ...fresh.at(-1), ...mark }; }
   const at = rest.findIndex(r => r.id === target) + (after ? 1 : 0);
   view.rows = [...rest.slice(0, at), ...fresh, ...rest.slice(at)];
   writeRows(view); renderArea(view);
@@ -1638,6 +1667,7 @@ export function mountTrial(container, ctx, flow = '') {
     const remove = event.target.closest('[data-trial-delete]'); if (remove) return deleteRow(view, Number(remove.dataset.trialDelete), remove);
     const forever = event.target.closest('[data-trial-forever]'); if (forever) return toggleForever(view, Number(forever.dataset.trialForever));
     const mark = event.target.closest('[data-trial-mark]'); if (mark) return toggleMark(view, Number(mark.dataset.trialMark));
+    const markName = event.target.closest('[data-trial-mark-name]'); if (markName) return renameMark(view, Number(markName.dataset.trialMarkName), markName);
     const edit = event.target.closest('[data-trial-edit]'); if (edit) return editRow(view, Number(edit.dataset.trialEdit));
     const restore = event.target.closest('[data-trial-restore]'); if (restore) return restoreRow(view, Number(restore.dataset.trialRestore));
     const filter = event.target.closest('[data-trial-filter]'); if (filter) { view.filter = filter.dataset.trialFilter; view.selected.clear(); renderArea(view); return; }
@@ -1671,6 +1701,7 @@ export function mountTrial(container, ctx, flow = '') {
   });
   on(container, 'change', event => {
     if (event.target.matches('[data-trial-nolock]')) return toggleNoLock(view, event.target.checked);
+    if (event.target.matches('[data-trial-mark-dim]')) return toggleDim(view, event.target.checked);
     if (event.target.matches('[data-trial-move]')) { const to = event.target.value; event.target.value = ''; if (to) bulk(view, 'move', { dataset: { to } }); return; }
     if (event.target.id === 'trial-file') { const file = event.target.files?.[0]; event.target.value = ''; addFile(view, file); }
     else if (event.target.classList.contains('trial-note')) { clearTimeout(view.noteTimer); view.noteTimer = 0; const noted = takeNote(event.target); if (noted) label(`ghi chú ${noted.email}`); writeRows(view); renderSummary(view); }
