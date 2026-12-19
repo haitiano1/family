@@ -1,3 +1,13 @@
+**Nháp trial: × xóa nhanh ghi chú, tự ghi giờ ✓.**
+
+- Ô ghi chú có nút **×** ở bên phải khi đang có chữ: bấm là xóa trắng ghi chú dòng đó.
+- Ở luồng **Bên tôi**, bấm ✓ một dòng **chưa có ghi chú** thì web tự ghi giờ lúc ✓, ví dụ «13h50». Ghi chú vẫn sửa được như thường.
+- Dòng đã có ghi chú thì ✓ không đổi ghi chú. Bỏ ✓ mà ghi chú vẫn đúng là giờ tự ghi thì web xóa giờ đó đi.
+
+Dùng Cập nhật một chạm. Không đổi cấu trúc dữ liệu.
+
+---
+
 **Nháp trial — Mốc: sửa tên, bộ đếm, tùy chọn làm mờ.**
 
 - Bấm **✎** cạnh tên mốc để đổi tên (ví dụ «Gửi khách Lan»), Enter để lưu, Esc để thôi. Xóa trắng thì về «Đã làm đến đây».
