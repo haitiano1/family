@@ -1,3 +1,33 @@
+**Nháp trial: × xóa nhanh ghi chú, tự ghi giờ ✓.**
+
+- Ô ghi chú có nút **×** ở bên phải khi đang có chữ: bấm là xóa trắng ghi chú dòng đó.
+- Ở luồng **Bên tôi**, bấm ✓ một dòng **chưa có ghi chú** thì web tự ghi giờ lúc ✓, ví dụ «13h50». Ghi chú vẫn sửa được như thường.
+- Dòng đã có ghi chú thì ✓ không đổi ghi chú. Bỏ ✓ mà ghi chú vẫn đúng là giờ tự ghi thì web xóa giờ đó đi.
+
+Dùng Cập nhật một chạm. Không đổi cấu trúc dữ liệu.
+
+---
+
+**Nháp trial — Mốc: sửa tên, bộ đếm, tùy chọn làm mờ.**
+
+- Bấm **✎** cạnh tên mốc để đổi tên (ví dụ «Gửi khách Lan»), Enter để lưu, Esc để thôi. Xóa trắng thì về «Đã làm đến đây».
+- Mỗi mốc có **bộ đếm**: «N mail ✓ kể từ mốc», kèm số ✗ và tổng số dòng, tính từ mốc đó xuống mốc kế tiếp (hoặc cuối bảng). Đếm tự cập nhật khi bạn ✓ / ✗.
+- Ô **Làm mờ phía trên** trên dòng mốc: bỏ tick thì các dòng phía trên mốc không bị làm mờ nữa. Lựa chọn lưu theo từng luồng.
+- Kéo thả, xóa dòng có mốc vẫn giữ mốc như cũ, kèm cả tên mốc.
+
+Dùng Cập nhật một chạm. Không đổi cấu trúc dữ liệu.
+
+---
+
+**Khôi phục khách bảo lưu: điền sẵn ngày.**
+
+- Bấm Khôi phục một khách đang bảo lưu: **Ngày mua** điền sẵn hôm nay, **Ngày hết hạn** điền sẵn hôm nay + số ngày bảo lưu. Cả hai sửa được.
+- Nút cạnh dòng «Bảo lưu N ngày» hiện «↶ Bỏ cộng» (hạn đã gồm số ngày bảo lưu). Nếu bạn gõ hạn mới (ví dụ gói 1 tháng mới), nút trở về **+ Cộng vào** để cộng thêm số ngày bảo lưu khi muốn.
+
+Dùng Cập nhật một chạm. Không đổi cấu trúc dữ liệu.
+
+---
+
 **Bảo lưu hạn.**
 
 - Hộp **Sửa khách** có thêm mục **Bảo lưu hạn** ngay dưới Ngày mua / Ngày hết hạn. Tick vào thì hiện **Ngày bảo lưu** (mặc định hôm nay, sửa được) và dòng tính sẵn **còn bao nhiêu ngày** tới hạn.

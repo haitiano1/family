@@ -1,3 +1,15 @@
+# 0.71.1 — Nháp trial: × xóa ghi chú, tự ghi giờ ✓
+
+Dùng **Cập nhật một chạm**. Không đổi cấu trúc dữ liệu. Chỉ đổi `public_html/trial.js`, `style.css`. Sau khi cập nhật, tải lại trang.
+
+# 0.71.0 — Mốc: sửa tên, bộ đếm, tùy chọn làm mờ
+
+Dùng **Cập nhật một chạm**. Không đổi cấu trúc dữ liệu. Chỉ đổi `public_html/trial.js`, `trial-store.js`, `style.css`. Sau khi cập nhật, tải lại trang.
+
+# 0.70.1 — Khôi phục bảo lưu: điền sẵn ngày
+
+Dùng **Cập nhật một chạm**. Không đổi cấu trúc dữ liệu. Chỉ đổi `public_html/app.js`. Sau khi cập nhật, tải lại trang.
+
 # 0.70.0 — Bảo lưu hạn
 
 Dùng **Cập nhật một chạm**. Không đổi cấu trúc dữ liệu. Đổi `public_html/app.js`, `style.css` và `family-private/business.php`, `records.php`. Sau khi cập nhật, tải lại trang.
