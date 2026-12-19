@@ -667,7 +667,7 @@ function rowHtml(view, row, n, cols, now) {
     + Array.from({ length: cols.extras }, (_, i) => { const typo = trialKeyTypo(row.extras[i]); return `<td class="trial-extra${typo ? ' is-bad' : ''}"${typo ? ` title="Giống khóa 2FA gõ sai. ${escape(typo)}"` : ''}>${copyCell(row.extras[i] || '', 'thông tin')}${typo ? '<span class="trial-key-warn" aria-hidden="true">⚠ Giống khóa 2FA gõ sai</span>' : ''}</td>`; }).join('')
     + (cols.kept ? keptCell(row) : '')
     + `<td class="trial-state"><div><button type="button" class="trial-ok" data-trial-status="done" data-id="${row.id}" aria-pressed="${row.status === 'done'}" title="Đánh dấu xong" aria-label="Xong: ${escape(row.email)}">✓</button><button type="button" class="trial-bad" data-trial-status="error" data-id="${row.id}" aria-pressed="${row.status === 'error'}" title="Đánh dấu lỗi" aria-label="Lỗi: ${escape(row.email)}">✗</button><span class="trial-kho-slot">${khoHtml(row, view)}</span></div></td>`
-    + `<td class="trial-note-cell"><input class="trial-note" data-id="${row.id}" value="${escape(row.note)}" maxlength="${NOTE_MAX}" placeholder="Ghi chú…" autocomplete="off" aria-label="Ghi chú: ${escape(row.email)}"></td>`
+    + `<td class="trial-note-cell"><input class="trial-note" data-id="${row.id}" value="${escape(row.note)}" maxlength="${NOTE_MAX}" placeholder="Ghi chú…" autocomplete="off" aria-label="Ghi chú: ${escape(row.email)}"><button type="button" class="trial-note-clear" data-trial-note-clear="${row.id}" title="Xóa ghi chú" aria-label="Xóa ghi chú: ${escape(row.email)}">×</button></td>`
     + `<td class="trial-actions"><div>${cols.kept ? (row.restored_at ? `<span class="trial-mini trial-restore is-restored" title="Đã khôi phục ${escape(dmyDay(trialDay(row.restored_at)))} (Ctrl+Z để hoàn tác)">Đã khôi phục</span>` : `<button type="button" class="trial-mini trial-restore" data-trial-restore="${row.id}" title="Khôi phục: giữ ở Lưu trữ, đưa lên đầu danh sách (vẫn tự mất khi hết 45 ngày)" aria-label="Khôi phục ${escape(row.email)}">Khôi phục</button>`) : ''}<button type="button" class="trial-mini trial-mark-btn${row.mark_at ? ' is-on' : ''}" data-trial-mark="${row.id}" aria-pressed="${!!row.mark_at}" title="${row.mark_at ? 'Bỏ mốc dưới dòng này' : 'Đặt mốc «Đã làm đến đây» dưới dòng này'}" aria-label="Mốc dưới dòng ${n}">⚑</button><button type="button" class="trial-mini" data-trial-edit="${row.id}" title="Sửa dòng" aria-label="Sửa dòng ${n}">✎</button><button type="button" class="trial-mini trial-delete" data-trial-delete="${row.id}" title="Xóa dòng">×</button></div></td></tr>`
     + (row.mark_at ? markHtml(view, row, cols) : '');
 }
@@ -1439,10 +1439,19 @@ function exportRows(view) {
   const link = document.createElement('a'); link.href = url; link.download = `nhap-trial-${trialSlug(trialFlowName(view.flow)) || view.flow}-${trialDay(Date.now())}.txt`;
   document.body.append(link); link.click(); link.remove(); setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
+// Giờ ✓ (0.71.1): in flow Bên tôi, ✓ on a row with no note writes the time of the ✓ (13h50); taking the ✓ off again
+// clears it while the note is still just that time. The note stays editable as usual.
+const tickTime = at => new Intl.DateTimeFormat('vi-VN', { timeZone: ZONE, hour: '2-digit', minute: '2-digit', hour12: false }).format(new Date(at)).replace(':', 'h');
 function setStatus(view, id, status) {
   const row = view.rows.find(r => r.id === id); if (!row) return;
+  const before = { status: row.status, at: row.status_at, note: row.note || '' };
   if (row.status === status) { row.status = ''; row.status_at = ''; }
   else { row.status_at = row.status && row.status_at ? row.status_at : new Date().toISOString(); row.status = status; }
+  if (view.flow === 'mine') {
+    if (row.status === 'done' && before.status !== 'done' && !before.note.trim()) row.note = tickTime(row.status_at);
+    else if (before.status === 'done' && row.status !== 'done' && before.at && before.note === tickTime(before.at)) row.note = '';
+    const field = view.container.querySelector(`.trial-note[data-id="${id}"]`); if (field && field.value !== (row.note || '')) field.value = row.note || '';
+  }
   label(`${row.status ? (row.status === 'done' ? '✓' : '✗') : 'bỏ đánh dấu'} ${row.email}`);
   // ✗ (0.52.0): the account goes to the bottom of the sheet, out of the way.
   if (row.status === 'error' && view.rows.at(-1) !== row) {
@@ -1649,6 +1658,7 @@ export function mountTrial(container, ctx, flow = '') {
     if (event.target.classList.contains('trial-pick-all')) { const on = event.target.checked; for (const box of container.querySelectorAll('.trial-pick')) on ? view.selected.add(Number(box.dataset.id)) : view.selected.delete(Number(box.dataset.id)); syncPicks(view); return; }
     const action = event.target.closest('[data-trial-bulk]'); if (action) return bulk(view, action.dataset.trialBulk, action);
     const status = event.target.closest('[data-trial-status]'); if (status) return setStatus(view, Number(status.dataset.id), status.dataset.trialStatus);
+    const clearNote = event.target.closest('[data-trial-note-clear]'); if (clearNote) { const row = view.rows.find(r => r.id === Number(clearNote.dataset.trialNoteClear)); if (!row || !row.note) return; clearTimeout(view.noteTimer); view.noteTimer = 0; label(`xóa ghi chú ${row.email}`); row.note = ''; const field = clearNote.previousElementSibling; if (field) field.value = ''; writeRows(view); renderSummary(view); return; }
     if (event.target.closest('[data-trial-lock]')) return lockNow(ctx);
     const kho = event.target.closest('[data-trial-kho]'); if (kho) { const row = view.rows.find(r => r.id === Number(kho.dataset.trialKho)); if (row) toKho(view, [row]); return; }
     if (event.target.closest('[data-trial-rename]')) return renameFlow(ctx, flow, () => render(view));

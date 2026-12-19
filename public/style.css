@@ -1969,3 +1969,9 @@ tr.copy-row > td.copy-cell :is(button, span, a, strong, div), .trial-grid tr.cop
 .trial-mark-dim { display: inline-flex; align-items: center; gap: 5px; margin: 0; font-size: 12px; font-weight: 600; color: #475569; cursor: pointer; white-space: nowrap; }
 .trial-mark-dim input { margin: 0; width: 14px; height: 14px; }
 .trial-mark-tools .trial-mark-off { margin-left: 0; }
+/* Nháp trial: × xóa nhanh ghi chú (0.71.1) */
+.trial-note-cell { position: relative; }
+.trial-note-cell .trial-note { padding-right: 26px; }
+.trial-note-clear { position: absolute; top: 50%; right: 8px; transform: translateY(-50%); width: 20px; height: 20px; padding: 0; border: 0; border-radius: 50%; background: #e2e8f0; color: #475569; font-size: 14px; line-height: 1; cursor: pointer; display: grid; place-items: center; }
+.trial-note-clear:hover { background: #fecaca; color: #b4232c; }
+.trial-note-cell:has(.trial-note:placeholder-shown) .trial-note-clear { display: none; }
