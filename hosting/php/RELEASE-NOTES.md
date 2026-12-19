@@ -1,3 +1,14 @@
+**Nháp trial — Mốc: sửa tên, bộ đếm, tùy chọn làm mờ.**
+
+- Bấm **✎** cạnh tên mốc để đổi tên (ví dụ «Gửi khách Lan»), Enter để lưu, Esc để thôi. Xóa trắng thì về «Đã làm đến đây».
+- Mỗi mốc có **bộ đếm**: «N mail ✓ kể từ mốc», kèm số ✗ và tổng số dòng, tính từ mốc đó xuống mốc kế tiếp (hoặc cuối bảng). Đếm tự cập nhật khi bạn ✓ / ✗.
+- Ô **Làm mờ phía trên** trên dòng mốc: bỏ tick thì các dòng phía trên mốc không bị làm mờ nữa. Lựa chọn lưu theo từng luồng.
+- Kéo thả, xóa dòng có mốc vẫn giữ mốc như cũ, kèm cả tên mốc.
+
+Dùng Cập nhật một chạm. Không đổi cấu trúc dữ liệu.
+
+---
+
 **Khôi phục khách bảo lưu: điền sẵn ngày.**
 
 - Bấm Khôi phục một khách đang bảo lưu: **Ngày mua** điền sẵn hôm nay, **Ngày hết hạn** điền sẵn hôm nay + số ngày bảo lưu. Cả hai sửa được.
