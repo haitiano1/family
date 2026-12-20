@@ -1,3 +1,12 @@
+**Tag Chưa vào cạnh tên khách.**
+
+- Khách có trạng thái **Đã mời, chưa vào** hiện tag nhỏ màu vàng **Chưa vào** ngay cạnh tên, ở mọi bảng khách (trang Family, Khách hàng…).
+- Khi bạn đổi trạng thái sang Đã vào, tag tự mất.
+
+Dùng Cập nhật một chạm. Không đổi cấu trúc dữ liệu.
+
+---
+
 **Nháp trial: × xóa nhanh ghi chú, tự ghi giờ ✓.**
 
 - Ô ghi chú có nút **×** ở bên phải khi đang có chữ: bấm là xóa trắng ghi chú dòng đó.
