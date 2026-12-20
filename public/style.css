@@ -1975,3 +1975,5 @@ tr.copy-row > td.copy-cell :is(button, span, a, strong, div), .trial-grid tr.cop
 .trial-note-clear { position: absolute; top: 50%; right: 8px; transform: translateY(-50%); width: 20px; height: 20px; padding: 0; border: 0; border-radius: 50%; background: #e2e8f0; color: #475569; font-size: 14px; line-height: 1; cursor: pointer; display: grid; place-items: center; }
 .trial-note-clear:hover { background: #fecaca; color: #b4232c; }
 .trial-note-cell:has(.trial-note:placeholder-shown) .trial-note-clear { display: none; }
+/* Khách Đã mời, chưa vào: tag nhỏ cạnh tên (0.71.2) */
+.tag-pending { display: inline-flex; align-items: center; flex: none; margin-left: 2px; padding: 1px 7px; border-radius: 999px; background: #fef3c7; color: #92400e; border: 1px solid #fcd34d; font-size: 11px; font-weight: 650; line-height: 16px; white-space: nowrap; }
