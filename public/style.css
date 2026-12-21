@@ -1977,3 +1977,15 @@ tr.copy-row > td.copy-cell :is(button, span, a, strong, div), .trial-grid tr.cop
 .trial-note-cell:has(.trial-note:placeholder-shown) .trial-note-clear { display: none; }
 /* Khách Đã mời, chưa vào: tag nhỏ cạnh tên (0.71.2) */
 .tag-pending { display: inline-flex; align-items: center; flex: none; margin-left: 2px; padding: 1px 7px; border-radius: 999px; background: #fef3c7; color: #92400e; border: 1px solid #fcd34d; font-size: 11px; font-weight: 650; line-height: 16px; white-space: nowrap; }
+/* Sửa dòng: Dán / Reset 2FA / ↶ ↷ cạnh Khóa 2FA (0.71.3) */
+.secret-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; margin-bottom: 6px; }
+.secret-head label { margin: 0; }
+.secret-tools { display: inline-flex; align-items: center; gap: 6px; }
+.secret-tool { min-height: 28px; padding: 3px 10px; border: 1px solid var(--border); border-radius: 999px; background: #fff; color: #1e293b; font-size: 12px; font-weight: 650; cursor: pointer; white-space: nowrap; }
+.secret-tool:hover:not(:disabled) { background: #eef4ff; border-color: #93c5fd; }
+.secret-tool:disabled { opacity: .4; cursor: default; }
+.secret-tool.is-reset { color: #b4232c; }
+.secret-tool.is-reset:hover:not(:disabled) { background: #fdecec; border-color: #f3b4b4; }
+.secret-steps { display: inline-flex; border: 1px solid var(--border); border-radius: 999px; overflow: hidden; }
+.secret-steps .secret-tool { border: 0; border-radius: 0; min-width: 32px; padding: 3px 8px; font-size: 15px; }
+.secret-steps .secret-tool + .secret-tool { border-left: 1px solid var(--border); }
