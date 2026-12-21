@@ -1491,6 +1491,35 @@ function editRow(view, id) {
     label(`sửa ${row.email}`); if (!writeStore(view.flow, view.rows)) throw Error(LOCKED_SAVE);
     renderArea(view); view.ctx.toast('Đã sửa dòng.');
   }, 'Lưu dòng');
+  secretTools(view);
+}
+// Sửa dòng (0.71.3): beside Khóa 2FA, Dán (paste what was just copied), Reset 2FA (empty the box) and ↶ / ↷ to step
+// back and forth through the values the box had in this dialog, so a Reset by mistake comes back with one tap.
+function secretTools(view) {
+  const field = document.querySelector('#modal [name=secret]'), box = field?.closest('.form-field'), title = box?.querySelector('label'); if (!field || !title) return;
+  const history = [field.value]; let at = 0;
+  const tool = (name, text, tip, extra = '') => `<button type="button" class="secret-tool${extra}" data-secret-tool="${name}" title="${tip}" aria-label="${tip}">${text}</button>`;
+  const head = document.createElement('div'); head.className = 'secret-head';
+  title.replaceWith(head); head.append(title);
+  head.insertAdjacentHTML('beforeend', `<span class="secret-tools">${tool('paste', '📋 Dán', 'Dán khóa 2FA vừa copy')}${tool('reset', 'Reset 2FA', 'Xóa trắng ô Khóa 2FA', ' is-reset')}<span class="secret-steps">${tool('undo', '↶', 'Hoàn tác')}${tool('redo', '↷', 'Làm lại')}</span></span>`);
+  const sync = () => { head.querySelector('[data-secret-tool="undo"]').disabled = at === 0; head.querySelector('[data-secret-tool="redo"]').disabled = at === history.length - 1; head.querySelector('[data-secret-tool="reset"]').disabled = !field.value; };
+  const keep = value => { if (value === history[at]) return; history.splice(at + 1); history.push(value); at = history.length - 1; field.value = value; sync(); };
+  let typing = 0;
+  field.addEventListener('input', () => { clearTimeout(typing); typing = setTimeout(() => keep(field.value), 600); sync(); });
+  head.addEventListener('click', async event => {
+    const button = event.target.closest('[data-secret-tool]'); if (!button) return; event.preventDefault(); clearTimeout(typing); if (field.value !== history[at]) keep(field.value);
+    const name = button.dataset.secretTool;
+    if (name === 'reset') keep('');
+    else if (name === 'undo' && at > 0) { at -= 1; field.value = history[at]; sync(); }
+    else if (name === 'redo' && at < history.length - 1) { at += 1; field.value = history[at]; sync(); }
+    else if (name === 'paste') {
+      let text = ''; try { text = await navigator.clipboard.readText(); } catch { field.focus(); field.select(); view.ctx.toast('Trình duyệt không cho đọc bộ nhớ tạm. Bấm Ctrl+V (hoặc giữ ô để Dán) vào ô Khóa 2FA.', 5000); return; }
+      text = String(text || '').trim(); if (!text) { view.ctx.toast('Bộ nhớ tạm đang trống.', 3000); return; }
+      keep(text.split(/\r\n|\r|\n/)[0].trim().slice(0, 200));
+    }
+    field.focus();
+  });
+  sync();
 }
 function deleteRow(view, id, button) {
   if (view.armed?.id !== id || Date.now() > view.armed.until) {

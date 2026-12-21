@@ -1,3 +1,7 @@
+# 0.71.3 — Sửa dòng: Dán, Reset 2FA, hoàn tác
+
+Dùng **Cập nhật một chạm**. Không đổi cấu trúc dữ liệu. Chỉ đổi `public_html/trial.js`, `style.css`. Sau khi cập nhật, tải lại trang.
+
 # 0.71.2 — Tag Chưa vào cạnh tên khách
 
 Dùng **Cập nhật một chạm**. Không đổi cấu trúc dữ liệu. Chỉ đổi `public_html/app.js`, `style.css`. Sau khi cập nhật, tải lại trang.
