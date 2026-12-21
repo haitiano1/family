@@ -1491,12 +1491,33 @@ function editRow(view, id) {
     label(`sửa ${row.email}`); if (!writeStore(view.flow, view.rows)) throw Error(LOCKED_SAVE);
     renderArea(view); view.ctx.toast('Đã sửa dòng.');
   }, 'Lưu dòng');
-  secretTools(view);
+  secretTools(view, row);
+}
+// Đổi 2FA đã lưu (0.71.4): the Log's own record of this account's Khóa 2FA changes, newest first.
+function secretChanges(view, row) {
+  const mail = row.email.toLowerCase(), out = [];
+  for (const entry of logEntries()) for (const p of entry.parts || []) if (p.flow === view.flow) for (const c of p.changed || [])
+    if ('secret' in (c.after || {}) && (c.before?.id === row.id || String(c.before?.email || '').toLowerCase() === mail)) out.push({ at: entry.at, before: c.before.secret || '', after: c.after.secret || '' });
+  return out;
+}
+function agoText(at) {
+  const minutes = Math.max(0, Math.floor((Date.now() - Date.parse(at)) / 60000));
+  return minutes < 1 ? 'vừa xong' : minutes < 60 ? `${minutes} phút trước` : `${Math.floor(minutes / 60)} tiếng trước`;
 }
 // Sửa dòng (0.71.3): beside Khóa 2FA, Dán (paste what was just copied), Reset 2FA (empty the box) and ↶ / ↷ to step
 // back and forth through the values the box had in this dialog, so a Reset by mistake comes back with one tap.
-function secretTools(view) {
+function secretTools(view, row) {
   const field = document.querySelector('#modal [name=secret]'), box = field?.closest('.form-field'), title = box?.querySelector('label'); if (!field || !title) return;
+  // Under the box: «Sửa 2FA 25 phút trước · Xem thay đổi» for 48 hours after a saved change, then just «Xem thay đổi».
+  const changes = row ? secretChanges(view, row) : [];
+  if (changes.length) {
+    const fresh = Date.now() - Date.parse(changes[0].at) < 48 * 3600000, when = at => new Intl.DateTimeFormat('vi-VN', { timeZone: ZONE, hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit', year: 'numeric' }).format(new Date(at));
+    const two = value => escape(logValue('secret', value));
+    box.insertAdjacentHTML('beforeend', `<div class="secret-history">${fresh ? `<span class="secret-recent">Sửa 2FA ${agoText(changes[0].at)}</span> · ` : ''}<button type="button" class="secret-history-toggle" data-secret-history aria-expanded="false">Xem thay đổi${changes.length > 1 ? ` (${changes.length})` : ''}</button>`
+      + `<ul class="secret-changes" hidden>${changes.map((c, i) => `<li><span class="subtext">${escape(when(c.at))}</span><span class="secret-change">Khóa 2FA: <del>${two(c.before)}</del> → <ins>${two(c.after)}</ins></span>${c.before ? `<button type="button" class="secondary tiny" data-secret-old="${i}" title="Đưa khóa 2FA cũ này vào ô (bấm ↶ để bỏ)">Dùng 2FA cũ</button>` : ''}</li>`).join('')}</ul></div>`);
+    box.querySelector('[data-secret-history]').addEventListener('click', event => { const list = box.querySelector('.secret-changes'); list.hidden = !list.hidden; event.currentTarget.setAttribute('aria-expanded', String(!list.hidden)); });
+    box.querySelector('.secret-changes').addEventListener('click', event => { const old = event.target.closest('[data-secret-old]'); if (!old) return; keep(changes[Number(old.dataset.secretOld)].before); field.focus(); });
+  }
   const history = [field.value]; let at = 0;
   const tool = (name, text, tip, extra = '') => `<button type="button" class="secret-tool${extra}" data-secret-tool="${name}" title="${tip}" aria-label="${tip}">${text}</button>`;
   const head = document.createElement('div'); head.className = 'secret-head';

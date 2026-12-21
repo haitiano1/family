@@ -1989,3 +1989,13 @@ tr.copy-row > td.copy-cell :is(button, span, a, strong, div), .trial-grid tr.cop
 .secret-steps { display: inline-flex; border: 1px solid var(--border); border-radius: 999px; overflow: hidden; }
 .secret-steps .secret-tool { border: 0; border-radius: 0; min-width: 32px; padding: 3px 8px; font-size: 15px; }
 .secret-steps .secret-tool + .secret-tool { border-left: 1px solid var(--border); }
+/* Sửa dòng: Sửa 2FA … trước · Xem thay đổi (0.71.4) */
+.secret-history { margin-top: 6px; font-size: 12.5px; color: var(--muted); }
+.secret-recent { font-weight: 600; color: #b45309; }
+.secret-history-toggle { border: 0; background: transparent; padding: 0; color: #1d4ed8; font: inherit; font-weight: 650; cursor: pointer; text-decoration: underline; text-underline-offset: 2px; }
+.secret-changes { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 8px; }
+.secret-changes li { display: grid; gap: 4px; padding: 8px 10px; border: 1px solid var(--border); border-radius: 10px; background: #f8fafc; }
+.secret-changes li .tiny { justify-self: start; }
+.secret-change { font-size: 13px; color: #1e293b; overflow-wrap: anywhere; }
+.secret-change del { color: #b4232c; }
+.secret-change ins { color: #15803d; font-weight: 700; text-decoration: none; }

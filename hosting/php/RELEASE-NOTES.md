@@ -1,3 +1,14 @@
+**Nháp trial — Sửa dòng: Xem thay đổi 2FA.**
+
+- Sau khi bạn lưu Khóa 2FA mới cho một tài khoản, lần mở **Sửa dòng** sau sẽ có dòng dưới ô Khóa 2FA: **«Sửa 2FA 25 phút trước · Xem thay đổi»** (dưới 1 tiếng tính theo phút, sau đó theo tiếng).
+- Qua **48 giờ** thì chỉ còn chữ **Xem thay đổi**.
+- Bấm **Xem thay đổi** để thấy từng lần đổi, mới nhất trước, giống trong Log: 2FA cũ gạch đỏ → 2FA mới màu xanh, kèm giờ. Nút **Dùng 2FA cũ** đưa khóa cũ vào ô (bấm ↶ để bỏ, chỉ lưu khi bấm Lưu dòng).
+- Dữ liệu lấy từ Log của Nháp trial; luồng bật «Không lưu data» thì không có lịch sử này.
+
+Dùng Cập nhật một chạm. Không đổi cấu trúc dữ liệu.
+
+---
+
 **Nháp trial — Sửa dòng: Dán, Reset 2FA, hoàn tác.**
 
 - Cạnh nhãn **Khóa 2FA** trong hộp Sửa dòng có 3 nút:
