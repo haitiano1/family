@@ -1,3 +1,15 @@
+**Nháp trial — Sửa dòng: Dán, Reset 2FA, hoàn tác.**
+
+- Cạnh nhãn **Khóa 2FA** trong hộp Sửa dòng có 3 nút:
+  - **📋 Dán**: dán khóa 2FA bạn vừa copy vào ô (lấy dòng đầu của nội dung đã copy). Nếu trình duyệt không cho đọc bộ nhớ tạm, web chọn sẵn ô để bạn bấm Ctrl+V.
+  - **Reset 2FA**: xóa trắng ô Khóa 2FA.
+  - **↶ / ↷**: hoàn tác và làm lại trong hộp thoại. Lỡ bấm Reset hay dán nhầm thì bấm ↶ là có lại 2FA cũ.
+- Chỉ khi bấm **Lưu dòng** thì thay đổi mới được lưu; bấm Hủy thì dòng giữ nguyên.
+
+Dùng Cập nhật một chạm. Không đổi cấu trúc dữ liệu.
+
+---
+
 **Tag Chưa vào cạnh tên khách.**
 
 - Khách có trạng thái **Đã mời, chưa vào** hiện tag nhỏ màu vàng **Chưa vào** ngay cạnh tên, ở mọi bảng khách (trang Family, Khách hàng…).
