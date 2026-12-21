@@ -683,9 +683,10 @@ function markCount(view, id) {
   const below = []; for (const r of rows.slice(start + 1)) { below.push(r); if (r.mark_at) break; }
   return { done: below.filter(r => r.status === 'done').length, error: below.filter(r => r.status === 'error').length, total: below.length };
 }
+const markTally = count => `<b>${count.done}</b> mail ✓ kể từ mốc${count.error ? ` · ${count.error} ✗` : ''} · ${count.total} dòng`;
 function markHtml(view, row, cols) {
   const when = `${new Intl.DateTimeFormat('vi-VN', { timeZone: ZONE, hour: '2-digit', minute: '2-digit' }).format(new Date(row.mark_at))} ${dmyDay(trialDay(row.mark_at))}`, count = markCount(view, row.id), dim = !trialFlows()[view.flow]?.nodim;
-  const tally = `<span class="trial-mark-count" title="Từ mốc này xuống mốc kế tiếp (hoặc cuối bảng)"><b>${count.done}</b> mail ✓ kể từ mốc${count.error ? ` · ${count.error} ✗` : ''} · ${count.total} dòng</span>`;
+  const tally = `<span class="trial-mark-count" data-mark-id="${row.id}" title="Từ mốc này xuống mốc kế tiếp (hoặc cuối bảng)">${markTally(count)}</span>`;
   return `<tr class="trial-mark-row"><td colspan="${markSpan(cols)}"><div class="trial-mark"><span class="trial-mark-label">${escape(row.mark_label || 'Đã làm đến đây')} · ${escape(when)}</span><button type="button" class="trial-mark-edit" data-trial-mark-name="${row.id}" title="Sửa tên mốc" aria-label="Sửa tên mốc">✎</button>${tally}`
     + `<span class="trial-mark-tools"><label class="trial-mark-dim" title="Làm mờ các dòng phía trên mốc cuối"><input type="checkbox" data-trial-mark-dim${dim ? ' checked' : ''}> Làm mờ phía trên</label><button type="button" class="trial-mark-off" data-trial-mark="${row.id}" title="Bỏ mốc này">Bỏ mốc</button></span></div></td></tr>`;
 }
@@ -1059,6 +1060,8 @@ function summaryHtml(view) {
   return head + (list ? `<div class="trial-days">${list}</div>${monthsHtml(days, today)}<p class="subtext trial-summary-note">Mỗi dòng một tài khoản: Gmail, mật khẩu, mail khôi phục, khóa 2FA, ghi chú, cách nhau bằng tab (dán vào Google Sheets là ra đúng cột; dán lại vào Nháp trial cũng được). Thống kê lưu trong Kho, kể cả sau khi Xóa nháp.</p>` : '');
 }
 function renderSummary(view) {
+  // The Mốc counts follow every ✓ / ✗ right away (0.71.5): a ✓ redraws only its own row, not the divider.
+  view.container.querySelectorAll('.trial-mark-count[data-mark-id]').forEach(tag => { tag.innerHTML = markTally(markCount(view, Number(tag.dataset.markId))); });
   const box = view.container.querySelector('.trial-summary'); if (!box) return;
   box.innerHTML = summaryHtml(view); box.hidden = !view.rows.length;
 }
