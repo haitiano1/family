@@ -1,3 +1,7 @@
+# 0.71.5 — Sửa lỗi bộ đếm Mốc
+
+Dùng **Cập nhật một chạm**. Không đổi cấu trúc dữ liệu. Chỉ đổi `public_html/trial.js`. Sau khi cập nhật, tải lại trang.
+
 # 0.71.4 — Sửa dòng: Xem thay đổi 2FA
 
 Dùng **Cập nhật một chạm**. Không đổi cấu trúc dữ liệu. Chỉ đổi `public_html/trial.js`, `style.css`. Sau khi cập nhật, tải lại trang.

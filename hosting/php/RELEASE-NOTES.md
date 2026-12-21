@@ -1,3 +1,12 @@
+**Sửa lỗi: bộ đếm Mốc cập nhật ngay khi ✓.**
+
+- Trước đây bộ đếm «N mail ✓ kể từ mốc» chỉ đổi khi bảng vẽ lại (ví dụ bật/tắt Làm mờ phía trên), vì bấm ✓ chỉ vẽ lại đúng dòng đó.
+- Giờ mỗi lần ✓, bỏ ✓ hay ✗, bộ đếm của mọi mốc đổi ngay.
+
+Dùng Cập nhật một chạm. Không đổi cấu trúc dữ liệu.
+
+---
+
 **Nháp trial — Sửa dòng: Xem thay đổi 2FA.**
 
 - Sau khi bạn lưu Khóa 2FA mới cho một tài khoản, lần mở **Sửa dòng** sau sẽ có dòng dưới ô Khóa 2FA: **«Sửa 2FA 25 phút trước · Xem thay đổi»** (dưới 1 tiếng tính theo phút, sau đó theo tiếng).
