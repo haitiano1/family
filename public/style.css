@@ -2005,6 +2005,9 @@ tr.copy-row > td.copy-cell :is(button, span, a, strong, div), .trial-grid tr.cop
 @media (max-width: 700px) {
   .trial-page .trial-sheet .trial-grid tr.trial-mark-row.is-latest { position: sticky; top: 0; z-index: 3; }
   .trial-page .trial-sheet .trial-grid tr.trial-mark-row.is-latest > td { position: static; }
+  /* 0.73.1: the divider cell keeps its own height on phones (the table's 42px cell height cut it off when pinned). */
+  .trial-page .trial-sheet .trial-grid tr.trial-mark-row > td { height: auto; }
+  .trial-page .trial-sheet .trial-grid tr.trial-mark-row.is-latest { margin-bottom: 0; padding-bottom: 10px; background: #fff; }
 }
 
 /* ---------- Thao tác dễ hơn (0.73.0) ---------- */
