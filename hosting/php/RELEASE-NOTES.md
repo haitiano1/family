@@ -1,3 +1,13 @@
+**Bỏ Đăng nhập nhanh.**
+
+- **Kho tài khoản**: bỏ nút «1/3 · mail» (Đăng nhập nhanh) cạnh mail Family, cả trên máy tính và điện thoại.
+- **Nháp trial**: bỏ thanh gạt Đăng nhập nhanh và các nút đi kèm trên từng dòng (↻ copy lần lượt mail → mật khẩu → 2FA, và nút Tạch).
+- Copy từng ô (bấm vào ô hoặc khoảng trống trong ô) vẫn như cũ.
+
+Dùng Cập nhật một chạm. Không đổi cấu trúc dữ liệu.
+
+---
+
 **Nháp trial: ghim mốc gần nhất khi cuộn.**
 
 - Khi cuộn bảng xuống qua mốc **gần nhất** (mốc thấp nhất trong bảng), dòng mốc đó cùng bộ đếm «N mail ✓ kể từ mốc» được **ghim ngay dưới tiêu đề cột**, không trôi đi.
