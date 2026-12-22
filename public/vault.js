@@ -31,12 +31,12 @@ export function mountVault(container,{familyId=null,families,members,issues=[],g
   if(active?.container===container&&active.familyId===focusedFamilyId){active.families=families;active.members=members;active.issues=issues;active.redraw();return;}
   unmountVault();
   const controller=new AbortController(),view={container,familyId:focusedFamilyId,families,members,issues,dispose,redraw:()=>{if(unlocked)rows();}};active=view;
-  let items=[],configured=false,unlocked=false,expires=0,offset=0,query='',familyFilter='',epoch=0,timer,polling=false,lastPoll=0,revealed=new Map(),revealedKeys=new Set(),lastCopiedId=null,picked=new Set(),loginStep=new Map();
+  let items=[],configured=false,unlocked=false,expires=0,offset=0,query='',familyFilter='',epoch=0,timer,polling=false,lastPoll=0,revealed=new Map(),revealedKeys=new Set(),lastCopiedId=null,picked=new Set();
   let layout=readLayout(),resizing=null,dragColumn=null,dropAt=null,pendingRows=false,lastGrip=null;
   const live=()=>active===view;
   const $=s=>container.querySelector(s);
   const now=()=>Date.now()+offset;
-  function dispose(){document.dispatchEvent(new CustomEvent('family-vault-state',{detail:{unlocked:false}}));controller.abort();clearInterval(timer);items=[];revealed.clear();revealedKeys.clear();loginStep.clear();query='';container.querySelectorAll('input,textarea').forEach(i=>i.value='');container.innerHTML='';document.removeEventListener('visibilitychange',hidePasswords);}
+  function dispose(){document.dispatchEvent(new CustomEvent('family-vault-state',{detail:{unlocked:false}}));controller.abort();clearInterval(timer);items=[];revealed.clear();revealedKeys.clear();query='';container.querySelectorAll('input,textarea').forEach(i=>i.value='');container.innerHTML='';document.removeEventListener('visibilitychange',hidePasswords);}
   async function api(path,method='GET',data){
     const requestEpoch=epoch;const response=await fetch('/api/vault/'+path,{method,headers:{'Content-Type':'application/json','X-Fam-Request':'1'},body:data===undefined?undefined:JSON.stringify(data),signal:controller.signal});
     if(response.status===401){await unmountVault(true);location.replace('/access');throw Error('Cần mở lại ứng dụng.');}
@@ -46,7 +46,7 @@ export function mountVault(container,{familyId=null,families,members,issues=[],g
   const intro=()=>`<section class="card hero vault-hero"><div class="hero-copy"><span class="eyebrow">MẬT KHẨU RIÊNG</span><h1>Kho tài khoản Family</h1><p>Danh sách liên kết từ mục Family, gồm mail chủ và ngày trial; các thông tin còn lại bạn tự nhập.</p></div>${unlocked?'<div class="hero-actions">'+button('lock','Khóa kho','','secondary')+'</div>':''}</section>`;
   function locked(message=''){
     // family-vault-locked: the Kho really is locked (not just this page closing), so Nháp trial locks too.
-    epoch++;unlocked=false;document.dispatchEvent(new CustomEvent('family-vault-state',{detail:{unlocked:false}}));document.dispatchEvent(new CustomEvent('family-vault-locked'));clearInterval(timer);timer=null;items=[];revealed.clear();revealedKeys.clear();loginStep.clear();lastCopiedId=null;expires=0;query='';familyFilter='';
+    epoch++;unlocked=false;document.dispatchEvent(new CustomEvent('family-vault-state',{detail:{unlocked:false}}));document.dispatchEvent(new CustomEvent('family-vault-locked'));clearInterval(timer);timer=null;items=[];revealed.clear();revealedKeys.clear();lastCopiedId=null;expires=0;query='';familyFilter='';
     const dialog=$('#vault-dialog');if(dialog){dialog.querySelectorAll('input,textarea').forEach(i=>i.value='');dialog.close();}
     container.innerHTML=intro()+`<section class="card vault-access"><h2>${configured?'Mở kho tài khoản':'Tạo mật khẩu kho lần đầu'}</h2><p>${configured?'Nhập mật khẩu riêng của kho.':'Mật khẩu kho khác mật khẩu vào website và dùng để giải mã thông tin đã lưu.'}</p><form id="vault-access-form"><label for="vault-password">${configured?'Mật khẩu kho':'Mật khẩu kho mới'}</label><input id="vault-password" name="password" type="password" required minlength="${configured?5:10}" maxlength="128" autocomplete="${configured?'current-password':'new-password'}">${configured?'':'<label for="vault-confirm-password">Nhập lại mật khẩu kho</label><input id="vault-confirm-password" name="confirm_password" type="password" required minlength="10" maxlength="128" autocomplete="new-password">'}<p class="vault-error" role="alert">${esc(message)}</p><button class="primary" type="submit">${configured?'Mở kho':'Tạo mật khẩu kho'}</button></form><p>Mật khẩu kho mới cần từ 10 ký tự (mật khẩu đang dùng vẫn mở kho bình thường). Kho tự khóa sau 1 tiếng. Chuyển mục rồi quay lại trong phiên sẽ không cần nhập lại mật khẩu. Hãy giữ mật khẩu kho riêng; ứng dụng không khôi phục được mật khẩu đã quên.</p></section>`;
     $('#vault-access-form').addEventListener('submit',async event=>{event.preventDefault();const form=event.currentTarget,submit=event.submitter;submit.disabled=true;form.querySelector('.vault-error').textContent='';try{const data=Object.fromEntries(new FormData(form));await api(configured?'unlock':'setup','POST',data);configured=true;form.querySelectorAll('input,textarea').forEach(i=>i.value='');await load();}catch(error){if(live()&&form.isConnected)form.querySelector('.vault-error').textContent=error.message;}finally{if(submit.isConnected)submit.disabled=false;}});
@@ -65,7 +65,7 @@ export function mountVault(container,{familyId=null,families,members,issues=[],g
   const reveal=(action,label,i,shown,extra='')=>mini(action,(shown?'Ẩn ':'Hiện ')+label,i.id,shown?eyeOff:eye,extra);
   function sheetCell(key,i,linked,frozen){
     const f=frozen?' vault-frozen':'';
-    if(key==='mail')return td('trial-mail'+f,`<div class="vault-mail">${cell('account-copy','tài khoản',i.id,esc(i.email))}${linked?`<a class="vault-open" href="#family/${i.family_id}" title="Mở Family" aria-label="Mở Family ${esc(i.email)}">${openIcon}</a>`:''}${loginBtn(i)}</div>${issueBadge(i)}`);
+    if(key==='mail')return td('trial-mail'+f,`<div class="vault-mail">${cell('account-copy','tài khoản',i.id,esc(i.email))}${linked?`<a class="vault-open" href="#family/${i.family_id}" title="Mở Family" aria-label="Mở Family ${esc(i.email)}">${openIcon}</a>`:''}</div>${issueBadge(i)}`);
     if(key==='trial')return td(f,i.trial_date?cell('trial-copy','ngày trial',i.id,day(i.trial_date)):none('Chưa nhập'));
     if(key==='password')return td(f,i.has_password?`<div class="vault-secret">${cell('password-copy','mật khẩu tài khoản',i.id,`<span class="vault-password-value" data-password-for="${i.id}">${esc(passwordText(i))}</span>`,' mono'+(revealed.has(i.id)?'':' is-masked'))}${reveal('password-reveal','mật khẩu',i,revealed.has(i.id))}</div>`:none());
     if(key==='key')return td('vault-key-cell'+f,i.has_totp?`<div class="vault-secret">${cell('key-copy','khóa 2FA',i.id,`<span class="vault-key" data-key-for="${i.id}">${esc(keyText(i))}</span>`,' mono'+(revealedKeys.has(i.id)?'':' is-masked'))}${reveal('key-reveal','khóa 2FA',i,revealedKeys.has(i.id))}</div>`:none());
@@ -79,13 +79,6 @@ export function mountVault(container,{familyId=null,families,members,issues=[],g
   const reportButton=()=>{const id=focusedFamilyId;if(id&&!view.families?.some(f=>f.id===id))return '';const open=!!id&&(view.issues||[]).some(x=>x.family_id===id&&['todo','doing'].includes(x.status));
     return `<button type="button" class="secondary tiny${open?' vault-report-open':''}" data-action="${open?'view-family-issue':'report-family'}"${id?` data-id="${id}"`:''} title="${open?'Xem lỗi đang mở của Family này':'Báo lỗi Family'}">${open?'Xem lỗi':'Báo lỗi'}</button>`;};
   const tools=i=>(i.vault_id?mini('edit','Sửa thông tin',i.id,'✎')+mini('delete','Xóa thông tin kho',i.id,'×',' trial-delete'):mini('edit','Nhập thông tin kho',i.id,'+ Nhập',' vault-add'));
-  // Đăng nhập nhanh (0.72.0): one button that copies mail → mật khẩu → mã 2FA in turn, in the order Gmail asks for them
-  // on each screen. Each tap copies the next field and advances; after the last it loops back to the mail. The step is
-  // kept per row in loginStep (reset when the Kho locks). Nothing is typed anywhere — it only puts a value on the
-  // clipboard for the user to paste, exactly like tapping a cell.
-  const loginSteps=i=>{const steps=[{k:'account',t:'mail'}];if(i.has_password)steps.push({k:'password',t:'mật khẩu'});if(i.has_totp)steps.push({k:'code',t:'mã 2FA'});return steps;};
-  const loginBtn=i=>{if(!i.vault_id)return '';const steps=loginSteps(i);if(steps.length<2)return '';const step=(loginStep.get(i.id)||0)%steps.length;
-    return `<button type="button" class="vault-login" data-vault-action="login-step" data-id="${i.id}" title="Đăng nhập nhanh: mỗi lần bấm sao chép lần lượt mail → mật khẩu → mã 2FA theo các bước đăng nhập">${icon}<span class="vault-login-txt" data-login-step-for="${i.id}">${step+1}/${steps.length} · ${esc(steps[step].t)}</span></button>`;};
   // Computer: drag a header to move its column, drag a header's right edge to resize it (double-click: original width).
   // The first column shown stays in view when scrolling sideways, next to #.
   function table(records,linked){
@@ -111,7 +104,6 @@ export function mountVault(container,{familyId=null,families,members,issues=[],g
     return `<ol class="vault-cards">${records.map((i,n)=>{const tiles=cols.map(key=>tile(key,i)).join('');return `<li class="vault-card${i.id===lastCopiedId?' vault-last-copied':''}" data-vault-id="${i.id}" ${linked?`data-family-id="${i.family_id}"`:''}>`
       +`<div class="vault-card-head">${linked?`<span class="vault-card-num">${n+1}</span>`:`<label class="vault-pick vault-card-num" title="Chọn để xóa"><input type="checkbox" data-vault-pick="${i.id}"${picked.has(i.id)?' checked':''} aria-label="Chọn ${esc(i.email)}"><span>${n+1}</span></label>`}<button type="button" class="vault-card-mail" data-vault-action="account-copy" data-id="${i.id}" title="Chạm để sao chép tài khoản">${esc(i.email)}</button></div>`
       +`<div class="vault-card-meta">${showTrial?(i.trial_date?`<button type="button" class="vault-chip" data-vault-action="trial-copy" data-id="${i.id}" title="Chạm để sao chép ngày trial">Trial ${day(i.trial_date)}</button>`:'<span class="vault-chip is-empty">Chưa nhập ngày trial</span>'):''}${linked?`<a class="vault-chip vault-chip-link" href="#family/${i.family_id}" aria-label="Mở Family ${esc(i.email)}">Family ${openIcon}</a>`:''}${issueBadge(i)}<span class="vault-card-tools">${i.vault_id?mini('edit','Sửa thông tin',i.id,'✎')+mini('delete','Xóa thông tin kho',i.id,'×',' trial-delete'):''}</span></div>`
-      +(i.vault_id?loginBtn(i):'')
       +(i.vault_id?(tiles?`<div class="vault-tiles">${tiles}</div>`:''):`<button type="button" class="secondary vault-card-add" data-vault-action="edit" data-id="${i.id}">+ Nhập mật khẩu, 2FA, mail khôi phục…</button>`)+'</li>';}).join('')}</ol>`;
   }
   // Widths apply only once the user has dragged an edge: until then the sheet sizes itself to its content.
@@ -168,12 +160,6 @@ export function mountVault(container,{familyId=null,families,members,issues=[],g
   function markCopied(id){
     if(!live()||!unlocked)return;lastCopiedId=id;$('#vault-error').textContent='';
     container.querySelectorAll('[data-vault-id]').forEach(row=>row.classList.toggle('vault-last-copied',Number(row.dataset.vaultId)===id));
-  }
-  // The Đăng nhập nhanh button's label without rebuilding the sheet, so the row keeps its scroll and highlight.
-  function updateLoginLabel(id){
-    const scope=projection('',''),item=[...scope.rows,...scope.unlinked].find(i=>i.id===id);if(!item)return;
-    const steps=loginSteps(item);if(steps.length<2)return;const step=(loginStep.get(id)||0)%steps.length;
-    container.querySelectorAll(`[data-login-step-for="${id}"]`).forEach(el=>{el.textContent=`${step+1}/${steps.length} · ${steps[step].t}`;});
   }
   async function clipboard(value,label,id){
     try{await navigator.clipboard.writeText(value);}catch{const buffer=document.createElement('textarea');buffer.className='copy-buffer';buffer.value=value;container.append(buffer);buffer.focus();buffer.select();const success=document.execCommand('copy');buffer.value='';buffer.remove();if(!success)throw Error('Không sao chép được. Chọn nội dung và dùng Sao chép của thiết bị.');}
@@ -245,14 +231,6 @@ export function mountVault(container,{familyId=null,families,members,issues=[],g
       if(name==='password-copy'){await clipboardFetch(async()=>{const data=await api('items/'+id);return data.password;},'mật khẩu tài khoản',id);return;}
       if(name==='password-reveal'){if(revealed.has(id))revealed.delete(id);else{const data=await api('items/'+id);revealed.set(id,data.password);}rows();return;}
       if(name==='code-copy'){await clipboardFetch(async()=>{const data=await api('items');offset=data.server_time-Date.now();items=data.items;const latest=items.find(i=>i.id===id);if(!latest?.code||latest.expires_at<=now())throw Error('Mã đang đổi. Chờ mã mới rồi sao chép lại.');rows();return latest.code;},'mã 2FA',id);return;}
-      if(name==='login-step'){
-        const steps=loginSteps(item);if(steps.length<2)return;
-        const step=(loginStep.get(id)||0)%steps.length,cur=steps[step];
-        if(cur.k==='account')await clipboard(item.email,'tài khoản',id);
-        else if(cur.k==='password')await clipboardFetch(async()=>{const data=await api('items/'+id);return data.password;},'mật khẩu tài khoản',id);
-        else await clipboardFetch(async()=>{const data=await api('items');offset=data.server_time-Date.now();items=data.items;const latest=items.find(i=>i.id===id);if(!latest?.code||latest.expires_at<=now())throw Error('Mã đang đổi. Chờ mã mới rồi sao chép lại.');rows();return latest.code;},'mã 2FA',id);
-        loginStep.set(id,(step+1)%steps.length);updateLoginLabel(id);return;
-      }
       if(name==='edit'){await edit(item);return;}
       if(name==='delete')dialog('Xóa thông tin tài khoản khỏi kho?',`<p>${esc(item.email)}</p><p>Mật khẩu, 2FA và Note sẽ được bỏ khỏi kho. Family và các khách trong nhóm vẫn được giữ. Nhật ký chỉ ghi thao tác, không chứa thông tin bí mật.</p>`,'Xóa tài khoản',async()=>{await api('items/'+id,'DELETE',{revision:item.revision,expected_created_at:item.created_at,...(item.family_id?{expected_family_id:item.family_id,expected_manager_email:item.email}:{})});toast('Đã xóa tài khoản khỏi kho.');});
     }catch(error){if(live()&&unlocked&&$('#vault-error'))$('#vault-error').textContent=error.message;}
