@@ -1,3 +1,14 @@
+**Kho tài khoản trên điện thoại: bảng gọn, chạm để xem đủ.**
+
+- Trên điện thoại, Kho không còn hiện thẻ to cho từng Family. Thay vào đó là **bảng gọn** kiểu Google Sheet, mỗi Family một dòng: **#**, **Ngày trial**, **tên Family**, **Mail**, và **Note** (nếu có) ngay dưới mail. Family đang lỗi có vạch cam bên trái và nhãn «lỗi».
+- **Chạm vào một dòng** để mở **popup đủ thông tin**: mật khẩu, mã 2FA (đếm giây), khóa 2FA, mail khôi phục, note, nút Sửa / Xóa, link Family. Chạm vào ô nào trong popup là copy như trước.
+- Đóng popup bằng nút ×, chạm ra ngoài hoặc phím Esc. Kho tự khóa thì popup cũng đóng.
+- Máy tính không đổi (vẫn bảng đầy đủ). Mục «Thông tin chưa ghép Family» vẫn dạng thẻ để chọn và xóa.
+
+Dùng Cập nhật một chạm. Không đổi cấu trúc dữ liệu.
+
+---
+
 **Sửa lỗi: mốc ghim trên điện thoại.**
 
 - Trên điện thoại, mốc gần nhất khi ghim lên trên bị cắt mất phần dưới (bộ đếm, Làm mờ phía trên, Bỏ mốc) và đè lên thẻ tài khoản, vì ô mốc bị giữ cao 42px như dòng bảng.
