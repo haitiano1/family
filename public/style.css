@@ -2005,6 +2005,9 @@ tr.copy-row > td.copy-cell :is(button, span, a, strong, div), .trial-grid tr.cop
 @media (max-width: 700px) {
   .trial-page .trial-sheet .trial-grid tr.trial-mark-row.is-latest { position: sticky; top: 0; z-index: 3; }
   .trial-page .trial-sheet .trial-grid tr.trial-mark-row.is-latest > td { position: static; }
+  /* 0.73.1: the divider cell keeps its own height on phones (the table's 42px cell height cut it off when pinned). */
+  .trial-page .trial-sheet .trial-grid tr.trial-mark-row > td { height: auto; }
+  .trial-page .trial-sheet .trial-grid tr.trial-mark-row.is-latest { margin-bottom: 0; padding-bottom: 10px; background: #fff; }
 }
 
 /* ---------- Thao tác dễ hơn (0.73.0) ---------- */
@@ -2035,3 +2038,27 @@ button.secondary.is-busy::before { border-color: rgba(30, 41, 59, .25); border-t
   .trial-pick, .trial-pick-all, [data-vault-pick], [data-vault-pick-all], [data-transfer-pick], [data-bonus-pick], [data-trial-day-pick] { width: 22px !important; height: 22px !important; min-width: 22px; accent-color: #2563eb; }
   td:has(> .trial-pick), td:has(> [data-vault-pick]) { min-width: 44px; }
 }
+
+/* Kho trên điện thoại: bảng gọn + popup đủ thông tin (0.73.2) */
+.vault-mini { display: grid; border: 1px solid var(--border); border-radius: 12px; overflow: hidden; background: #fff; }
+.vault-mini-head, .vault-mini-row { display: grid; grid-template-columns: 24px 44px minmax(0, 1fr); column-gap: 8px; align-items: center; padding: 8px 10px; }
+.vault-mini-head { background: #f3f6fa; color: #51647d; font-size: 10.5px; font-weight: 750; letter-spacing: .4px; text-transform: uppercase; border-bottom: 1px solid var(--border); }
+.vault-mini-row { all: unset; box-sizing: border-box; display: grid; grid-template-columns: 24px 44px minmax(0, 1fr); column-gap: 8px; align-items: center; padding: 9px 10px; border-bottom: 1px solid #edf1f6; cursor: pointer; font-size: 13px; }
+.vault-mini-row:last-child { border-bottom: 0; }
+.vault-mini-row:active, .vault-mini-row:hover { background: #f5f8ff; }
+.vault-mini-row.vault-last-copied { background: #fff8ec; }
+.vault-mini-row.has-issue { box-shadow: inset 3px 0 0 #f59e0b; }
+.vm-num { color: #8a99ad; font-size: 11.5px; }
+.vm-trial { font-variant-numeric: tabular-nums; font-weight: 650; color: #334155; }
+.vm-main { display: grid; min-width: 0; }
+.vm-name { font-size: 11.5px; color: #64748b; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.vm-mail { font-weight: 700; color: #0f172a; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.vm-issue { display: inline-block; padding: 0 5px; border-radius: 999px; background: #fef3c7; color: #92400e; font-size: 10px; font-weight: 700; }
+.vm-note { margin-top: 2px; color: #475569; font-size: 12px; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow-wrap: anywhere; }
+.vm-note em { color: #94a3b8; font-style: normal; }
+.vault-pop { position: fixed; inset: 0; z-index: 60; display: flex; align-items: flex-end; justify-content: center; background: rgba(15, 23, 42, .45); padding: 12px; }
+.vault-pop-card { position: relative; width: 100%; max-width: 520px; max-height: calc(100dvh - 40px); overflow: auto; border-radius: 18px; background: #fff; padding: 8px 4px 4px; box-shadow: 0 18px 40px rgba(15, 23, 42, .35); }
+.vault-pop-card .vault-cards { margin: 0; }
+.vault-pop-card .vault-card { border: 0; box-shadow: none; margin: 0; }
+.vault-pop-close { position: absolute; top: 8px; right: 10px; z-index: 2; width: 34px; height: 34px; border: 0; border-radius: 50%; background: #f1f5f9; color: #334155; font-size: 22px; line-height: 1; cursor: pointer; }
+.vault-pop-card .vault-card-head { padding-right: 44px; }
