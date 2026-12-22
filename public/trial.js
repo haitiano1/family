@@ -40,11 +40,11 @@ export function trialFlowsFrom(saved) {
   const flows = Object.create(null);
   for (const [key, base] of Object.entries(TRIAL_FLOWS)) {
     const own = saved?.[key] && typeof saved[key] === 'object' ? saved[key] : {};
-    flows[key] = { name: clean(own.name, NAME_MAX) || base.name, hint: typeof own.hint === 'string' ? clean(own.hint, HINT_MAX) : base.hint, custom: false, nokeep: key !== 'kept' && own.nokeep === true, nolock: own.nolock === true, nodim: own.nodim === true };
+    flows[key] = { name: clean(own.name, NAME_MAX) || base.name, hint: typeof own.hint === 'string' ? clean(own.hint, HINT_MAX) : base.hint, custom: false, nokeep: key !== 'kept' && own.nokeep === true, nolock: own.nolock === true, nodim: own.nodim === true, quicklogin: own.quicklogin === true };
   }
   Object.entries(saved || {}).filter(([key, f]) => CUSTOM_KEY.test(key) && f?.custom === true && clean(f.name, NAME_MAX))
     .sort((a, b) => (Number(a[1].at) || 0) - (Number(b[1].at) || 0) || (a[0] < b[0] ? -1 : 1)).slice(0, TRIAL_CUSTOM_MAX)
-    .forEach(([key, f]) => { flows[key] = { name: clean(f.name, NAME_MAX), hint: clean(f.hint, HINT_MAX), custom: true, nokeep: f.nokeep === true, nolock: f.nolock === true, nodim: f.nodim === true }; });
+    .forEach(([key, f]) => { flows[key] = { name: clean(f.name, NAME_MAX), hint: clean(f.hint, HINT_MAX), custom: true, nokeep: f.nokeep === true, nolock: f.nolock === true, nodim: f.nodim === true, quicklogin: f.quicklogin === true }; });
   return flows;
 }
 export const trialFlows = () => trialFlowsFrom(savedNames());
@@ -680,6 +680,11 @@ function markTach(view, id) {
   renderArea(view);
   view.ctx.toast(`${row.email}: tạch (đánh ✗ + ghi chú «tạch»).`, 2500);
 }
+// Nút ↻ Đăng nhập nhanh + Tạch chỉ hiện khi luồng bật thanh gạt "Đăng nhập nhanh" (mặc định tắt → như code cũ).
+function quickButtons(view, row) {
+  if (!trialFlows()[view.flow]?.quicklogin) return '';
+  return loginBtn(view, row) + `<button type="button" class="trial-mini trial-tach" data-trial-tach="${row.id}" title="Tạch: đánh ✗ lỗi + ghi chú «tạch», đưa dòng xuống cuối" aria-label="Tạch ${escape(row.email)}">Tạch</button>`;
+}
 function rowHtml(view, row, n, cols, now) {
   const code = row.secret ? totpCode(keyBytes(view, row.secret), now) : '', issue = row.secret ? keyIssue(view, row.secret) : '';
   const picked = view.selected.has(row.id), classes = [row.status && 'is-' + row.status, picked && 'is-picked', view.lastCopied === row.id && 'is-copied', view.sent?.has(row.id) && 'is-sent', view.cursor === row.id && 'is-cursor'].filter(Boolean).join(' ');
@@ -691,7 +696,7 @@ function rowHtml(view, row, n, cols, now) {
     + (cols.kept ? keptCell(row) : '')
     + `<td class="trial-state"><div><button type="button" class="trial-ok" data-trial-status="done" data-id="${row.id}" aria-pressed="${row.status === 'done'}" title="Đánh dấu xong" aria-label="Xong: ${escape(row.email)}">✓</button><button type="button" class="trial-bad" data-trial-status="error" data-id="${row.id}" aria-pressed="${row.status === 'error'}" title="Đánh dấu lỗi" aria-label="Lỗi: ${escape(row.email)}">✗</button><span class="trial-kho-slot">${khoHtml(row, view)}</span></div></td>`
     + `<td class="trial-note-cell"><input class="trial-note" data-id="${row.id}" value="${escape(row.note)}" maxlength="${NOTE_MAX}" placeholder="Ghi chú…" autocomplete="off" aria-label="Ghi chú: ${escape(row.email)}"><button type="button" class="trial-note-clear" data-trial-note-clear="${row.id}" title="Xóa ghi chú" aria-label="Xóa ghi chú: ${escape(row.email)}">×</button></td>`
-    + `<td class="trial-actions"><div>${loginBtn(view, row)}<button type="button" class="trial-mini trial-tach" data-trial-tach="${row.id}" title="Tạch: đánh ✗ lỗi + ghi chú «tạch», đưa dòng xuống cuối" aria-label="Tạch ${escape(row.email)}">Tạch</button>${cols.kept ? (row.restored_at ? `<span class="trial-mini trial-restore is-restored" title="Đã khôi phục ${escape(dmyDay(trialDay(row.restored_at)))} (Ctrl+Z để hoàn tác)">Đã khôi phục</span>` : `<button type="button" class="trial-mini trial-restore" data-trial-restore="${row.id}" title="Khôi phục: giữ ở Lưu trữ, đưa lên đầu danh sách (vẫn tự mất khi hết 45 ngày)" aria-label="Khôi phục ${escape(row.email)}">Khôi phục</button>`) : ''}<button type="button" class="trial-mini trial-mark-btn${row.mark_at ? ' is-on' : ''}" data-trial-mark="${row.id}" aria-pressed="${!!row.mark_at}" title="${row.mark_at ? 'Bỏ mốc dưới dòng này' : 'Đặt mốc «Đã làm đến đây» dưới dòng này'}" aria-label="Mốc dưới dòng ${n}">⚑</button><button type="button" class="trial-mini" data-trial-edit="${row.id}" title="Sửa dòng" aria-label="Sửa dòng ${n}">✎</button><button type="button" class="trial-mini trial-delete" data-trial-delete="${row.id}" title="Xóa dòng">×</button></div></td></tr>`
+    + `<td class="trial-actions"><div>${quickButtons(view, row)}${cols.kept ? (row.restored_at ? `<span class="trial-mini trial-restore is-restored" title="Đã khôi phục ${escape(dmyDay(trialDay(row.restored_at)))} (Ctrl+Z để hoàn tác)">Đã khôi phục</span>` : `<button type="button" class="trial-mini trial-restore" data-trial-restore="${row.id}" title="Khôi phục: giữ ở Lưu trữ, đưa lên đầu danh sách (vẫn tự mất khi hết 45 ngày)" aria-label="Khôi phục ${escape(row.email)}">Khôi phục</button>`) : ''}<button type="button" class="trial-mini trial-mark-btn${row.mark_at ? ' is-on' : ''}" data-trial-mark="${row.id}" aria-pressed="${!!row.mark_at}" title="${row.mark_at ? 'Bỏ mốc dưới dòng này' : 'Đặt mốc «Đã làm đến đây» dưới dòng này'}" aria-label="Mốc dưới dòng ${n}">⚑</button><button type="button" class="trial-mini" data-trial-edit="${row.id}" title="Sửa dòng" aria-label="Sửa dòng ${n}">✎</button><button type="button" class="trial-mini trial-delete" data-trial-delete="${row.id}" title="Xóa dòng">×</button></div></td></tr>`
     + (row.mark_at ? markHtml(view, row, cols) : '');
 }
 // ---------- Mốc «Đã làm đến đây» (0.56.0) ----------
@@ -1357,10 +1362,20 @@ function toggleNoLock(view, on) {
   view.ctx.toast(on ? `«${name}» không tự khóa nữa khi đang mở. Kho vẫn tự khóa sau 1 tiếng.` : `«${name}» tự khóa lại sau 1 tiếng như thường.`, 6000);
   if (!on && !trialKhoOpen()) { const { container, ctx, flow } = view; unmountTrial(); mountTrial(container, ctx, flow); }
 }
+function toggleQuickLogin(view, on) {
+  const saved = savedNames(), key = view.flow, own = saved[key] && typeof saved[key] === 'object' ? saved[key] : {}, name = trialFlows()[key]?.name || '';
+  label(`${on ? 'bật' : 'tắt'} Đăng nhập nhanh «${name}»`);
+  saved[key] = { ...own, ...(TRIAL_FLOWS[key] ? {} : { custom: true }), quicklogin: on };
+  try { saveNames(saved); } catch (error) { view.ctx.toast(error.message, 8000); return; }
+  const hero = view.container.querySelector('.trial-hero'); if (hero) hero.outerHTML = heroHtml(view);
+  renderArea(view);
+  view.ctx.toast(on ? `«${name}»: đã bật nút ↻ Đăng nhập nhanh + Tạch trên mỗi dòng.` : `«${name}»: đã ẩn nút ↻ Đăng nhập nhanh + Tạch.`, 4000);
+}
 function heroHtml(view) {
   const flows = trialFlows(), flow = flows[view.flow];
   return `<section class="card hero trial-hero"><div class="hero-copy"><span class="eyebrow">NHÁP TRIAL</span><h1 class="trial-title">${escape(flow.name)}${flow.nokeep ? ' <span class="badge red trial-nokeep" title="Mail xóa ở luồng này bị xóa hẳn, không lưu lại">Không lưu data</span>' : ''}${renameButton(view.flow, flow.name)}${flow.custom ? removeButton(view.flow, flow.name) : ''}</h1><p>${flow.hint ? escape(flow.hint) + (/[.!?…]$/.test(flow.hint) ? ' ' : '. ') : ''}Dán hoặc nhập file .txt: web tự xếp Gmail, mật khẩu, mail khôi phục, khóa 2FA vào đúng cột và hiện mã 2FA theo thời gian thực. Bấm vào ô để sao chép.</p>`
     + `<div class="trial-nolock-row"><label class="trial-nolock"><input type="checkbox" role="switch" data-trial-nolock${flow.nolock ? ' checked' : ''}><span class="trial-nolock-track" aria-hidden="true"></span><span>Không khoá luồng</span></label><span class="subtext">${flow.nolock ? 'Đang bật: luồng này không tự khóa sau 1 tiếng khi đang mở. Kho vẫn tự khóa như cũ.' : 'Bật để luồng này không tự khóa sau 1 tiếng khi đang làm. Kho vẫn tự khóa như cũ.'}</span></div>`
+    + `<div class="trial-nolock-row"><label class="trial-nolock"><input type="checkbox" role="switch" data-trial-quicklogin${flow.quicklogin ? ' checked' : ''}><span class="trial-nolock-track" aria-hidden="true"></span><span>Đăng nhập nhanh</span></label><span class="subtext">${flow.quicklogin ? 'Đang bật: mỗi dòng có nút ↻ (copy lần lượt mail → mật khẩu → 2FA) và nút Tạch.' : 'Bật để mỗi dòng hiện nút ↻ copy lần lượt mail → mật khẩu → 2FA và nút Tạch. Tắt thì như cũ.'}</span></div>`
     + `<div class="trial-switch" role="navigation" aria-label="Luồng làm việc">${Object.entries(flows).map(([key, f]) => `<a href="#trial/${key}"${key === view.flow ? ' class="active" aria-current="page"' : ''}>${flowIcon(key)}${escape(f.name)}</a>`).join('')}<button type="button" class="trial-switch-add" data-trial-add-flow title="Thêm luồng mới">+ Thêm luồng</button><a href="#trial" class="trial-switch-back">Chọn luồng</a></div>${syncHtml()}</div>`
     + `<div class="hero-actions"><button type="button" class="primary" data-trial-act="file">Nhập file .txt</button><button type="button" class="secondary" data-trial-act="export">Tải .txt</button><button type="button" class="secondary" data-trial-act="clear">Xóa nháp</button><input id="trial-file" type="file" accept=".txt,.csv,.tsv,text/plain" hidden></div></section>`;
 }
@@ -1802,6 +1817,7 @@ export function mountTrial(container, ctx, flow = '') {
   });
   on(container, 'change', event => {
     if (event.target.matches('[data-trial-nolock]')) return toggleNoLock(view, event.target.checked);
+    if (event.target.matches('[data-trial-quicklogin]')) return toggleQuickLogin(view, event.target.checked);
     if (event.target.matches('[data-trial-mark-dim]')) return toggleDim(view, event.target.checked);
     if (event.target.matches('[data-trial-move]')) { const to = event.target.value; event.target.value = ''; if (to) bulk(view, 'move', { dataset: { to } }); return; }
     if (event.target.id === 'trial-file') { const file = event.target.files?.[0]; event.target.value = ''; addFile(view, file); }
