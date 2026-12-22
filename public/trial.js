@@ -57,7 +57,7 @@ const renameButton = (key, name) => `<button type="button" class="trial-rename" 
 const removeButton = (key, name) => `<button type="button" class="trial-rename trial-remove-flow" data-trial-remove-flow="${key}" title="Xóa luồng" aria-label="Xóa luồng ${escape(name)}">${trash}</button>`;
 const flowFields = (ctx, name, hint, base, nokeep = false, key = '') => ctx.input('name', 'Tên luồng', 'text', name, !base, `maxlength="${NAME_MAX}" autocomplete="off" placeholder="${escape(base?.name || 'Ví dụ: Làm cho CTV')}"`)
   + ctx.input('hint', 'Mô tả ngắn (không bắt buộc)', 'text', hint, false, `maxlength="${HINT_MAX}" autocomplete="off"${base ? ` placeholder="${escape(base.hint)}"` : ''}`)
-  + (key === TRIAL_KEPT_FLOW ? '' : `<div class="form-field trial-nokeep-field"><label class="check-label"><input type="checkbox" name="nokeep"${nokeep ? ' checked' : ''}> Không lưu data</label><p class="subtext">Bật thì mail xóa ở luồng này, Xóa nháp hay xóa cả luồng đều <strong>xóa hẳn</strong>: không vào Mail trial lưu trữ, không ghi vào Log. Chỉ Ctrl+Z (khi trang còn mở) lấy lại được.</p></div>`);
+  + (key === TRIAL_KEPT_FLOW ? '' : `<div class="form-field trial-nokeep-field"><label class="check-label"><input type="checkbox" role="switch" name="nokeep"${nokeep ? ' checked' : ''}> Không lưu data</label><p class="subtext">Bật thì mail xóa ở luồng này, Xóa nháp hay xóa cả luồng đều <strong>xóa hẳn</strong>: không vào Mail trial lưu trữ, không ghi vào Log. Chỉ Ctrl+Z (khi trang còn mở) lấy lại được.</p></div>`);
 // Không lưu data (0.54.0): nothing deleted in that flow is kept anywhere.
 const noKeep = flow => !!trialFlows()[flow]?.nokeep;
 const goneTo = flow => noKeep(flow) ? '<strong>bị xóa hẳn</strong> (luồng Không lưu data, không lưu lại)' : 'chuyển vào <strong>Khách lưu trữ → Mail trial lưu trữ</strong> (khôi phục được)';
@@ -690,7 +690,7 @@ function markHtml(view, row, cols) {
   // The newest divider (lowest in the sheet) stays pinned under the header while scrolling (0.71.6).
   const latest = sheetRows(view).findLast(r => r.mark_at)?.id === row.id;
   return `<tr class="trial-mark-row${latest ? ' is-latest' : ''}"><td colspan="${markSpan(cols)}"><div class="trial-mark"><span class="trial-mark-label">${escape(row.mark_label || 'Đã làm đến đây')} · ${escape(when)}</span><button type="button" class="trial-mark-edit" data-trial-mark-name="${row.id}" title="Sửa tên mốc" aria-label="Sửa tên mốc">✎</button>${tally}`
-    + `<span class="trial-mark-tools"><label class="trial-mark-dim" title="Làm mờ các dòng phía trên mốc cuối"><input type="checkbox" data-trial-mark-dim${dim ? ' checked' : ''}> Làm mờ phía trên</label><button type="button" class="trial-mark-off" data-trial-mark="${row.id}" title="Bỏ mốc này">Bỏ mốc</button></span></div></td></tr>`;
+    + `<span class="trial-mark-tools"><label class="trial-mark-dim" title="Làm mờ các dòng phía trên mốc cuối"><input type="checkbox" role="switch" data-trial-mark-dim${dim ? ' checked' : ''}> Làm mờ phía trên</label><button type="button" class="trial-mark-off" data-trial-mark="${row.id}" title="Bỏ mốc này">Bỏ mốc</button></span></div></td></tr>`;
 }
 // The rows above the last divider (in the sheet's order): dimmed, unless the flow turned it off.
 function sentRows(view) {

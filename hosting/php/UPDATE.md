@@ -1,3 +1,7 @@
+# 0.73.0 — Thao tác dễ hơn
+
+Dùng **Cập nhật một chạm**. Không đổi cấu trúc dữ liệu. Chỉ đổi `public_html/app.js`, `trial.js`, `vault.js`, `style.css`. Sau khi cập nhật, tải lại trang.
+
 # 0.72.4 — Bỏ Đăng nhập nhanh
 
 Dùng **Cập nhật một chạm**. Không đổi cấu trúc dữ liệu. Chỉ đổi `public_html/vault.js`, `trial.js`, `style.css`. Sau khi cập nhật, tải lại trang.

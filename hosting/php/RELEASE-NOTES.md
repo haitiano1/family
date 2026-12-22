@@ -1,3 +1,14 @@
+**Thao tác dễ hơn.**
+
+- **Công tắc gạt** thay checkbox cho các tuỳ chọn bật/tắt: Bảo lưu hạn, Tự cập nhật ngày khi gia hạn, Không lưu data (thêm luồng), Làm mờ phía trên (mốc), Tùy chỉnh cột và các tuỳ chọn khi nhập Sheet ở Kho. Nhìn là biết đang bật hay tắt. Ô chọn dòng (chọn khách, chọn tài khoản) vẫn là checkbox.
+- **Nút Lưu đang xử lý**: khi bấm Lưu / Khôi phục / Đã fix…, nút hiện vòng xoay và chữ «Đang lưu…» cho tới khi xong, tránh bấm lại hai lần khi mạng chậm.
+- **«✓ Đã copy» ngay tại ô**: copy xong, ô vừa bấm hiện nhãn xanh «✓ Đã copy» khoảng 1 giây (chỉ hiện khi copy thật sự thành công).
+- **Điện thoại**: checkbox chọn dòng ở Nháp trial, Kho, Chuyển Family, Bù ngày to hơn (22px) để khỏi bấm trượt.
+
+Dùng Cập nhật một chạm. Không đổi cấu trúc dữ liệu.
+
+---
+
 **Bỏ Đăng nhập nhanh.**
 
 - **Kho tài khoản**: bỏ nút «1/3 · mail» (Đăng nhập nhanh) cạnh mail Family, cả trên máy tính và điện thoại.
