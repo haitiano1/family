@@ -657,6 +657,29 @@ function toggleForever(view, id) {
   view.ctx.toast(on ? `${row.email}: không hết hạn, đã lên đầu danh sách.` : `${row.email}: đếm lại ${TRIAL_KEEP_DAYS} ngày từ hôm nay.`, 4500);
 }
 const dmyDay = day => day ? `${day.slice(8, 10)}/${day.slice(5, 7)}/${day.slice(0, 4)}` : '';
+// Đăng nhập nhanh (0.72.0): một nút copy lần lượt mail → mật khẩu → mã 2FA theo thứ tự các bước đăng nhập Gmail.
+// Mỗi lần bấm copy trường kế tiếp rồi tự chuyển bước; sau bước cuối quay lại mail. Bước giữ trong view.loginStep.
+// Không gõ gì tự động, chỉ đưa giá trị lên clipboard như khi bấm vào từng ô.
+const loginSteps = row => { const s = [{ k: 'mail', t: 'mail' }]; if (row.password) s.push({ k: 'pass', t: 'mật khẩu' }); if (row.secret) s.push({ k: 'code', t: '2FA' }); return s; };
+function loginBtn(view, row) {
+  const steps = loginSteps(row); if (steps.length < 2) return '';
+  const step = (view.loginStep?.get(row.id) || 0) % steps.length;
+  return `<button type="button" class="trial-mini trial-login" data-trial-login="${row.id}" title="Đăng nhập nhanh: mỗi lần bấm copy lần lượt mail → mật khẩu → mã 2FA">↻ <span class="trial-login-txt">${step + 1}/${steps.length} ${steps[step].t}</span></button>`;
+}
+// Tạch (0.72.0): khi Gmail bắt xác minh/không cho đăng nhập, một nút đánh ✗ lỗi + ghi chú «tạch» + đưa dòng
+// xuống cuối, gộp thành một bước (Ctrl+Z hoàn tác). Không đụng gì tới trang Gmail — chỉ ghi trạng thái.
+function markTach(view, id) {
+  const row = view.rows.find(r => r.id === id); if (!row) return;
+  label(`tạch ${row.email}`);
+  if (row.status !== 'error') { row.status = 'error'; row.status_at = new Date().toISOString(); }
+  row.note = 'tạch';
+  if (row.mark_at) carryMarks(view, new Set([row.id]));
+  view.rows = [...view.rows.filter(r => r.id !== id), row];
+  if (!writeRows(view)) return;
+  view.openDays?.add(trialDay(row.status_at));
+  renderArea(view);
+  view.ctx.toast(`${row.email}: tạch (đánh ✗ + ghi chú «tạch»).`, 2500);
+}
 function rowHtml(view, row, n, cols, now) {
   const code = row.secret ? totpCode(keyBytes(view, row.secret), now) : '', issue = row.secret ? keyIssue(view, row.secret) : '';
   const picked = view.selected.has(row.id), classes = [row.status && 'is-' + row.status, picked && 'is-picked', view.lastCopied === row.id && 'is-copied', view.sent?.has(row.id) && 'is-sent', view.cursor === row.id && 'is-cursor'].filter(Boolean).join(' ');
@@ -668,7 +691,7 @@ function rowHtml(view, row, n, cols, now) {
     + (cols.kept ? keptCell(row) : '')
     + `<td class="trial-state"><div><button type="button" class="trial-ok" data-trial-status="done" data-id="${row.id}" aria-pressed="${row.status === 'done'}" title="Đánh dấu xong" aria-label="Xong: ${escape(row.email)}">✓</button><button type="button" class="trial-bad" data-trial-status="error" data-id="${row.id}" aria-pressed="${row.status === 'error'}" title="Đánh dấu lỗi" aria-label="Lỗi: ${escape(row.email)}">✗</button><span class="trial-kho-slot">${khoHtml(row, view)}</span></div></td>`
     + `<td class="trial-note-cell"><input class="trial-note" data-id="${row.id}" value="${escape(row.note)}" maxlength="${NOTE_MAX}" placeholder="Ghi chú…" autocomplete="off" aria-label="Ghi chú: ${escape(row.email)}"><button type="button" class="trial-note-clear" data-trial-note-clear="${row.id}" title="Xóa ghi chú" aria-label="Xóa ghi chú: ${escape(row.email)}">×</button></td>`
-    + `<td class="trial-actions"><div>${cols.kept ? (row.restored_at ? `<span class="trial-mini trial-restore is-restored" title="Đã khôi phục ${escape(dmyDay(trialDay(row.restored_at)))} (Ctrl+Z để hoàn tác)">Đã khôi phục</span>` : `<button type="button" class="trial-mini trial-restore" data-trial-restore="${row.id}" title="Khôi phục: giữ ở Lưu trữ, đưa lên đầu danh sách (vẫn tự mất khi hết 45 ngày)" aria-label="Khôi phục ${escape(row.email)}">Khôi phục</button>`) : ''}<button type="button" class="trial-mini trial-mark-btn${row.mark_at ? ' is-on' : ''}" data-trial-mark="${row.id}" aria-pressed="${!!row.mark_at}" title="${row.mark_at ? 'Bỏ mốc dưới dòng này' : 'Đặt mốc «Đã làm đến đây» dưới dòng này'}" aria-label="Mốc dưới dòng ${n}">⚑</button><button type="button" class="trial-mini" data-trial-edit="${row.id}" title="Sửa dòng" aria-label="Sửa dòng ${n}">✎</button><button type="button" class="trial-mini trial-delete" data-trial-delete="${row.id}" title="Xóa dòng">×</button></div></td></tr>`
+    + `<td class="trial-actions"><div>${loginBtn(view, row)}<button type="button" class="trial-mini trial-tach" data-trial-tach="${row.id}" title="Tạch: đánh ✗ lỗi + ghi chú «tạch», đưa dòng xuống cuối" aria-label="Tạch ${escape(row.email)}">Tạch</button>${cols.kept ? (row.restored_at ? `<span class="trial-mini trial-restore is-restored" title="Đã khôi phục ${escape(dmyDay(trialDay(row.restored_at)))} (Ctrl+Z để hoàn tác)">Đã khôi phục</span>` : `<button type="button" class="trial-mini trial-restore" data-trial-restore="${row.id}" title="Khôi phục: giữ ở Lưu trữ, đưa lên đầu danh sách (vẫn tự mất khi hết 45 ngày)" aria-label="Khôi phục ${escape(row.email)}">Khôi phục</button>`) : ''}<button type="button" class="trial-mini trial-mark-btn${row.mark_at ? ' is-on' : ''}" data-trial-mark="${row.id}" aria-pressed="${!!row.mark_at}" title="${row.mark_at ? 'Bỏ mốc dưới dòng này' : 'Đặt mốc «Đã làm đến đây» dưới dòng này'}" aria-label="Mốc dưới dòng ${n}">⚑</button><button type="button" class="trial-mini" data-trial-edit="${row.id}" title="Sửa dòng" aria-label="Sửa dòng ${n}">✎</button><button type="button" class="trial-mini trial-delete" data-trial-delete="${row.id}" title="Xóa dòng">×</button></div></td></tr>`
     + (row.mark_at ? markHtml(view, row, cols) : '');
 }
 // ---------- Mốc «Đã làm đến đây» (0.56.0) ----------
@@ -1696,7 +1719,7 @@ export function mountTrial(container, ctx, flow = '') {
   if (!trialFlows()[flow]) return mountChooser(container, ctx);
   if (active?.container === container && active.flow === flow && !active.lock && container.querySelector('.trial-page:not(.trial-choose):not(.trial-locked)')) return;
   unmountTrial();
-  const view = { container, ctx, flow, rows: readRows(flow), filter: 'all', search: '', keys: new Map(), step: -1, armed: null, openDays: null, selected: new Set(), lastPick: null, lastCopied: null, listeners: [] };
+  const view = { container, ctx, flow, rows: readRows(flow), filter: 'all', search: '', keys: new Map(), step: -1, armed: null, openDays: null, selected: new Set(), lastPick: null, lastCopied: null, loginStep: new Map(), listeners: [] };
   view.pasteOpen = !sheetRows(view).length;
   active = view;
   const on = (target, type, handler, capture = false) => { target.addEventListener(type, handler, capture); view.listeners.push([target, type, handler, capture]); };
@@ -1707,6 +1730,21 @@ export function mountTrial(container, ctx, flow = '') {
     // Copying a cell (the app copies it) marks its row, so the account being worked on is easy to spot.
     const copied = event.target.closest('.trial-grid [data-action="copy-info"]')?.closest('tr[data-row]');
     if (copied) { view.lastCopied = Number(copied.dataset.row); container.querySelectorAll('tr.is-copied').forEach(tr => tr.classList.remove('is-copied')); copied.classList.add('is-copied'); return; }
+    const login = event.target.closest('[data-trial-login]');
+    if (login) {
+      const row = view.rows.find(r => r.id === Number(login.dataset.trialLogin)); if (!row) return;
+      const steps = loginSteps(row); if (steps.length < 2) return;
+      const step = (view.loginStep.get(row.id) || 0) % steps.length, cur = steps[step];
+      const value = cur.k === 'mail' ? row.email : cur.k === 'pass' ? row.password : totpCode(keyBytes(view, row.secret), Date.now());
+      copyText(view, value, `Đã copy ${cur.k === 'code' ? 'mã 2FA' : cur.t}.`);
+      const next = (step + 1) % steps.length; view.loginStep.set(row.id, next);
+      view.lastCopied = row.id;
+      container.querySelectorAll('tr.is-copied').forEach(tr => tr.classList.remove('is-copied'));
+      login.closest('tr[data-row]')?.classList.add('is-copied');
+      const txt = login.querySelector('.trial-login-txt'); if (txt) txt.textContent = `${next + 1}/${steps.length} ${steps[next].t}`;
+      return;
+    }
+    const tach = event.target.closest('[data-trial-tach]'); if (tach) return markTach(view, Number(tach.dataset.trialTach));
     if (event.target.classList.contains('trial-pick')) return pick(view, event.target, event.shiftKey);
     if (event.target.classList.contains('trial-pick-all')) { const on = event.target.checked; for (const box of container.querySelectorAll('.trial-pick')) on ? view.selected.add(Number(box.dataset.id)) : view.selected.delete(Number(box.dataset.id)); syncPicks(view); return; }
     const action = event.target.closest('[data-trial-bulk]'); if (action) return bulk(view, action.dataset.trialBulk, action);
