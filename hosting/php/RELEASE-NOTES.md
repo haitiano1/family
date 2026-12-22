@@ -1,3 +1,12 @@
+**Nháp trial: ghim mốc gần nhất khi cuộn.**
+
+- Khi cuộn bảng xuống qua mốc **gần nhất** (mốc thấp nhất trong bảng), dòng mốc đó cùng bộ đếm «N mail ✓ kể từ mốc» được **ghim ngay dưới tiêu đề cột**, không trôi đi.
+- Chỉ mốc gần nhất được ghim; các mốc cũ hơn vẫn nằm yên trong bảng. Cuộn lên trên mốc thì mốc trở về chỗ cũ.
+
+Dùng Cập nhật một chạm. Không đổi cấu trúc dữ liệu.
+
+---
+
 **Sửa lỗi: bộ đếm Mốc cập nhật ngay khi ✓.**
 
 - Trước đây bộ đếm «N mail ✓ kể từ mốc» chỉ đổi khi bảng vẽ lại (ví dụ bật/tắt Làm mờ phía trên), vì bấm ✓ chỉ vẽ lại đúng dòng đó.

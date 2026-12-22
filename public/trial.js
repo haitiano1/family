@@ -715,7 +715,9 @@ const markTally = count => `<b>${count.done}</b> mail ✓ kể từ mốc${count
 function markHtml(view, row, cols) {
   const when = `${new Intl.DateTimeFormat('vi-VN', { timeZone: ZONE, hour: '2-digit', minute: '2-digit' }).format(new Date(row.mark_at))} ${dmyDay(trialDay(row.mark_at))}`, count = markCount(view, row.id), dim = !trialFlows()[view.flow]?.nodim;
   const tally = `<span class="trial-mark-count" data-mark-id="${row.id}" title="Từ mốc này xuống mốc kế tiếp (hoặc cuối bảng)">${markTally(count)}</span>`;
-  return `<tr class="trial-mark-row"><td colspan="${markSpan(cols)}"><div class="trial-mark"><span class="trial-mark-label">${escape(row.mark_label || 'Đã làm đến đây')} · ${escape(when)}</span><button type="button" class="trial-mark-edit" data-trial-mark-name="${row.id}" title="Sửa tên mốc" aria-label="Sửa tên mốc">✎</button>${tally}`
+  // The newest divider (lowest in the sheet) stays pinned under the header while scrolling (0.71.6).
+  const latest = sheetRows(view).findLast(r => r.mark_at)?.id === row.id;
+  return `<tr class="trial-mark-row${latest ? ' is-latest' : ''}"><td colspan="${markSpan(cols)}"><div class="trial-mark"><span class="trial-mark-label">${escape(row.mark_label || 'Đã làm đến đây')} · ${escape(when)}</span><button type="button" class="trial-mark-edit" data-trial-mark-name="${row.id}" title="Sửa tên mốc" aria-label="Sửa tên mốc">✎</button>${tally}`
     + `<span class="trial-mark-tools"><label class="trial-mark-dim" title="Làm mờ các dòng phía trên mốc cuối"><input type="checkbox" data-trial-mark-dim${dim ? ' checked' : ''}> Làm mờ phía trên</label><button type="button" class="trial-mark-off" data-trial-mark="${row.id}" title="Bỏ mốc này">Bỏ mốc</button></span></div></td></tr>`;
 }
 // The rows above the last divider (in the sheet's order): dimmed, unless the flow turned it off.

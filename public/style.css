@@ -2017,3 +2017,10 @@ tr.copy-row > td.copy-cell :is(button, span, a, strong, div), .trial-grid tr.cop
   .vault-card .vault-login { margin: 2px 0 10px; width: 100%; justify-content: center; height: 42px; font-size: 14px; }
   .vault-card .vault-login svg { width: 16px; height: 16px; }
 }
+/* Mốc gần nhất ghim dưới tiêu đề bảng khi cuộn (0.71.6) */
+.trial-grid tr.trial-mark-row.is-latest > td { position: sticky; top: 34px; z-index: 3; }
+.trial-grid tr.trial-mark-row.is-latest .trial-mark { box-shadow: 0 4px 10px -6px rgba(15, 23, 42, .35); }
+@media (max-width: 700px) {
+  .trial-page .trial-sheet .trial-grid tr.trial-mark-row.is-latest { position: sticky; top: 0; z-index: 3; }
+  .trial-page .trial-sheet .trial-grid tr.trial-mark-row.is-latest > td { position: static; }
+}
