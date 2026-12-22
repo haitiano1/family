@@ -44,7 +44,7 @@ export function mountVault(container,{familyId=null,families,members,issues=[],g
     if(!response.ok)throw Error(value.error||'Không thể thực hiện thao tác trong kho.');if(!live()||requestEpoch!==epoch)throw new DOMException('Aborted','AbortError');return value;
   }
   const intro=()=>`<section class="card hero vault-hero"><div class="hero-copy"><span class="eyebrow">MẬT KHẨU RIÊNG</span><h1>Kho tài khoản Family</h1><p>Danh sách liên kết từ mục Family, gồm mail chủ và ngày trial; các thông tin còn lại bạn tự nhập.</p></div>${unlocked?'<div class="hero-actions">'+button('lock','Khóa kho','','secondary')+'</div>':''}</section>`;
-  function locked(message=''){
+  function locked(message=''){popId=null;
     // family-vault-locked: the Kho really is locked (not just this page closing), so Nháp trial locks too.
     epoch++;unlocked=false;document.dispatchEvent(new CustomEvent('family-vault-state',{detail:{unlocked:false}}));document.dispatchEvent(new CustomEvent('family-vault-locked'));clearInterval(timer);timer=null;items=[];revealed.clear();revealedKeys.clear();lastCopiedId=null;expires=0;query='';familyFilter='';
     const dialog=$('#vault-dialog');if(dialog){dialog.querySelectorAll('input,textarea').forEach(i=>i.value='');dialog.close();}
@@ -106,6 +106,19 @@ export function mountVault(container,{familyId=null,families,members,issues=[],g
       +`<div class="vault-card-meta">${showTrial?(i.trial_date?`<button type="button" class="vault-chip" data-vault-action="trial-copy" data-id="${i.id}" title="Chạm để sao chép ngày trial">Trial ${day(i.trial_date)}</button>`:'<span class="vault-chip is-empty">Chưa nhập ngày trial</span>'):''}${linked?`<a class="vault-chip vault-chip-link" href="#family/${i.family_id}" aria-label="Mở Family ${esc(i.email)}">Family ${openIcon}</a>`:''}${issueBadge(i)}<span class="vault-card-tools">${i.vault_id?mini('edit','Sửa thông tin',i.id,'✎')+mini('delete','Xóa thông tin kho',i.id,'×',' trial-delete'):''}</span></div>`
       +(i.vault_id?(tiles?`<div class="vault-tiles">${tiles}</div>`:''):`<button type="button" class="secondary vault-card-add" data-vault-action="edit" data-id="${i.id}">+ Nhập mật khẩu, 2FA, mail khôi phục…</button>`)+'</li>';}).join('')}</ol>`;
   }
+  // Điện thoại (0.73.2): a short sheet like Google Sheets — Ngày trial, Family name and mail, Note — one line per Family;
+  // a tap opens that account's full card (password, 2FA, code, recovery…) in a popup, with every copy as before.
+  let popId=null;
+  function miniList(records){
+    return `<div class="vault-mini" role="list"><div class="vault-mini-head" aria-hidden="true"><span>#</span><span>Trial</span><span>Family · Mail · Note</span></div>${records.map((i,n)=>`<button type="button" role="listitem" class="vault-mini-row${i.open_issue?' has-issue':''}${i.id===lastCopiedId?' vault-last-copied':''}${i.vault_id?'':' is-empty'}" data-vault-open="${i.id}" aria-label="Xem đủ thông tin ${esc(i.email)}">`
+      +`<span class="vm-num">${n+1}</span><span class="vm-trial">${i.trial_date?esc(day(i.trial_date).slice(0,5)):'—'}</span><span class="vm-main"><span class="vm-name">${esc(i.family_name||'')}${i.open_issue?' <span class="vm-issue">lỗi</span>':''}</span><span class="vm-mail">${esc(i.email)}</span>${i.note?`<span class="vm-note">${esc(i.note)}</span>`:i.vault_id?'':'<span class="vm-note"><em>Chưa nhập thông tin kho</em></span>'}</span></button>`).join('')}</div>`;
+  }
+  function renderPop(){
+    container.querySelector('.vault-pop')?.remove();if(popId===null||!phoneQuery.matches)return;
+    const all=projection('',''),item=all.rows.find(i=>i.id===popId);if(!item){popId=null;return;}
+    container.insertAdjacentHTML('beforeend',`<div class="vault-pop" role="dialog" aria-modal="true" aria-label="Thông tin ${esc(item.email)}"><div class="vault-pop-card"><button type="button" class="vault-pop-close" data-vault-pop-close aria-label="Đóng">×</button>${cards([item],true).replace('<span class="vault-card-num">1</span>','')}</div></div>`);
+  }
+  function closePop(){popId=null;container.querySelector('.vault-pop')?.remove();}
   // Widths apply only once the user has dragged an edge: until then the sheet sizes itself to its content.
   function applyWidths(){
     const widths=layout.widths;
@@ -144,11 +157,12 @@ export function mountVault(container,{familyId=null,families,members,issues=[],g
     const data=projection();if(focusedFamilyId){data.rows=data.rows.filter(i=>i.family_id===focusedFamilyId);data.unlinked=[];}shownMails=[...new Set(data.rows.map(i=>i.email).filter(Boolean))];
     {const present=new Set(projection('','').unlinked.map(i=>i.id));for(const id of picked)if(!present.has(id))picked.delete(id);}$('#vault-count').textContent=`${data.rows.length}/${data.total} Family`;
     const scroll=[...container.querySelectorAll('.vault-sheet')].map(sheet=>[sheet.scrollLeft,sheet.scrollTop]),unlinkedOpen=!!$('#vault-unlinked')?.open;
-    const list=phoneQuery.matches?cards:table;
+    const list=phoneQuery.matches?miniList:table;
     $('#vault-table').innerHTML=`<div id="vault-linked-table">${data.rows.length?list(data.rows,true):'<div class="empty"><h2>Chưa có Family phù hợp</h2><p>Thêm Family tại mục Family hoặc điều chỉnh tìm kiếm.</p></div>'}</div>${data.unlinked.length?`<details id="vault-unlinked"><summary>Thông tin chưa ghép Family (${data.unlinked.length})</summary><div class="vault-unlinked-bar"><p>Thông tin đã lưu của mail không còn thuộc Family đang quản lý được giữ tại đây. Tick ô ở cột # để chọn mail cần xóa.</p><span class="vault-unlinked-tools"><button type="button" class="secondary tiny" data-vault-action="unlinked-delete-picked" id="vault-unlinked-picked"${picked.size?'':' disabled'}>Xóa đã chọn (${picked.size})</button><button type="button" class="icon-button vault-delete-all" data-vault-action="unlinked-delete-all" title="Xóa tất cả ${data.unlinked.length} thông tin chưa ghép Family" aria-label="Xóa tất cả thông tin chưa ghép Family">🗑</button></span></div>${list(data.unlinked,false)}</details>`:''}`;
     if(unlinkedOpen&&$('#vault-unlinked'))$('#vault-unlinked').open=true;
     applyWidths();
     container.querySelectorAll('.vault-sheet').forEach((sheet,index)=>{if(scroll[index]){sheet.scrollLeft=scroll[index][0];sheet.scrollTop=scroll[index][1];}});
+    renderPop();
     tick();
   }
   async function codes(){if(polling||!unlocked)return;polling=true;try{const data=await api('items');items=data.items;expires=data.session_expires;offset=data.server_time-Date.now();lastPoll=Date.now();if(live()&&unlocked){rows();$('#vault-error').textContent='';}}catch(error){if(live()&&unlocked)$('#vault-error').textContent=error.message;}finally{polling=false;}}
@@ -204,6 +218,8 @@ export function mountVault(container,{familyId=null,families,members,issues=[],g
     const select=$('#vault-family-choice');if(select)select.onchange=()=>{selected=choices.find(f=>f.family_id===Number(select.value));$('#vault-field-email').readOnly=!selected;$('#vault-field-email').value=selected?.email||'';$('#vault-edit-trial').textContent=selected?'Ngày trial: '+day(selected.trial_date):'';};
   }
   async function action(event){
+    const opener=event.target.closest('[data-vault-open]');if(opener&&live()){popId=Number(opener.dataset.vaultOpen);renderPop();tick();return;}
+    if(event.target.closest('[data-vault-pop-close]')||event.target.classList?.contains('vault-pop')){closePop();return;}
     const target=event.target.closest('[data-vault-action]');if(!target||!live())return;const name=target.dataset.vaultAction,id=Number(target.dataset.id),all=projection('',''),item=[...all.rows,...all.unlinked].find(i=>i.id===id);
     try{
       if(name==='lock'){locked();await api('lock','POST',{});return;}
@@ -256,6 +272,7 @@ export function mountVault(container,{familyId=null,families,members,issues=[],g
   }
   function hidePasswords(){if(!document.hidden)return;revealed.clear();revealedKeys.clear();if(unlocked&&$('#vault-table'))rows();container.querySelectorAll('input[name=password],input[name=totp]').forEach(i=>i.type='password');}
   document.addEventListener('family-sheet-updated',()=>{if(live()&&unlocked)codes();},{signal:controller.signal});
+  document.addEventListener('keydown',event=>{if(event.key==='Escape'&&popId!==null&&!document.querySelector('dialog[open]')){event.preventDefault();closePop();}},{signal:controller.signal});
   container.addEventListener('click',action,{signal:controller.signal});container.addEventListener('change',pickChanged,{signal:controller.signal});document.addEventListener('visibilitychange',hidePasswords);
   // Phone ↔ computer width (rotating a tablet, resizing the window): cards or sheet.
   phoneQuery.addEventListener('change',()=>{if(live()&&unlocked)rows();},{signal:controller.signal});
