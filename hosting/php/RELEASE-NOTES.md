@@ -1,3 +1,12 @@
+**Sửa lỗi: mốc ghim trên điện thoại.**
+
+- Trên điện thoại, mốc gần nhất khi ghim lên trên bị cắt mất phần dưới (bộ đếm, Làm mờ phía trên, Bỏ mốc) và đè lên thẻ tài khoản, vì ô mốc bị giữ cao 42px như dòng bảng.
+- Giờ mốc ghim hiện đủ cả tên, bộ đếm và nút; thẻ bên dưới cuộn ngay dưới mốc.
+
+Dùng Cập nhật một chạm. Không đổi cấu trúc dữ liệu.
+
+---
+
 **Thao tác dễ hơn.**
 
 - **Công tắc gạt** thay checkbox cho các tuỳ chọn bật/tắt: Bảo lưu hạn, Tự cập nhật ngày khi gia hạn, Không lưu data (thêm luồng), Làm mờ phía trên (mốc), Tùy chỉnh cột và các tuỳ chọn khi nhập Sheet ở Kho. Nhìn là biết đang bật hay tắt. Ô chọn dòng (chọn khách, chọn tài khoản) vẫn là checkbox.
