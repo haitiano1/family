@@ -1,3 +1,7 @@
+# 0.73.3 — Mốc: Copy cả dòng / Copy Gmail
+
+Dùng **Cập nhật một chạm**. Không đổi cấu trúc dữ liệu. Chỉ đổi `public_html/trial.js`, `style.css`. Sau khi cập nhật, tải lại trang.
+
 # 0.73.2 — Kho trên điện thoại: bảng gọn + popup
 
 Dùng **Cập nhật một chạm**. Không đổi cấu trúc dữ liệu. Chỉ đổi `public_html/vault.js`, `style.css`. Sau khi cập nhật, tải lại trang.

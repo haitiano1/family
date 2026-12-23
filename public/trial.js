@@ -678,9 +678,13 @@ function rowHtml(view, row, n, cols, now) {
 const markSpan = cols => 7 + (cols.recovery ? 1 : 0) + (cols.secret ? 2 : 0) + cols.extras + (cols.kept ? 1 : 0);
 // 0.71.0: the name can be changed (✎), a count shows what was done since the divider (down to the next one), and the
 // dimming above can be turned off for the flow (Làm mờ phía trên).
+// The rows from a divider down to the next one (or the end of the sheet).
+function markBelow(view, id) {
+  const rows = sheetRows(view), start = rows.findIndex(r => r.id === id); if (start < 0) return [];
+  const below = []; for (const r of rows.slice(start + 1)) { below.push(r); if (r.mark_at) break; } return below;
+}
 function markCount(view, id) {
-  const rows = sheetRows(view), start = rows.findIndex(r => r.id === id); if (start < 0) return { done: 0, error: 0, total: 0 };
-  const below = []; for (const r of rows.slice(start + 1)) { below.push(r); if (r.mark_at) break; }
+  const below = markBelow(view, id);
   return { done: below.filter(r => r.status === 'done').length, error: below.filter(r => r.status === 'error').length, total: below.length };
 }
 const markTally = count => `<b>${count.done}</b> mail ✓ kể từ mốc${count.error ? ` · ${count.error} ✗` : ''} · ${count.total} dòng`;
@@ -690,7 +694,7 @@ function markHtml(view, row, cols) {
   // The newest divider (lowest in the sheet) stays pinned under the header while scrolling (0.71.6).
   const latest = sheetRows(view).findLast(r => r.mark_at)?.id === row.id;
   return `<tr class="trial-mark-row${latest ? ' is-latest' : ''}"><td colspan="${markSpan(cols)}"><div class="trial-mark"><span class="trial-mark-label">${escape(row.mark_label || 'Đã làm đến đây')} · ${escape(when)}</span><button type="button" class="trial-mark-edit" data-trial-mark-name="${row.id}" title="Sửa tên mốc" aria-label="Sửa tên mốc">✎</button>${tally}`
-    + `<span class="trial-mark-tools"><label class="trial-mark-dim" title="Làm mờ các dòng phía trên mốc cuối"><input type="checkbox" role="switch" data-trial-mark-dim${dim ? ' checked' : ''}> Làm mờ phía trên</label><button type="button" class="trial-mark-off" data-trial-mark="${row.id}" title="Bỏ mốc này">Bỏ mốc</button></span></div></td></tr>`;
+    + `<span class="trial-mark-copy"><button type="button" class="secondary tiny" data-trial-mark-copy="${row.id}" title="Copy cả dòng các mail ✓ kể từ mốc">Copy cả dòng</button><button type="button" class="secondary tiny" data-trial-mark-copy-mail="${row.id}" title="Copy Gmail các mail ✓ kể từ mốc">Copy Gmail</button></span><span class="trial-mark-tools"><label class="trial-mark-dim" title="Làm mờ các dòng phía trên mốc cuối"><input type="checkbox" role="switch" data-trial-mark-dim${dim ? ' checked' : ''}> Làm mờ phía trên</label><button type="button" class="trial-mark-off" data-trial-mark="${row.id}" title="Bỏ mốc này">Bỏ mốc</button></span></div></td></tr>`;
 }
 // The rows above the last divider (in the sheet's order): dimmed, unless the flow turned it off.
 function sentRows(view) {
@@ -1720,6 +1724,13 @@ export function mountTrial(container, ctx, flow = '') {
     if (event.target.closest('[data-trial-add-flow]')) return addFlow(ctx);
     if (event.target.closest('[data-trial-remove-flow]')) return removeFlow(ctx, flow, () => ({ route: 'trial' }));
     const month = event.target.closest('[data-trial-month]'); if (month) return showMonth(view, month.dataset.trialMonth, month.dataset.status);
+    // Copy from a divider (0.73.3): the ✓ rows from it down to the next divider, like Copy cả dòng / Copy Gmail above.
+    const markCopy = event.target.closest('[data-trial-mark-copy],[data-trial-mark-copy-mail]');
+    if (markCopy) {
+      const mail = markCopy.hasAttribute('data-trial-mark-copy-mail'), g = trialGroupText(markBelow(view, Number(mail ? markCopy.dataset.trialMarkCopyMail : markCopy.dataset.trialMarkCopy)), 'done');
+      if (!g.count) { view.ctx.toast('Chưa có mail ✓ nào kể từ mốc này.', 3000); return; }
+      copyText(view, mail ? g.mails : g.lines, `Đã copy ${g.count} ${mail ? 'Gmail' : 'dòng'} ✓ kể từ mốc.`); return;
+    }
     const copy = event.target.closest('[data-trial-copy]');
     if (copy) {
       const [kind, part] = copy.dataset.trialCopy.split('-'), day = trialDays(view.rows).find(d => d.key === copy.dataset.day);

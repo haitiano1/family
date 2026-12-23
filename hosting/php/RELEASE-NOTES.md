@@ -1,3 +1,13 @@
+**Nháp trial — Mốc: Copy cả dòng / Copy Gmail.**
+
+- Dòng mốc có thêm 2 nút cạnh bộ đếm: **Copy cả dòng** và **Copy Gmail**.
+- Hai nút lấy đúng các mail **✓ kể từ mốc** (từ mốc đó xuống mốc kế tiếp hoặc cuối bảng), giống số trong bộ đếm. Copy cả dòng chép đủ cột (mail, mật khẩu, khóa 2FA… cách nhau bằng tab, dán vào Google Sheet đúng ô), Copy Gmail chỉ chép tên mail, mỗi mail một dòng.
+- Chưa có mail ✓ nào kể từ mốc thì web báo, không chép gì.
+
+Dùng Cập nhật một chạm. Không đổi cấu trúc dữ liệu.
+
+---
+
 **Kho tài khoản trên điện thoại: bảng gọn, chạm để xem đủ.**
 
 - Trên điện thoại, Kho không còn hiện thẻ to cho từng Family. Thay vào đó là **bảng gọn** kiểu Google Sheet, mỗi Family một dòng: **#**, **Ngày trial**, **tên Family**, **Mail**, và **Note** (nếu có) ngay dưới mail. Family đang lỗi có vạch cam bên trái và nhãn «lỗi».
