@@ -2062,3 +2062,6 @@ button.secondary.is-busy::before { border-color: rgba(30, 41, 59, .25); border-t
 .vault-pop-card .vault-card { border: 0; box-shadow: none; margin: 0; }
 .vault-pop-close { position: absolute; top: 8px; right: 10px; z-index: 2; width: 34px; height: 34px; border: 0; border-radius: 50%; background: #f1f5f9; color: #334155; font-size: 22px; line-height: 1; cursor: pointer; }
 .vault-pop-card .vault-card-head { padding-right: 44px; }
+/* Mốc: Copy cả dòng / Copy Gmail các mail ✓ kể từ mốc (0.73.3) */
+.trial-mark-copy { display: inline-flex; gap: 6px; margin-left: 8px; }
+.trial-mark-copy .tiny { padding: 3px 9px; font-size: 12px; min-height: 26px; }
