@@ -1,3 +1,12 @@
+**Tìm kiếm nâng cao: đếm số mail khi dán.**
+
+- Dán hoặc gõ vào ô Tìm kiếm nâng cao là thấy ngay số lượng, ví dụ «12 mail», cạnh nút Tìm kiếm. Mỗi dòng có chữ tính là 1 mail, dòng trống không tính.
+- Chữ đang gõ được giữ lại cả khi chưa bấm Tìm kiếm (bảng làm mới từ máy khác cũng không mất).
+
+Dùng Cập nhật một chạm. Không đổi cấu trúc dữ liệu.
+
+---
+
 **Nháp trial: Tìm kiếm nâng cao.**
 
 - Ngay trên **Thống kê theo ngày** có khay thu gọn **🔍 Tìm kiếm nâng cao** (đóng sẵn, bấm mới mở, giống khay Dán danh sách). Dán danh sách Gmail (mỗi dòng một mail, dán nguyên dòng tài khoản cũng được, tối đa 500), bấm **Tìm kiếm** hoặc Ctrl + Enter. Kết quả hiện ngay bên dưới, trong khay.
