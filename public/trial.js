@@ -883,13 +883,22 @@ const focusButton = () => `<button type="button" class="icon-button trial-focus-
 function setFocus(on) {
   focusMode = on;
   if (typeof document === 'undefined') return;
+  // On a phone (0.75.0) the sheet shows as on a computer, sideways: html.trial-desk turns the cards back into the table.
+  const phone = on && isPhone();
   document.documentElement.classList.toggle('trial-focus', on);
+  document.documentElement.classList.toggle('trial-desk', phone);
   for (const button of document.querySelectorAll('[data-trial-focus]')) button.outerHTML = focusButton();
   if (on) {
-    try { document.documentElement.requestFullscreen?.({ navigationUI: 'hide' })?.catch?.(() => {}); } catch { /* not here: the page alone */ }
+    // Android turns the screen for real once in full screen; where it can't (iPhone, locked rotation) the CSS turns the sheet.
+    try { Promise.resolve(document.documentElement.requestFullscreen?.({ navigationUI: 'hide' })).then(() => phone && screen.orientation?.lock?.('landscape')).catch(() => {}); } catch { /* not here: the page alone */ }
     document.querySelector('[data-trial-focus]')?.focus({ preventScroll: true });
-  } else if (document.fullscreenElement) document.exitFullscreen?.()?.catch?.(() => {});
+  } else {
+    try { screen.orientation?.unlock?.(); } catch { /* nothing locked */ }
+    if (document.fullscreenElement) document.exitFullscreen?.()?.catch?.(() => {});
+  }
 }
+// A phone: a touch screen whose short side is under 600 px (tablets keep their own layout).
+const isPhone = () => typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches && Math.min(screen.width, screen.height) < 600;
 if (typeof window !== 'undefined') {
   window.addEventListener('hashchange', () => { if (focusMode && !/^#trial\/[^/]+/.test(location.hash)) setFocus(false); });
   document.addEventListener('keydown', event => {
