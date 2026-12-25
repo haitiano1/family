@@ -1,3 +1,7 @@
+# 0.76.1 — Cập nhật một chạm với repo GitHub riêng tư
+
+Dùng **Cập nhật một chạm** như thường (không đổi dữ liệu). Phần mới nằm ở `family-private/updater.php`: bộ cập nhật không tự thay file này, nên **muốn để repo riêng tư thì upload `family-private/updater.php` mới một lần** bằng File Manager, rồi làm theo mục «Để repo GitHub ở chế độ riêng tư» trong CAP-NHAT-MOT-CHAM.md. Repo vẫn công khai thì không cần làm gì.
+
 # 0.76.0 — Sao lưu tự động qua Telegram, Dọn thống kê cũ, đồng bộ nhẹ hơn
 
 Dùng **Cập nhật một chạm**. Không đổi cấu trúc dữ liệu (cài đặt sao lưu nằm trong bảng cài đặt sẵn có). Đổi `public_html/api.php`, `app.js`, `trial.js`, `style.css`, `family-private/core.php`, `business.php`, `lookup.php`, `cron.php`. Sau khi cập nhật, tải lại trang.

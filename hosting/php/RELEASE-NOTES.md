@@ -1,3 +1,13 @@
+**Cập nhật một chạm dùng được khi repo GitHub để riêng tư.**
+
+- Bộ cập nhật đọc bản phát hành của repo riêng tư bằng một **mã GitHub chỉ đọc** (fine-grained, chỉ repo này, quyền Contents: Read-only) đặt trong `config.php` dòng `'github_token' => 'github_pat_…'`.
+- Mã chỉ gửi tới api.github.com; file tải qua đường dẫn tải chính thức của GitHub, vẫn kiểm tra mã SHA-256 như cũ. Mã không ghi ra file nào khác, không hiện trên web.
+- Mã sai, hết hạn hoặc thiếu quyền: cửa sổ cập nhật báo rõ để tạo mã mới. Chưa có mã mà repo đã riêng tư: báo cần dán mã vào config.php.
+- Không có mã thì chạy y như cũ (repo công khai).
+- **Cần upload `family-private/updater.php` mới một lần** (bộ cập nhật không tự thay file này). Các bước tạo mã và đổi repo sang riêng tư: xem CAP-NHAT-MOT-CHAM.md.
+
+---
+
 **Sao lưu tự động qua Telegram · Dọn thống kê cũ ở Nháp trial · Đồng bộ nhẹ hơn.**
 
 Sao lưu tự động qua Telegram:
