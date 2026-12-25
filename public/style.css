@@ -2099,3 +2099,5 @@ button.secondary.is-busy::before { border-color: rgba(30, 41, 59, .25); border-t
 .trial-adv-none-text { color: #a22d31; font-weight: 600; }
 .trial-adv-where a.badge { text-decoration: none; margin-left: 4px; }
 @media (max-width: 700px) { .trial-adv-wrap { max-height: 60vh; } .trial-adv-table td.trial-mail { position: sticky; left: 40px; z-index: 1; } }
+.trial-adv-count { padding: 3px 10px; border-radius: 999px; background: #eef4ff; color: #1d4ed8; font-size: 13px; }
+.trial-adv-count:empty { display: none; }
