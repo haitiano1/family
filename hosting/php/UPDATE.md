@@ -1,3 +1,7 @@
+# 0.75.1 — Sửa Toàn màn hình ngang trên điện thoại
+
+Dùng **Cập nhật một chạm**. Không đổi cấu trúc dữ liệu. Chỉ đổi `public_html/trial.js`, `style.css`. Sau khi cập nhật, tải lại trang.
+
 # 0.75.0 — Nháp trial: Toàn màn hình xoay ngang trên điện thoại
 
 Dùng **Cập nhật một chạm**. Không đổi cấu trúc dữ liệu. Chỉ đổi `public_html/trial.js`, `style.css`. Sau khi cập nhật, tải lại trang.
