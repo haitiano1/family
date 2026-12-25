@@ -422,9 +422,9 @@ function cursorTo(view, id) {
   const tr = sheet?.querySelector(`tr[data-row="${id}"]`); if (!tr) return;
   tr.classList.add('is-cursor');
   // In view, below the sheet's header (and on the page).
-  const head = sheet.querySelector('thead')?.offsetHeight || 0, box = sheet.getBoundingClientRect(), r = tr.getBoundingClientRect();
+  const head = sheet.querySelector('thead')?.offsetHeight || 0, box = boxOf(sheet), r = boxOf(tr);
   if (r.top < box.top + head) sheet.scrollTop -= box.top + head - r.top + 4; else if (r.bottom > box.bottom) sheet.scrollTop += r.bottom - box.bottom + 4;
-  const page = tr.getBoundingClientRect(); if (page.top < 0 || page.bottom > innerHeight) tr.scrollIntoView({ block: 'nearest' });
+  const page = boxOf(tr); if (page.top < 0 || page.bottom > (turned() ? innerWidth : innerHeight)) tr.scrollIntoView({ block: 'nearest' });
 }
 function keyOnRow(view, event) {
   const list = visible(view).map(({ row }) => row); if (!list.length) return false;
@@ -735,7 +735,7 @@ function toggleMark(view, id, on) {
 function scrollToMark(view) {
   const sheet = view.container.querySelector('.trial-sheet'), marks = sheet?.querySelectorAll('.trial-mark-row'); if (!marks?.length) return;
   const mark = marks[marks.length - 1], head = sheet.querySelector('thead')?.offsetHeight || 0;
-  sheet.scrollTop += mark.getBoundingClientRect().top - sheet.getBoundingClientRect().top - head - 14;
+  sheet.scrollTop += boxOf(mark).top - boxOf(sheet).top - head - 14;
 }
 // Rows about to leave the sheet: their divider goes to the nearest row above that stays.
 function carryMarks(view, gone) {
@@ -764,7 +764,13 @@ function toggleSweep(view) {
   view.ctx.toast(on ? 'Chế độ chọn: Quét chuột. Giữ chuột trên một dòng rồi kéo lên, xuống để chọn nhiều dòng; giữ Ctrl khi kéo để chọn thêm. Áp dụng cho mọi luồng Nháp trial.' : 'Chế độ chọn: Truyền thống. Tích ô vuông ở từng dòng (giữ Shift để chọn liền mạch).', 6000);
 }
 let sweep = null, sweptClick = false;
-const sweepRow = (x, y) => document.elementFromPoint(x, y)?.closest?.('.trial-grid tbody tr[data-row]') || null;
+// Toàn màn hình xoay bằng CSS (0.75.1): the sheet is turned 90° on a phone held upright, so boxes and pointer positions
+// from the page are turned back into the sheet's own directions (its top/bottom run along the rows).
+const turned = () => typeof document !== 'undefined' && document.documentElement.classList.contains('trial-desk') && document.documentElement.classList.contains('trial-focus') && matchMedia('(orientation: portrait)').matches;
+function boxOf(el) { const r = el.getBoundingClientRect(); if (!turned()) return r; const w = innerWidth; return { top: w - r.right, bottom: w - r.left, left: r.top, right: r.bottom, width: r.height, height: r.width }; }
+const localPoint = event => turned() ? { x: event.clientY, y: innerWidth - event.clientX } : { x: event.clientX, y: event.clientY };
+const screenPoint = (x, y) => turned() ? [innerWidth - y, x] : [x, y];
+const sweepRow = (x, y) => document.elementFromPoint(...screenPoint(x, y))?.closest?.('.trial-grid tbody tr[data-row]') || null;
 function sweepTo(rowEl) {
   const ids = [...sweep.table.querySelectorAll('tbody tr[data-row]')].map(tr => Number(tr.dataset.row)), from = ids.indexOf(sweep.start), to = ids.indexOf(Number(rowEl.dataset.row));
   if (from < 0 || to < 0) return;
@@ -773,7 +779,7 @@ function sweepTo(rowEl) {
 }
 function sweepFrame() {
   if (!sweep) return;
-  const box = sweep.table.closest('.trial-sheet')?.getBoundingClientRect(), y = sweep.y;
+  const sheetEl = sweep.table.closest('.trial-sheet'), box = sheetEl && boxOf(sheetEl), y = sweep.y;
   if (sweep.moved && box) { const edge = 44, speed = y < box.top + edge ? -Math.ceil((box.top + edge - y) / 4) : y > box.bottom - edge ? Math.ceil((y - box.bottom + edge) / 4) : 0; if (speed) sweep.table.closest('.trial-sheet').scrollTop += speed; }
   const row = sweepRow(sweep.x, Math.min(Math.max(y, (box?.top ?? y) + 2), (box?.bottom ?? y) - 2));
   if (row && sweep.table.contains(row) && (sweep.moved || Number(row.dataset.row) !== sweep.start)) {
@@ -789,11 +795,11 @@ function sweepFrame() {
 let drag = null;
 function dragFrame() {
   if (!drag) return;
-  const sheet = drag.table.closest('.trial-sheet'), box = sheet?.getBoundingClientRect(), y = drag.y;
+  const sheet = drag.table.closest('.trial-sheet'), box = sheet && boxOf(sheet), y = drag.y;
   if (box) { const edge = 44, speed = y < box.top + edge ? -Math.ceil((box.top + edge - y) / 4) : y > box.bottom - edge ? Math.ceil((y - box.bottom + edge) / 4) : 0; if (speed) sheet.scrollTop += speed; }
   const row = sweepRow(drag.x, Math.min(Math.max(y, (box?.top ?? y) + 2), (box?.bottom ?? y) - 2));
   if (row && drag.table.contains(row)) {
-    const id = Number(row.dataset.row), rect = row.getBoundingClientRect(), after = y > rect.top + rect.height / 2;
+    const id = Number(row.dataset.row), rect = boxOf(row), after = y > rect.top + rect.height / 2;
     const target = drag.ids.has(id) ? null : id;
     if (target !== drag.target || after !== drag.after) {
       drag.table.querySelectorAll('.drop-before, .drop-after').forEach(tr => tr.classList.remove('drop-before', 'drop-after'));
@@ -826,12 +832,12 @@ if (typeof document !== 'undefined') {
     if (!grip || drag || sweep || !active?.container.contains(grip) || !event.isPrimary || (event.pointerType === 'mouse' && event.button !== 0)) return;
     event.preventDefault();
     const view = active, id = Number(grip.dataset.trialGrip), ids = view.selected.has(id) ? sheetRows(view).filter(r => view.selected.has(r.id)).map(r => r.id) : [id];
-    drag = { view, table: grip.closest('.trial-grid'), ids: new Set(ids), x: event.clientX, y: event.clientY, pointer: event.pointerId, target: null, after: false, frame: 0 };
+    drag = { view, table: grip.closest('.trial-grid'), ids: new Set(ids), ...localPoint(event), pointer: event.pointerId, target: null, after: false, frame: 0 };
     document.documentElement.classList.add('trial-dragging');
     for (const tr of drag.table.querySelectorAll('tbody tr[data-row]')) if (drag.ids.has(Number(tr.dataset.row))) tr.classList.add('is-dragging');
     drag.frame = requestAnimationFrame(dragFrame);
   });
-  document.addEventListener('pointermove', event => { if (drag?.pointer === event.pointerId) { drag.x = event.clientX; drag.y = event.clientY; event.preventDefault(); } }, { passive: false });
+  document.addEventListener('pointermove', event => { if (drag?.pointer === event.pointerId) { Object.assign(drag, localPoint(event)); event.preventDefault(); } }, { passive: false });
   const dragEnd = event => {
     if (drag?.pointer !== event.pointerId) return;
     const { view, ids, target, after, table, frame } = drag; drag = null; cancelAnimationFrame(frame);
@@ -849,10 +855,10 @@ if (typeof document !== 'undefined') {
     if (event.target.closest('input,textarea,select,[contenteditable="true"],[data-trial-col-grip],[data-trial-grip]')) return;
     if (event.pointerType === 'touch' && !event.target.closest('td.trial-num')) return;
     if (event.pointerType !== 'touch') event.preventDefault(); // no text selection; a click still copies
-    sweep = { view: active, table: row.closest('.trial-grid'), start: Number(row.dataset.row), base: event.ctrlKey || event.metaKey ? new Set(active.selected) : new Set(), x: event.clientX, y: event.clientY, moved: false, pointer: event.pointerId, frame: 0 };
+    sweep = { view: active, table: row.closest('.trial-grid'), start: Number(row.dataset.row), base: event.ctrlKey || event.metaKey ? new Set(active.selected) : new Set(), ...localPoint(event), moved: false, pointer: event.pointerId, frame: 0 };
     sweep.frame = requestAnimationFrame(sweepFrame);
   });
-  document.addEventListener('pointermove', event => { if (sweep?.pointer === event.pointerId) { sweep.x = event.clientX; sweep.y = event.clientY; if (sweep.moved) event.preventDefault(); } }, { passive: false });
+  document.addEventListener('pointermove', event => { if (sweep?.pointer === event.pointerId) { Object.assign(sweep, localPoint(event)); if (sweep.moved) event.preventDefault(); } }, { passive: false });
   const sweepEnd = event => {
     if (sweep?.pointer !== event.pointerId) return;
     cancelAnimationFrame(sweep.frame); document.documentElement.classList.remove('trial-sweeping');
@@ -884,10 +890,19 @@ function setFocus(on) {
   focusMode = on;
   if (typeof document === 'undefined') return;
   // On a phone (0.75.0) the sheet shows as on a computer, sideways: html.trial-desk turns the cards back into the table.
-  const phone = on && isPhone();
-  document.documentElement.classList.toggle('trial-focus', on);
-  document.documentElement.classList.toggle('trial-desk', phone);
+  const phone = on && isPhone(), root = document.documentElement, desk = root.classList.contains('trial-desk');
+  // The first account in sight, to show it again once the sheet changes between cards and table.
+  const sheet = active?.container.querySelector('.trial-sheet'), headOf = el => el.querySelector('thead')?.offsetHeight || 0;
+  const seen = phone !== desk && sheet ? [...sheet.querySelectorAll('tbody tr[data-row]')].find(tr => tr.offsetTop + tr.offsetHeight > sheet.scrollTop + headOf(sheet))?.dataset.row : null;
+  root.classList.toggle('trial-focus', on);
+  root.classList.toggle('trial-desk', phone);
   for (const button of document.querySelectorAll('[data-trial-focus]')) button.outerHTML = focusButton();
+  // Cards ⇄ table: draw the sheet again so the columns get their widths as a table (0.75.1).
+  if (phone !== desk && active && !active.lock && active.rows && active.container.querySelector('.trial-area')) {
+    renderArea(active);
+    const sheetNow = active.container.querySelector('.trial-sheet'), row = seen && sheetNow?.querySelector(`tbody tr[data-row="${seen}"]`);
+    if (sheetNow && row) sheetNow.scrollTop = Math.max(0, row.offsetTop - headOf(sheetNow));
+  }
   if (on) {
     // Android turns the screen for real once in full screen; where it can't (iPhone, locked rotation) the CSS turns the sheet.
     try { Promise.resolve(document.documentElement.requestFullscreen?.({ navigationUI: 'hide' })).then(() => phone && screen.orientation?.lock?.('landscape')).catch(() => {}); } catch { /* not here: the page alone */ }
@@ -958,8 +973,11 @@ function fixWidths(table, widths) {
 }
 function applyWidths(view) {
   const table = view.container.querySelector('.trial-grid'), saved = savedWidths(); if (!table) return;
+  // Phone cards hide the header: its widths read 0 there, and fixed at 0 the table came out broken in Toàn màn hình
+  // ngang (0.75.1). The widths are set when the table shows as a table (setFocus draws it again).
+  if (!table.tHead?.offsetHeight) return;
   const heads = headsOf(table);
-  if (heads.some(th => clampWidth(saved[th.dataset.col]))) fixWidths(table, heads.map(th => clampWidth(saved[th.dataset.col]) ?? Math.ceil(th.getBoundingClientRect().width)));
+  if (heads.some(th => clampWidth(saved[th.dataset.col]))) fixWidths(table, heads.map(th => clampWidth(saved[th.dataset.col]) ?? (th.offsetWidth || MIN_COL)));
 }
 let resize = null;
 // The dragged column to show `target` px: its own width when the columns fill the room as they are, else the width
@@ -978,9 +996,9 @@ function resizeSave() {
 function resizeStart(grip) {
   const th = grip.closest('th'), table = th?.closest('.trial-grid'); if (!table) return null;
   const heads = headsOf(table);
-  resize = { table, index: heads.indexOf(th), widths: table.trialWidths?.length === heads.length ? table.trialWidths.slice() : heads.map(cell => Math.ceil(cell.getBoundingClientRect().width)), grip };
+  resize = { table, index: heads.indexOf(th), widths: table.trialWidths?.length === heads.length ? table.trialWidths.slice() : heads.map(cell => cell.offsetWidth), grip };
   fixWidths(table, resize.widths);
-  resize.shown = th.getBoundingClientRect().width;
+  resize.shown = th.offsetWidth;
   return resize;
 }
 if (typeof document !== 'undefined') {
@@ -989,11 +1007,11 @@ if (typeof document !== 'undefined') {
     if (!grip || resize || !event.isPrimary || (event.pointerType === 'mouse' && event.button !== 0)) return;
     event.preventDefault(); event.stopPropagation();
     if (!resizeStart(grip)) return;
-    Object.assign(resize, { pointer: event.pointerId, x: event.clientX, start: resize.widths[resize.index] });
+    Object.assign(resize, { pointer: event.pointerId, x: localPoint(event).x, start: resize.widths[resize.index] });
     try { grip.setPointerCapture(event.pointerId); } catch { /* the window still gets the moves */ }
     document.documentElement.classList.add('trial-resizing'); grip.classList.add('is-active');
   });
-  document.addEventListener('pointermove', event => { if (resize?.pointer === event.pointerId) { event.preventDefault(); resizeTo(resize.shown + event.clientX - resize.x); } }, { passive: false });
+  document.addEventListener('pointermove', event => { if (resize?.pointer === event.pointerId) { event.preventDefault(); resizeTo(resize.shown + localPoint(event).x - resize.x); } }, { passive: false });
   const resizeEnd = event => {
     if (resize?.pointer !== event.pointerId) return;
     if (resize.widths[resize.index] !== resize.start) resizeSave();
