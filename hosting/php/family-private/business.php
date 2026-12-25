@@ -219,6 +219,32 @@ function backup(PDO $db): array {
     foreach($tables['archived_customers'] as &$row){$saved=json_decode($row['snapshot'],true,512,JSON_THROW_ON_ERROR);if(is_array($saved)&&($saved['record_type']??'')==='other_product'&&!array_key_exists('purchase_source',$saved)){$saved['purchase_source']='';$row['snapshot']=json_encode($saved,JSON_UNESCAPED_UNICODE|JSON_THROW_ON_ERROR);}}unset($row);
     return ['format'=>'family-customer-backup','version'=>10,'created_at'=>stamp(),'tables'=>$tables];
 }
+// Sao lưu tự động (0.76.0): the file sent to Telegram is encrypted with Mật khẩu sao lưu: AES-256-GCM over the gzipped
+// JSON, key from PBKDF2-SHA256. Same envelope as the Node build (backup-crypto.js). Only the derived key is stored.
+const BACKUP_ENC_FORMAT='family-encrypted-backup';
+const BACKUP_ITERATIONS=310000;
+function backupPasswordOk(mixed $password): bool {return is_string($password)&&mb_strlen($password,'UTF-8')>=8&&strlen($password)<=256;}
+function backupDeriveKey(string $password,string $salt,int $iterations=BACKUP_ITERATIONS): string {return hash_pbkdf2('sha256',$password,$salt,$iterations,32,true);}
+function backupSeal(array $data,string $key,string $salt,int $iterations=BACKUP_ITERATIONS): array {
+    if(!function_exists('gzencode')||!function_exists('openssl_encrypt'))fail('Bật extension zlib và openssl của PHP để sao lưu mã hóa.',503);
+    $iv=random_bytes(12);$tag='';
+    $cipher=openssl_encrypt(gzencode(json_encode($data,JSON_UNESCAPED_UNICODE|JSON_UNESCAPED_SLASHES|JSON_THROW_ON_ERROR),6),'aes-256-gcm',$key,OPENSSL_RAW_DATA,$iv,$tag,'',16);
+    if($cipher===false)fail('Không mã hóa được file sao lưu.',500);
+    return ['format'=>BACKUP_ENC_FORMAT,'version'=>1,'created_at'=>stamp(),'kdf'=>'PBKDF2-SHA256','iterations'=>$iterations,'salt'=>base64_encode($salt),'cipher'=>'AES-256-GCM','compression'=>'gzip','iv'=>base64_encode($iv),'data'=>base64_encode($cipher.$tag)];
+}
+function backupIsSealed(mixed $d): bool {return is_array($d)&&($d['format']??null)===BACKUP_ENC_FORMAT;}
+function backupOpen(array $e,mixed $password): array {
+    $b64=fn($v)=>is_string($v)&&preg_match('~^[A-Za-z0-9+/]+={0,2}$~D',$v)?base64_decode($v,true):false;
+    $salt=$b64($e['salt']??null);$iv=$b64($e['iv']??null);$body=$b64($e['data']??null);$iter=$e['iterations']??null;
+    if(($e['version']??null)!==1||($e['kdf']??'')!=='PBKDF2-SHA256'||($e['cipher']??'')!=='AES-256-GCM'||($e['compression']??'')!=='gzip'||$salt===false||strlen($salt)<16||$iv===false||strlen($iv)!==12||$body===false||strlen($body)<17||!is_int($iter)||$iter<100000||$iter>2000000)fail('File sao lưu mã hóa không hợp lệ.');
+    if(!is_string($password)||$password==='')fail('File này đã mã hóa: nhập mật khẩu sao lưu.');
+    $plain=openssl_decrypt(substr($body,0,-16),'aes-256-gcm',backupDeriveKey($password,$salt,$iter),OPENSSL_RAW_DATA,$iv,substr($body,-16));
+    if($plain===false)fail('Mật khẩu sao lưu không đúng, hoặc file bị hỏng.');
+    $json=@gzdecode($plain,200*1024*1024);if($json===false)fail('File sao lưu mã hóa bị hỏng.');
+    try{$data=json_decode($json,true,512,JSON_THROW_ON_ERROR);}catch(Throwable){fail('File sao lưu mã hóa bị hỏng.');}
+    if(!is_array($data))fail('File sao lưu mã hóa bị hỏng.');
+    return $data;
+}
 function restoreBackup(PDO $db,array $d): array {
     if (($d['format']??'')!=='family-customer-backup' || !in_array($d['version']??null,[1,2,3,4,5,6,7,8,9,10],true) || !is_array($d['tables']??null)) fail('File sao lưu khách hàng không hợp lệ.');
     // Lookup tables (statuses, invites, moves, codes, page settings) exist from backup v10.

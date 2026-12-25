@@ -451,6 +451,89 @@ function lookupDisconnectTelegram(PDO $db): array {
     return ['ok'=>true,'telegram'=>lookupTelegramState($db)];
 }
 
+// ---- Sao lưu tự động qua Telegram (0.76.0) ----
+// Once a day, from the hour chosen (Vietnam time), the whole backup goes to the Telegram chat as a file encrypted with
+// Mật khẩu sao lưu. Hosting has no process of its own: it is sent after answering a request (the admin page asks every
+// 10 seconds while open), or on time by cron.php when a Cron job runs it. A failed send is tried again after 30 minutes.
+const BACKUP_RETRY_SECONDS=1800;
+function lookupBackupHour(PDO $db): int {$h=lookupStored($db,'backup_hour');return preg_match('/^\d{1,2}$/D',$h)&&(int)$h<=23?(int)$h:2;}
+function lookupVnNow(): DateTimeImmutable {return new DateTimeImmutable('now',new DateTimeZone('Asia/Ho_Chi_Minh'));}
+function lookupBackupAutoState(PDO $db): array {
+    $key=lookupStored($db,'backup_key')!=='';
+    return ['enabled'=>lookupStored($db,'backup_auto')==='1'&&$key,'hour'=>lookupBackupHour($db),'has_password'=>$key,'telegram'=>lookupTelegramState($db)['enabled'],'runner'=>'visit','cron'=>__DIR__.'/cron.php',
+        'last_at'=>lookupStored($db,'backup_last_at'),'last_size'=>(int)lookupStored($db,'backup_last_size'),'last_error'=>lookupStored($db,'backup_last_error'),'last_error_at'=>lookupStored($db,'backup_last_error_at')];
+}
+function lookupSaveBackupAuto(PDO $db,array $d): array {
+    $hour=$d['hour']??null;$enabled=($d['enabled']??null)===true;$password=is_string($d['password']??null)?$d['password']:'';
+    if(!is_int($hour)||$hour<0||$hour>23)fail('Chọn giờ gửi từ 0 đến 23.');
+    if($password!==''&&!backupPasswordOk($password))fail('Mật khẩu sao lưu cần ít nhất 8 ký tự.');
+    if($enabled&&$password===''&&lookupStored($db,'backup_key')==='')fail('Đặt mật khẩu sao lưu trước khi bật.');
+    if($enabled&&!lookupTelegramState($db)['enabled'])fail('Bật thông báo Telegram trước (Tra cứu & chuyển nhóm → Thông báo Telegram).',409);
+    $salt=$password!==''?random_bytes(16):'';$key=$password!==''?base64_encode(backupDeriveKey($password,$salt)):'';
+    return transaction($db,function()use($db,$enabled,$hour,$password,$salt,$key){
+        if($password!==''){lookupStore($db,'backup_salt',base64_encode($salt));lookupStore($db,'backup_key',$key);lookupStore($db,'backup_iter',(string)BACKUP_ITERATIONS);}
+        lookupStore($db,'backup_auto',$enabled?'1':'0');lookupStore($db,'backup_hour',(string)$hour);
+        logEntry($db,'Cá nhân: '.($enabled?"bật sao lưu tự động qua Telegram (sau {$hour}h mỗi ngày)":'tắt sao lưu tự động qua Telegram').($password!==''?', đặt mật khẩu sao lưu mới':''));
+        return ['ok'=>true,'backup_auto'=>lookupBackupAutoState($db)];
+    });
+}
+function lookupTelegramUpload(string $token,string $chat,string $name,string $bytes,string $caption): void {
+    $params=['chat_id'=>$chat,'caption'=>$caption];
+    if(isset($GLOBALS['family_telegram_transport'])&&is_callable($GLOBALS['family_telegram_transport'])){[$status,$raw]=($GLOBALS['family_telegram_transport'])('sendDocument',[...$params,'document'=>['name'=>$name,'bytes'=>$bytes]],$token);}
+    else{
+        if(!function_exists('curl_init'))fail('Bật extension cURL của PHP để gửi Telegram.',503);
+        $tmp=null;
+        if(class_exists('CURLStringFile'))$file=new CURLStringFile($bytes,$name,'application/json');
+        else{$tmp=tempnam(sys_get_temp_dir(),'fbk');file_put_contents($tmp,$bytes);$file=new CURLFile($tmp,'application/json',$name);}
+        $ch=curl_init("https://api.telegram.org/bot$token/sendDocument");curl_setopt_array($ch,[CURLOPT_POST=>true,CURLOPT_POSTFIELDS=>[...$params,'document'=>$file],CURLOPT_RETURNTRANSFER=>true,CURLOPT_CONNECTTIMEOUT=>5,CURLOPT_TIMEOUT=>120]);
+        $raw=curl_exec($ch);$status=(int)curl_getinfo($ch,CURLINFO_RESPONSE_CODE);curl_close($ch);if($tmp)@unlink($tmp);
+        if($raw===false)fail('Không kết nối được Telegram. Kiểm tra mạng rồi thử lại.',502);
+    }
+    $value=json_decode((string)$raw,true);
+    if(!is_array($value)||empty($value['ok']))fail('Telegram báo lỗi: '.(is_array($value)&&isset($value['description'])?(string)$value['description']:$status),502);
+}
+function lookupSendBackup(PDO $db,bool $manual=false): array {
+    $token=lookupStored($db,'telegram_token');$chat=lookupStored($db,'telegram_chat');$key=lookupStored($db,'backup_key');$salt=lookupStored($db,'backup_salt');$iter=(int)lookupStored($db,'backup_iter')?:BACKUP_ITERATIONS;
+    if($token===''||$chat==='')fail('Bật thông báo Telegram trước (Tra cứu & chuyển nhóm → Thông báo Telegram).',409);
+    if($key===''||$salt==='')fail('Đặt mật khẩu sao lưu trước.',409);
+    // One send at a time (requests run side by side on hosting).
+    $dir=$GLOBALS['family_backup_lock_dir']??__DIR__.'/.updates';if(!is_dir($dir))@mkdir($dir,0700,true);$lock=@fopen($dir.'/backup.lock','c');
+    if($lock&&!flock($lock,LOCK_EX|LOCK_NB)){fclose($lock);fail('Đang gửi file sao lưu, chờ một chút rồi xem lại.',409);}
+    try{
+        $at=lookupVnNow();lookupStore($db,'backup_last_try',stamp());
+        try{
+            $bytes=json_encode(backupSeal(backup($db),base64_decode($key),base64_decode($salt),$iter),JSON_UNESCAPED_SLASHES|JSON_THROW_ON_ERROR);
+            $kb=number_format(max(1,(int)round(strlen($bytes)/1024)),0,',','.');
+            lookupTelegramUpload($token,$chat,'sao-luu-'.$at->format('Y-m-d').'.enc.json',$bytes,'🗄 Sao lưu '.($manual?'gửi ngay':'tự động').' · '.$at->format('H:i d/m/Y')." · $kb KB · đã mã hóa.\nKhôi phục: Sao lưu / Chuyển dữ liệu → chọn file này → nhập mật khẩu sao lưu.");
+            lookupStore($db,'backup_last_day',$at->format('Y-m-d'));lookupStore($db,'backup_last_at',stamp());lookupStore($db,'backup_last_size',(string)strlen($bytes));lookupStore($db,'backup_last_error','');lookupStore($db,'backup_last_error_at','');
+            logEntry($db,'Hệ thống: '.($manual?'gửi ngay':'sao lưu tự động')." file sao lưu mã hóa lên Telegram ($kb KB)");
+            return ['ok'=>true,'size'=>strlen($bytes),'backup_auto'=>lookupBackupAutoState($db)];
+        }catch(Throwable $e){
+            lookupStore($db,'backup_last_error',mb_substr($e instanceof FamilyError?$e->getMessage():'Không gửi được file sao lưu.',0,300,'UTF-8'));lookupStore($db,'backup_last_error_at',stamp());
+            throw $e;
+        }
+    }finally{if($lock){flock($lock,LOCK_UN);fclose($lock);}}
+}
+function lookupBackupDue(PDO $db,?DateTimeImmutable $now=null): bool {
+    $now??=lookupVnNow();
+    if(lookupStored($db,'backup_auto')!=='1'||lookupStored($db,'backup_key')===''||!lookupTelegramState($db)['enabled'])return false;
+    if(lookupStored($db,'backup_last_day')===$now->format('Y-m-d')||(int)$now->format('G')<lookupBackupHour($db))return false;
+    $tried=strtotime(lookupStored($db,'backup_last_try'));return !($tried&&$now->getTimestamp()-$tried<BACKUP_RETRY_SECONDS);
+}
+function lookupBackupTick(PDO $db): bool {
+    if(!lookupBackupDue($db))return false;
+    try{lookupSendBackup($db,false);return true;}catch(Throwable $e){return false;}
+}
+// After the answer has gone to the browser: the day's backup when due (the visitor does not wait for it).
+function lookupBackupAfterReply(PDO $db): void {
+    try{
+        if(!lookupBackupDue($db))return;
+        ignore_user_abort(true);@set_time_limit(180);
+        if(function_exists('litespeed_finish_request'))litespeed_finish_request();elseif(function_exists('fastcgi_finish_request'))fastcgi_finish_request();
+        lookupBackupTick($db);
+    }catch(Throwable $e){error_log('Family auto backup failed.');}
+}
+
 function lookupInviteUrl(mixed $value): string {
     $url=text($value,2000);if($url==='')fail('Dán link mời vào nhóm.');
     if(!lookupGoogleUrl($url))fail('Link mời cần là link https của Google, ví dụ myaccount.google.com hoặc notifications.googleapis.com.');
@@ -881,7 +964,7 @@ function lookupAdminState(PDO $db): array {
     return ['lookup_supported'=>true,'gmail_import'=>$gmail,'gmail_mailbox'=>$mailbox,'invite_base_email'=>LOOKUP_INVITE_MAIL_INBOX,'invite_mails'=>array_map(fn($r)=>[...$r,'id'=>(int)$r['id'],'family_id'=>(int)$r['family_id'],'auto_assign'=>(int)$r['auto_assign']],all($db,'SELECT id,family_id,email,created_at,auto_assign FROM invite_mails ORDER BY id')),'lookup_settings'=>lookupSettings($db),'family_statuses'=>all($db,'SELECT family_id,status,note,updated_at,revision,notice,notice_at,notice_video,notice_link,notice_link_note FROM family_statuses'),'media'=>array_map(fn($m)=>[...$m,'size'=>(int)$m['size']],all($db,'SELECT id,name,size FROM media WHERE ready=1')),'message_templates'=>lookupMessageTemplates($db),'invites'=>$invites,'moves'=>$moves,'lookup_codes'=>(object)$codes,
         // Open reports, and the ones handled in the last week for context.
         'customer_reports'=>array_map(fn($r)=>[...$r,'id'=>(int)$r['id'],'member_id'=>$r['member_id']===null?null:(int)$r['member_id'],'family_id'=>$r['family_id']===null?null:(int)$r['family_id'],'revision'=>(int)$r['revision']],all($db,"SELECT * FROM customer_reports WHERE handled_at='' OR handled_at>? ORDER BY id DESC LIMIT 300",[gmdate('Y-m-d\TH:i:s.000\Z',time()-604800)])),
-        'problem_reasons'=>LOOKUP_PROBLEM_REASONS,'telegram'=>lookupTelegramState($db),'todos'=>lookupTodoList($db),'amount_presets'=>lookupAmountPresets($db),'gen_mails'=>lookupGenMails($db),'family_followups'=>lookupFollowupList($db),'followup_order'=>lookupFollowupOrder($db)];
+        'problem_reasons'=>LOOKUP_PROBLEM_REASONS,'telegram'=>lookupTelegramState($db),'backup_auto'=>lookupBackupAutoState($db),'todos'=>lookupTodoList($db),'amount_presets'=>lookupAmountPresets($db),'gen_mails'=>lookupGenMails($db),'family_followups'=>lookupFollowupList($db),'followup_order'=>lookupFollowupOrder($db)];
 }
 
 // ---- Public lookup (customer) ----
@@ -1204,6 +1287,8 @@ function lookupAdminRequest(PDO $db,string $route,string $method): void {
     if(preg_match('~^/api/customer-reports/(\d+)$~D',$route,$p)&&$method==='PATCH')reply(lookupHandleReport($db,(int)$p[1],body()));
     if($route==='/api/telegram'&&$method==='POST')reply(lookupConnectTelegram($db,body()));
     if($route==='/api/telegram/test'&&$method==='POST')reply(lookupTestTelegram($db));
+    if($route==='/api/backup-auto'&&$method==='POST')reply(lookupSaveBackupAuto($db,body()));
+    if($route==='/api/backup-auto/send'&&$method==='POST')reply(lookupSendBackup($db,true));
     if($route==='/api/telegram'&&$method==='DELETE')reply(lookupDisconnectTelegram($db));
 }
 function lookupAuditAction(string $method,string $route): string {
@@ -1234,6 +1319,8 @@ function lookupAuditAction(string $method,string $route): string {
     if($route==='/api/lookup-settings')return 'Sửa trang tra cứu';
     if($route==='/api/lookup-codes')return 'Sửa mã tra cứu';
     if(preg_match('~^/api/customer-reports/\d+$~D',$route))return 'Xử lý khách báo lỗi';
+    if($route==='/api/backup-auto/send')return 'Gửi sao lưu lên Telegram';
+    if($route==='/api/backup-auto')return 'Sửa sao lưu tự động';
     if(str_starts_with($route,'/api/telegram'))return 'Sửa thông báo Telegram';
     if(str_starts_with($route,'/api/todos'))return 'Sửa việc cần làm';
     return '';

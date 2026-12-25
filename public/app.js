@@ -39,7 +39,17 @@ async function api(path,options={}) {
 }
 const post=(path,data)=>api(path,{method:'POST',body:JSON.stringify(data)});
 const patch=(path,data)=>api(path,{method:'PATCH',body:JSON.stringify(data)});
-async function refresh(render=true) {state=await api('state');if(state.sheets_supported)startSheetSync({api,refresh,toast,getState:()=>state});if(render)draw();}
+// Đồng bộ nhẹ (0.76.0): the state is asked with the tag of the copy held; nothing changed, the server answers an empty
+// 304 and the page keeps what it has (true: a new state came).
+let stateTag='';
+async function loadState(){
+  const response=await fetch('/api/state',{cache:'no-store',headers:{'Content-Type':'application/json','X-Fam-Request':'1',...(state&&stateTag?{'If-None-Match':stateTag}:{})}});
+  if (response.status===401) {location.replace('/access');throw new Error('Cần mở lại bằng mật khẩu truy cập.');}
+  if (response.status===304&&state) return false;
+  const data=await response.json();if (!response.ok) throw new Error(data.error||'Không thể thực hiện yêu cầu.');
+  state=data;stateTag=response.headers.get('ETag')||'';return true;
+}
+async function refresh(render=true) {const changed=await loadState();if(state.sheets_supported)startSheetSync({api,refresh,toast,getState:()=>state});if(render)draw();return changed;}
 const hero = (eyebrow, title, description, action = '') => `<section class="card hero"><div class="hero-copy"><span class="eyebrow">${eyebrow}</span><h1>${escape(title)}</h1><p>${description}</p></div>${action?`<div class="hero-actions">${action}</div>`:''}</section>`;
 const empty = (title, description, action = '') => `<div class="empty"><div class="empty-icon">${uiIcon('check')}</div><h2>${title}</h2><p>${description}</p>${action}</div>`;
 const stats = entries => `<div class="dashboard-summary stats ${entries.length===3?'stats-three':''}">${entries.map(([name, n]) => `<div class="card stat"><h2>${name}</h2><strong>${escape(n)}</strong></div>`).join('')}</div>`;
@@ -203,6 +213,40 @@ function modal(title, fields, handler, submit = 'Lưu') {
 }
 // Số tiền có sẵn: chips under an amount field. Tap a chip to fill the field, + Lưu số đang nhập keeps the typed amount,
 // × removes a chip (tap twice). The list lives on the server, so phone and computer share it.
+// Sao lưu tự động qua Telegram (0.76.0): once a day the whole backup, encrypted with Mật khẩu sao lưu, goes to the
+// Telegram chat of Thông báo Telegram. Set in Sao lưu / Chuyển dữ liệu.
+const kbText=bytes=>Math.max(1,Math.round((Number(bytes)||0)/1024)).toLocaleString('vi-VN')+' KB';
+const whenText=iso=>{const d=new Date(iso);return Number.isNaN(d.getTime())?'':new Intl.DateTimeFormat('vi-VN',{timeZone:'Asia/Ho_Chi_Minh',hour:'2-digit',minute:'2-digit',day:'2-digit',month:'2-digit',year:'numeric'}).format(d);};
+function backupAutoStatus(b){
+  if(!b)return '';
+  const last=b.last_at?`Lần gửi gần nhất: <b>${escape(whenText(b.last_at))}</b> (${kbText(b.last_size)}).`:'Chưa gửi bản nào.';
+  const failed=b.last_error&&(!b.last_at||b.last_error_at>b.last_at)?` <span class="bad">⚠ Lần gửi lúc ${escape(whenText(b.last_error_at))} bị lỗi: ${escape(b.last_error)}</span>`:'';
+  return (b.enabled?`<span class="badge green">Đang bật</span> Mỗi ngày sau <b>${b.hour}h</b> gửi 1 file mã hóa lên Telegram. `:'<span class="badge">Chưa bật</span> ')+last+failed;
+}
+function backupAutoBox(){
+  const b=state.backup_auto;if(!b)return '';
+  return `<div class="backup-auto-box"><strong>Sao lưu tự động qua Telegram</strong><p class="backup-auto-status">${backupAutoStatus(b)}</p><button type="button" class="secondary tiny" data-action="backup-auto">${b.enabled?'Sửa sao lưu tự động':'Cài sao lưu tự động'}</button></div>`;
+}
+function openBackupAuto(){
+  const b=state.backup_auto||{hour:2};
+  const hours=Array.from({length:24},(_,h)=>`<option value="${h}"${h===b.hour?' selected':''}>${h} giờ${h<5?' sáng sớm':h<11?' sáng':h<13?' trưa':h<18?' chiều':' tối'}</option>`).join('');
+  modal('Sao lưu tự động qua Telegram',`<p>Mỗi ngày web tự gửi <b>1 file sao lưu</b> (đủ dữ liệu như nút Tải file sao lưu) lên Telegram của bạn, <b>mã hóa bằng mật khẩu sao lưu</b>: ai có file mà không có mật khẩu cũng không mở được.</p>`
+    +(b.telegram===false?'<p class="bad">Chưa bật thông báo Telegram: vào <a href="#lookup">Tra cứu &amp; chuyển nhóm</a> → Thông báo Telegram để kết nối bot trước.</p>':'')
+    +`<label class="check-label backup-auto-switch"><input type="checkbox" role="switch" name="enabled"${b.enabled?' checked':''}> Bật sao lưu tự động</label>`
+    +`<label for="backup-hour">Gửi mỗi ngày sau</label><select id="backup-hour" name="hour">${hours}</select>`
+    +`<label for="backup-pass">Mật khẩu sao lưu${b.has_password?' <span class="subtext">(để trống nếu giữ mật khẩu cũ)</span>':''}</label><input id="backup-pass" name="password" type="password" minlength="8" maxlength="256" autocomplete="new-password"${b.has_password?'':' required'}>`
+    +`<label for="backup-pass2">Nhập lại mật khẩu sao lưu</label><input id="backup-pass2" name="password2" type="password" maxlength="256" autocomplete="new-password">`
+    +`<p class="subtext">Ít nhất 8 ký tự, nên khác mật khẩu Kho. Ghi lại ở chỗ an toàn ngoài Telegram: <b>quên mật khẩu là không mở được các file đã gửi.</b> Đổi mật khẩu chỉ áp dụng cho file gửi từ sau đó.</p>`
+    +(b.runner==='visit'?`<p class="subtext">Trên hosting, file được gửi khi có người mở web sau giờ đã chọn (trang quản lý đang mở cũng tính). Muốn gửi đúng giờ kể cả khi không ai mở web: hPanel → <b>Cron Jobs</b> → thêm lệnh chạy <b>mỗi giờ</b>: <code class="backup-cron">php ${escape(b.cron||'family-private/cron.php')}</code></p>`:'')
+    +`<p class="backup-auto-status">${backupAutoStatus(b)}</p><p><button type="button" class="secondary tiny" data-action="backup-auto-send"${b.has_password&&b.telegram!==false?'':' disabled'} title="Gửi 1 bản ngay bây giờ (dùng mật khẩu đã lưu)">Gửi ngay 1 bản</button></p>`,
+    async data=>{
+      const password=data.password||'';if(password!==(data.password2||''))throw new Error('Hai lần nhập mật khẩu sao lưu chưa giống nhau.');
+      if(password&&[...password].length<8)throw new Error('Mật khẩu sao lưu cần ít nhất 8 ký tự.');
+      const result=await post('backup-auto',{enabled:data.enabled==='on',hour:Number(data.hour),password});
+      state.backup_auto=result.backup_auto;
+      toast(result.backup_auto.enabled?`Đã bật: mỗi ngày sau ${result.backup_auto.hour}h gửi 1 file sao lưu mã hóa lên Telegram.`:'Đã lưu. Sao lưu tự động đang tắt.',6000);
+    },'Lưu');
+}
 const amountText=n=>Number(n).toLocaleString('vi-VN');
 function amountPresets(){
   const list=state.amount_presets||[];
@@ -322,7 +366,14 @@ document.addEventListener('click', async event => {
     }else if(action==='journal-page'){
       journalPage=Number(button.dataset.page);loadJournal();
     }else if (action==='backup') {
-      modal('Sao lưu / Chuyển dữ liệu','<p>File sao lưu giữ khách, Family, Contact, sản phẩm khác, lịch sử gia hạn, khách lưu trữ, ngày trial, case lỗi, nhật ký và Kho tài khoản ở dạng mã hóa.</p><p>Để mở kho sau khôi phục, dùng lại mật khẩu kho đã đặt.</p><p><a class="primary link-button" href="/api/backup" download>Tải file sao lưu</a></p><label for="backup-file">Khôi phục vào ứng dụng đang trống</label><input id="backup-file" type="file" accept=".json,application/json"><p>Để chuyển lên hosting: tải file từ máy tính, mở địa chỉ hosting rồi chọn file tại đây. Bản khôi phục chỉ nhận vào ứng dụng đang trống.</p>',async()=>{const file=$('#backup-file').files[0];if (!file) throw new Error('Chọn file sao lưu .json để khôi phục, hoặc nhấn Hủy sau khi tải sao lưu.');if (file.size>32000000) throw new Error('File quá lớn (tối đa 32 MB).');let data;try {data=JSON.parse(await file.text());} catch {throw new Error('File JSON không hợp lệ.');}const result=await post('restore',data);toast(`Đã khôi phục ${result.customers} khách, ${result.families} Family và ${result.other_products} sản phẩm khác.`);},'Khôi phục dữ liệu');
+      modal('Sao lưu / Chuyển dữ liệu','<p>File sao lưu giữ khách, Family, Contact, sản phẩm khác, lịch sử gia hạn, khách lưu trữ, ngày trial, case lỗi, nhật ký và Kho tài khoản ở dạng mã hóa.</p><p>Để mở kho sau khôi phục, dùng lại mật khẩu kho đã đặt.</p><p><a class="primary link-button" href="/api/backup" download>Tải file sao lưu</a></p>'+backupAutoBox()+'<label for="backup-file">Khôi phục vào ứng dụng đang trống</label><input id="backup-file" type="file" accept=".json,application/json"><label for="backup-password">Mật khẩu sao lưu <span class="subtext">(chỉ cần khi file đã mã hóa: file sao lưu tự động gửi từ Telegram)</span></label><input id="backup-password" type="password" autocomplete="off" maxlength="256"><p>Để chuyển lên hosting: tải file từ máy tính, mở địa chỉ hosting rồi chọn file tại đây. Bản khôi phục chỉ nhận vào ứng dụng đang trống.</p>',async()=>{const file=$('#backup-file').files[0];if (!file) throw new Error('Chọn file sao lưu .json để khôi phục, hoặc nhấn Hủy sau khi tải sao lưu.');if (file.size>32000000) throw new Error('File quá lớn (tối đa 32 MB).');let data;try {data=JSON.parse(await file.text());} catch {throw new Error('File JSON không hợp lệ.');}if(data?.format==='family-encrypted-backup'){const password=$('#backup-password').value;if(!password)throw new Error('File này đã mã hóa: nhập mật khẩu sao lưu.');data={...data,password};}const result=await post('restore',data);toast(`Đã khôi phục ${result.customers} khách, ${result.families} Family và ${result.other_products} sản phẩm khác.`);},'Khôi phục dữ liệu');
+    }else if(action==='backup-auto'){
+      openBackupAuto();
+    }else if(action==='backup-auto-send'){
+      button.classList.add('is-busy');button.disabled=true;
+      try{const result=await post('backup-auto/send',{});state.backup_auto=result.backup_auto;toast(`Đã gửi file sao lưu mã hóa (${kbText(result.size)}) lên Telegram. Mở Telegram để xem.`,6000);const line=$('#modal-fields .backup-auto-status');if(line)line.innerHTML=backupAutoStatus(result.backup_auto);}
+      catch(error){toast(error.message,8000);}
+      finally{button.classList.remove('is-busy');button.disabled=false;}
     } else if (action==='close-access') {
       await unmountVault(true);await post('access/close',{});location.replace('/access');
     } else if(action==='transfer-members'){
@@ -418,9 +469,12 @@ document.addEventListener('click', async event => {
 window.addEventListener('scroll',()=>scrollPositions.set(visibleRoute,window.scrollY),{passive:true});
 window.addEventListener('hashchange',()=>{visibleRoute=location.hash;draw();window.scrollTo(0,scrollPositions.get(visibleRoute)||0);});
 window.addEventListener('pageshow',event=>{if(event.persisted)draw();});
+// Every 10 seconds while the tab is in sight (a hidden tab waits, and catches up as soon as it shows again). The page is
+// drawn again only when the data changed, or once a minute for what depends on the time.
+let syncDrawn=Date.now(),syncPending=false;
 async function sync() {
-  if (document.querySelector('dialog[open],.more-actions[open],.header-more[open],.nav-more.open,.followup-busy')||draggedIssue!==null) return;
-  try {await refresh(false);if (!['INPUT','SELECT','TEXTAREA'].includes(document.activeElement.tagName))draw();}
+  if (document.hidden||document.querySelector('dialog[open],.more-actions[open],.header-more[open],.nav-more.open,.followup-busy')||draggedIssue!==null) return;
+  try {syncPending=(await refresh(false))||syncPending;if ((syncPending||Date.now()-syncDrawn>60000)&&!['INPUT','SELECT','TEXTAREA'].includes(document.activeElement.tagName)){draw();syncDrawn=Date.now();syncPending=false;}}
   catch(error){toast('Không thể cập nhật: '+error.message);}
 }
 function importPage() {
@@ -813,6 +867,7 @@ document.addEventListener('keydown',event=>{if(event.key==='Escape'){document.qu
 // Start last: a page opened directly (refresh, bookmark) draws only after every top-level const above exists.
 try {await refresh();} catch {$('#main').innerHTML='<div class="error-box">Không thể tải dữ liệu. Kiểm tra máy chủ rồi tải lại trang.</div>';}
 setInterval(sync, 10000);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)sync();});
 
 // Copy highlight (0.65.0), on every page: tapping something to copy marks that cell and its whole row (bold), so the
 // account being worked on stays easy to spot. The mark stays until the next copy, also when the page draws again

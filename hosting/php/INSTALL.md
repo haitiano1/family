@@ -75,6 +75,8 @@ Gia hạn YouTube luôn nối từ hạn cũ, kể cả trả muộn. Khách ch�
 
 ## 6. Cập nhật và sao lưu
 
+**Sao lưu tự động qua Telegram (0.76.0).** Bật ở Sao lưu / Chuyển dữ liệu → Cài sao lưu tự động (cần bật Thông báo Telegram trước, đặt Mật khẩu sao lưu ít nhất 8 ký tự). Mỗi ngày web gửi 1 file sao lưu mã hóa lên Telegram khi có người mở web sau giờ đã chọn. Muốn gửi đúng giờ kể cả khi không ai mở web: hPanel → **Cron Jobs** → thêm lệnh chạy mỗi giờ `php /đường/dẫn/family-private/cron.php` (đường dẫn đầy đủ hiện sẵn trong hộp Cài sao lưu tự động). Khôi phục: chọn file `.enc.json` tải từ Telegram và nhập Mật khẩu sao lưu.
+
 Bản0.8 rút bộ lọc khách còn Tất cả khách/Sắp hết hạn/Chờ thanh toán (Confirmed), gộp quá hạn chưa nhận đủ tiền gia hạn vào Confirmed và xếp hạn gần trước/hạn trống cuối. Mỗi tên/email/Contact có icon copy; Contact có link bấm mở được, ghi chú/số điện thoại giữ nguyên. Không gia hạn chuyển ngay vào Khách lưu trữ sau khi lưu, không chờ7ngày. Khôi phục hồ sơ/lịch sử vẫn có trong Khách lưu trữ.
 
 Bản0.8 giữ tìm kiếm Family, Báo lỗi, bảng Chờ fix/Đang fix/Đã fix và Nhật ký trước/sau. Khi Đã fix, chọn Giữ nguyên hoặc Đổi mail; việc đổi đúng mail quản lý/khách và hoàn tất lỗi được lưu trong cùng transaction. Mail ban đầu và nội dung “Đã đổi từ A sang B” được giữ, các ngày/Contact/thanh toán của khách không bị thay đổi. Có chọn trạng thái trên thẻ để dùng iPhone, không bắt buộc kéo thả.

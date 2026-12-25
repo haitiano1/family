@@ -2126,3 +2126,20 @@ html.trial-focus.trial-desk .trial-grid td.trial-mail, html.trial-focus.trial-de
 
 /* 0.75.1: in Toàn màn hình the tool rows keep their height; only the sheet gives room (a long sheet squeezed them to nothing). */
 html.trial-focus .trial-work > .trial-board > :not(.trial-area) { flex: 0 0 auto; }
+
+/* 0.76.0 Giới hạn dòng của luồng và Dọn thống kê cũ */
+.trial-cap { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin: 0 0 12px; padding: 10px 14px; border: 1px solid #f5d08a; border-radius: 12px; background: #fff8e6; color: #7a4b00; font-size: 13.5px; }
+.trial-cap.is-full { border-color: #f1b4b4; background: #fdeeee; color: #8f1d24; }
+.trial-cap button { flex: 0 0 auto; }
+html.trial-focus .trial-cap { margin: 0; }
+.trial-cap-line { display: inline-flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.trial-clean-preview p { margin: 10px 0 0; }
+.trial-clean-warn { margin: 12px 0 0; padding: 10px 12px; border-radius: 10px; background: #f3f6fa; font-size: 13px; line-height: 1.55; }
+
+/* 0.76.0 Sao lưu tự động qua Telegram */
+.backup-auto-box { display: grid; gap: 6px; justify-items: start; margin: 14px 0 6px; padding: 12px 14px; border: 1px solid var(--border); border-radius: 12px; background: #f8fafc; }
+.backup-auto-box p { margin: 0; }
+.backup-auto-status { line-height: 1.6; }
+.backup-auto-status .bad, #modal-fields p.bad { color: #b4232c; }
+.backup-auto-switch { align-items: center; margin-top: 12px; font-weight: 600; }
+.backup-cron { display: inline-block; margin-top: 4px; padding: 2px 6px; border-radius: 6px; background: #eef2f7; font-size: 12px; overflow-wrap: anywhere; user-select: all; }
