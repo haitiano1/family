@@ -1,3 +1,7 @@
+# 0.74.0 — Nháp trial: Tìm kiếm nâng cao
+
+Dùng **Cập nhật một chạm**. Không đổi cấu trúc dữ liệu. Chỉ đổi `public_html/trial.js`, `style.css`. Sau khi cập nhật, tải lại trang.
+
 # 0.73.4 — Nháp trial: cột TRIAL
 
 Dùng **Cập nhật một chạm**. Không đổi cấu trúc dữ liệu. Chỉ đổi `public_html/trial.js`, `style.css`. Sau khi cập nhật, tải lại trang.

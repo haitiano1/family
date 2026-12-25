@@ -1054,6 +1054,63 @@ function showMonth(view, key, status) {
   }).join('');
   view.ctx.modal(`Tháng ${Number(mo)}/${y} · ${status === 'done' ? '✓ Xong' : status === 'error' ? '✗ Lỗi' : 'Tất cả'}`, `<p class="subtext">Luồng «${escape(trialFlows()[view.flow]?.name || '')}». Mỗi dòng một tài khoản, cách nhau bằng tab (dán vào Google Sheets là ra đúng cột).</p><div class="trial-month-box">${groups || '<p>Không có tài khoản.</p>'}</div>`, () => {}, 'Đóng');
 }
+// ---------- Tìm kiếm nâng cao (0.74.0) ----------
+// Paste many Gmail (one per line, or whole lines copied from anywhere: only the addresses are taken) and see every
+// account found in all flows (sheet and Thống kê theo ngày) and in Mail trial lưu trữ, with all its details.
+const ADV_MAX = 500;
+const advEmails = text => [...new Set((String(text).match(/[^\s@<>()"',;|]+@[^\s@<>()"',;|]+\.[a-z]{2,}/gi) || []).map(e => e.toLowerCase()))].slice(0, ADV_MAX);
+function advSources(view) {
+  const list = [];
+  for (const [key, flow] of Object.entries(trialFlows())) for (const r of key === view.flow ? view.rows : readRows(key)) list.push({ row: r, flow: key, flowName: flow.name, place: r.hidden ? 'Thống kê' : 'Bảng' });
+  for (const r of readArchive()) list.push({ row: { ...trialRows([{ ...r, id: r.aid }])[0], family_id: r.family_id, archived_at: r.archived_at }, flow: r.flow, flowName: trialFlows()[r.flow]?.name || r.flow_name || '', place: 'Lưu trữ' });
+  return list;
+}
+const advLine = row => [row.email, row.password, row.recovery, row.secret, ...(row.extras || [])].map(v => String(v ?? '').replace(/[\t\r\n]+/g, ' ').trim()).join('\t').replace(/\t+$/, '');
+// The results look like the sheet above (0.74.0): one row per account, in the order pasted; a mail not found is a red row.
+function advTable(view, wanted, byMail, now) {
+  const hits = wanted.flatMap(e => byMail.get(e) || [{ missing: e }]), found = hits.filter(h => !h.missing);
+  const cols = { recovery: found.some(h => h.row.recovery), secret: found.some(h => h.row.secret), extras: Math.max(0, ...found.map(h => (h.row.extras || []).filter(Boolean).length ? h.row.extras.length : 0)) };
+  const span = 6 + (cols.recovery ? 1 : 0) + (cols.secret ? 2 : 0) + cols.extras;
+  const head = `<tr><th class="trial-num">#</th><th>GMAIL</th><th>MẬT KHẨU</th>${cols.recovery ? '<th>MAIL KHÔI PHỤC</th>' : ''}${cols.secret ? '<th>KHÓA 2FA</th><th>MÃ 2FA</th>' : ''}${Array.from({ length: cols.extras }, (_, i) => `<th>THÔNG TIN ${i + 1}</th>`).join('')}<th>XONG / LỖI</th><th>TRIAL</th><th>GHI CHÚ</th><th>Ở ĐÂU</th></tr>`;
+  const body = hits.map((h, i) => {
+    if (h.missing) return `<tr class="trial-adv-none"><td class="trial-num">${i + 1}</td><td class="trial-mail">${copyCell(h.missing, 'Gmail')}</td><td colspan="${span}"><span class="trial-adv-none-text">Không thấy trong Nháp trial</span></td></tr>`;
+    const { row } = h, code = row.secret ? totpCode(keyBytes(view, row.secret), now) : '', issue = row.secret ? keyIssue(view, row.secret) : '';
+    const where = h.place === 'Lưu trữ' ? `<a href="#archives">Lưu trữ</a> <span class="subtext">(${escape(h.flowName)})</span>` : `<a href="#trial/${escape(h.flow)}">${escape(h.flowName)}</a>${h.place === 'Thống kê' ? ' <span class="subtext">· Thống kê</span>' : ''}`;
+    const status = row.status === 'done' ? '<span class="trial-adv-st is-done">✓ Xong</span>' : row.status === 'error' ? '<span class="trial-adv-st is-error">✗ Lỗi</span>' : '<span class="subtext">Chưa làm</span>';
+    return `<tr${row.status ? ` class="is-${row.status}"` : ''}><td class="trial-num">${i + 1}</td><td class="trial-mail">${copyCell(row.email, 'Gmail')}</td><td class="trial-pass">${copyCell(row.password, 'mật khẩu', ' mono')}</td>`
+      + (cols.recovery ? `<td>${copyCell(row.recovery, 'mail khôi phục')}</td>` : '')
+      + (cols.secret ? `<td class="trial-key${issue ? ' is-bad' : ''}">${copyCell(row.secret, 'khóa 2FA', ' mono', row.secret ? keyShown(row.secret) : '')}</td><td>${code ? `<button type="button" class="trial-code" data-action="copy-info" data-copy="${escape(JSON.stringify(code))}" data-copy-label="mã 2FA" data-adv-secret="${escape(row.secret)}">${codeText(code)}</button>` : '<span class="trial-empty">—</span>'}</td>` : '')
+      + Array.from({ length: cols.extras }, (_, k) => `<td>${copyCell((row.extras || [])[k] || '', 'thông tin')}</td>`).join('')
+      + `<td>${status}</td><td class="trial-ngay">${trialDayHtml(row)}</td><td class="trial-adv-note">${copyCell(row.note, 'ghi chú')}</td><td class="trial-adv-where">${where}${row.family_id ? ` <a class="badge blue" href="#vault/${Number(row.family_id)}">Đã vào Kho</a>` : ''}</td></tr>`;
+  }).join('');
+  return `<div class="trial-adv-wrap"><table class="trial-grid trial-adv-table"><thead>${head}</thead><tbody>${body}</tbody></table></div>`;
+}
+function advResults(view, text) {
+  const wanted = advEmails(text); if (!wanted.length) return '<p class="subtext">Chưa thấy Gmail nào trong ô. Mỗi dòng một mail (dán nguyên dòng cũng được).</p>';
+  const byMail = new Map(); for (const s of advSources(view)) { const k = s.row.email.toLowerCase(); if (!byMail.has(k)) byMail.set(k, []); byMail.get(k).push(s); }
+  const found = wanted.filter(e => byMail.has(e)), missing = wanted.filter(e => !byMail.has(e));
+  const lines = found.map(e => advLine(byMail.get(e)[0].row)).join('\n');
+  const copy = (value, label, text) => value ? `<button type="button" class="secondary tiny" data-action="copy-info" data-copy="${escape(JSON.stringify(value))}" data-copy-label="${escape(label)}">${text}</button>` : '';
+  return `<div class="trial-adv-head"><span>Tìm <b>${wanted.length}</b> mail: thấy <b class="trial-n-done">${found.length}</b>${missing.length ? ` · không thấy <b class="trial-n-error">${missing.length}</b>` : ''}</span><span class="row-actions">${copy(lines, found.length + ' dòng', 'Copy cả dòng')}${copy(found.join('\n'), found.length + ' Gmail', 'Copy Gmail thấy')}${copy(missing.join('\n'), missing.length + ' Gmail', 'Copy Gmail không thấy')}</span></div>`
+    + advTable(view, wanted, byMail, Date.now());
+}
+// A fold like Dán danh sách (closed until tapped); what was pasted and found stays while the page is open.
+let advText = '', advShown = false;
+function advBoxHtml(view) {
+  return `<details class="card trial-adv-box"${view.advOpen ? ' open' : ''}><summary><span class="trial-input-title">🔍 Tìm kiếm nâng cao</span><span class="subtext">Bấm để mở: dán nhiều Gmail, tìm cùng lúc trong mọi luồng, thống kê và Mail trial lưu trữ.</span></summary>`
+    + `<div class="trial-adv"><textarea id="trial-adv-input" rows="4" spellcheck="false" autocomplete="off" aria-label="Danh sách Gmail cần tìm" placeholder="Mỗi dòng một Gmail (dán nguyên dòng tài khoản cũng được), tối đa ${ADV_MAX}:&#10;abc@gmail.com&#10;xyz@gmail.com">${escape(advText)}</textarea>`
+    + `<div class="trial-adv-actions"><button type="button" class="primary" data-trial-adv-go>🔍 Tìm kiếm</button><button type="button" class="secondary tiny" data-trial-adv-clear>Xóa</button><span class="subtext">Ctrl + Enter để tìm</span></div>`
+    + `<div class="trial-adv-out" aria-live="polite">${advShown ? advResults(view, advText) : ''}</div></div></details>`;
+}
+function advGo(view) {
+  const input = view.container.querySelector('#trial-adv-input'), out = view.container.querySelector('.trial-adv-out'); if (!input || !out) return;
+  advText = input.value; advShown = true; out.innerHTML = advResults(view, advText);
+}
+function advClear(view) {
+  advText = ''; advShown = false;
+  const input = view.container.querySelector('#trial-adv-input'), out = view.container.querySelector('.trial-adv-out');
+  if (input) { input.value = ''; input.focus(); } if (out) out.innerHTML = '';
+}
 function summaryHtml(view) {
   const days = trialDays(view.rows), sheet = counts(sheetRows(view)), today = trialDay(Date.now());
   const done = days.reduce((n, d) => n + d.rows.filter(r => r.status === 'done').length, 0), error = days.reduce((n, d) => n + d.rows.filter(r => r.status === 'error').length, 0);
@@ -1357,6 +1414,7 @@ function render(view) {
     + `<div class="trial-input-body"><p class="subtext">Mỗi dòng một tài khoản; cột cách nhau bằng khoảng trắng, tab, | hoặc ;</p><textarea id="trial-paste" rows="3" spellcheck="false" autocomplete="off" aria-label="Dán danh sách tài khoản" placeholder="Dán vào đây, xem trước rồi bấm Thêm, ví dụ:&#10;abc@gmail.com matkhau123 ggrk d3av cynm 5y7c jo4r fojw ppnn ieun&#10;abc@gmail.com|matkhau123|khoiphuc@gmail.com|GGRKD3AVCYNM5Y7CJO4RFOJWPPNNIEUN"></textarea>`
     + `<div class="trial-input-foot"><button type="button" class="secondary tiny" data-trial-act="add">Thêm chữ đã gõ vào bảng</button><span class="subtext">Có thể kéo thả file .txt vào đây. Gmail đã có trong bảng hoặc thống kê sẽ được bỏ qua. Dữ liệu lưu mã hóa trên máy chủ: máy tính và điện thoại thấy giống nhau, có trong Sao lưu.</span></div></div></details>`
     + `<section class="card trial-board"><div class="trial-bar"><strong class="trial-focus-name">${escape(trialFlows()[view.flow].name)}</strong><div class="trial-filters" role="group" aria-label="Lọc theo trạng thái"></div><button type="button" class="secondary tiny trial-select-mode" data-trial-select-mode aria-pressed="${sweepMode()}" title="Truyền thống: tích ô vuông từng dòng (Shift để chọn liền). Quét chuột: giữ chuột trên một dòng rồi kéo lên, xuống để chọn nhiều dòng (Ctrl khi kéo để chọn thêm).">Chế độ chọn: ${sweepMode() ? 'Quét chuột' : 'Truyền thống'}</button><span class="trial-count subtext"></span><input id="trial-search" type="search" placeholder="Tìm Gmail, ghi chú…" autocomplete="off" value="${escape(view.search)}" aria-label="Tìm trong bảng"><button type="button" class="icon-button trial-history" data-trial-undo aria-label="Hoàn tác" disabled>↶</button><button type="button" class="icon-button trial-history" data-trial-redo aria-label="Làm lại" disabled>↷</button><button type="button" class="secondary tiny trial-log-open" data-trial-log title="Log: mọi thao tác ở Nháp trial, kèm dữ liệu trước đó">Log</button><button type="button" class="secondary tiny trial-keys-open" data-trial-keys title="Phím tắt (phím ?)" aria-label="Phím tắt">⌨</button>${focusButton()}</div><div class="trial-bulk" role="region" aria-label="Thao tác với dòng đã chọn" hidden></div><div class="trial-area"></div></section></div>`
+    + advBoxHtml(view)
     + `<section class="card trial-summary" aria-label="Thống kê theo ngày" hidden></section></div>`;
   renderArea(view);
 }
@@ -1377,6 +1435,7 @@ function tick(view) {
     const row = view.rows.find(r => r.id === Number(button.dataset.codeRow)); if (!row?.secret) continue;
     const code = totpCode(keyBytes(view, row.secret), now); button.textContent = codeText(code); button.dataset.copy = JSON.stringify(code);
   }
+  for (const button of view.container.querySelectorAll('[data-adv-secret]')) { const code = totpCode(keyBytes(view, button.dataset.advSecret), now); if (code) { button.textContent = codeText(code); button.dataset.copy = JSON.stringify(code); } }
 }
 function addRows(view, text, source = 'dán') {
   label(`thêm tài khoản (${source})`);
@@ -1754,6 +1813,8 @@ export function mountTrial(container, ctx, flow = '') {
     if (event.target.closest('[data-trial-undo]')) return travel(view, true);
     if (event.target.closest('[data-trial-redo]')) return travel(view, false);
     if (event.target.closest('[data-trial-log]')) return showLog(view);
+    if (event.target.closest('[data-trial-adv-go]')) return advGo(view);
+    if (event.target.closest('[data-trial-adv-clear]')) return advClear(view);
     if (event.target.closest('[data-trial-keys]')) return showKeys(view);
     if (event.target.closest('[data-trial-select-mode]')) return toggleSweep(view);
     const act = event.target.closest('[data-trial-act]')?.dataset.trialAct;
@@ -1769,6 +1830,7 @@ export function mountTrial(container, ctx, flow = '') {
       if (view.pasteOpen) event.target.querySelector('#trial-paste')?.focus({ preventScroll: true });
       return;
     }
+    if (event.target.classList?.contains('trial-adv-box')) { view.advOpen = event.target.open; if (view.advOpen) event.target.querySelector('#trial-adv-input')?.focus({ preventScroll: true }); return; }
     const day = event.target.closest?.('.trial-day'); if (!day || !view.openDays) return; if (day.open) view.openDays.add(day.dataset.day); else view.openDays.delete(day.dataset.day);
   }, true);
   on(container, 'input', event => {
@@ -1785,7 +1847,7 @@ export function mountTrial(container, ctx, flow = '') {
     if (event.target.id === 'trial-file') { const file = event.target.files?.[0]; event.target.value = ''; addFile(view, file); }
     else if (event.target.classList.contains('trial-note')) { clearTimeout(view.noteTimer); view.noteTimer = 0; const noted = takeNote(event.target); if (noted) label(`ghi chú ${noted.email}`); writeRows(view); renderSummary(view); }
   });
-  on(container, 'keydown', event => { if (event.key === 'Enter' && event.target.classList.contains('trial-note')) event.target.blur(); });
+  on(container, 'keydown', event => { if (event.key === 'Enter' && event.target.classList.contains('trial-note')) event.target.blur(); if (event.key === 'Enter' && (event.ctrlKey || event.metaKey) && event.target.id === 'trial-adv-input') { event.preventDefault(); advGo(view); } });
   on(container, 'dragover', event => { if (event.target.closest('.trial-input') && event.dataTransfer?.types?.includes('Files')) { event.preventDefault(); event.target.closest('.trial-input').classList.add('dragging'); } });
   on(container, 'dragleave', event => { if (!event.relatedTarget || !event.target.closest('.trial-input')?.contains(event.relatedTarget)) container.querySelector('.trial-input')?.classList.remove('dragging'); });
   on(container, 'drop', event => { const zone = event.target.closest('.trial-input'); if (!zone || !event.dataTransfer?.files?.length) return; event.preventDefault(); zone.classList.remove('dragging'); addFile(view, event.dataTransfer.files[0]); });

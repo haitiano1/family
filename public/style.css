@@ -2073,3 +2073,29 @@ button.secondary.is-busy::before { border-color: rgba(30, 41, 59, .25); border-t
   .trial-page .trial-sheet .trial-grid td.trial-ngay { order: 10; grid-column: 1 / -1; text-align: left; margin-top: -4px; }
   .trial-page .trial-sheet .trial-grid td.trial-ngay .trial-day-tag::before { content: "Trial "; font-weight: 600; }
 }
+
+/* 0.74.0 Tìm kiếm nâng cao (Nháp trial): kết quả là bảng giống bảng Nháp trial */
+.trial-adv-box { display: block; padding-top: 0; padding-bottom: 0; margin-bottom: 16px; }
+.trial-adv-box > summary { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; padding: 16px 0; cursor: pointer; list-style: none; }
+.trial-adv-box > summary::-webkit-details-marker { display: none; }
+.trial-adv-box > summary::before { content: '›'; display: inline-block; width: 12px; color: #64748b; font-weight: 800; transition: transform .15s; }
+.trial-adv-box[open] > summary::before { transform: rotate(90deg); }
+.trial-adv-box > summary .subtext { margin: 0; font-weight: 400; }
+.trial-adv-box .trial-adv { padding-bottom: 18px; }
+.trial-adv { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; min-width: 0; }
+.trial-adv textarea { width: 100%; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 13px; resize: vertical; }
+.trial-adv-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.trial-adv-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; padding-top: 8px; border-top: 1px solid var(--border, #e5e7eb); }
+.trial-adv-head .row-actions { display: flex; gap: 6px; flex-wrap: wrap; }
+.trial-adv-wrap { max-height: 58vh; overflow: auto; border: 1px solid #e3e9f1; border-radius: 12px; }
+.trial-adv-table td.trial-num { width: 40px; min-width: 40px; }
+.trial-adv-table td.trial-ngay { text-align: center; }
+.trial-adv-table td, .trial-adv-table .trial-cell { max-width: none; }
+.trial-adv-table td.trial-adv-note .trial-cell { max-width: 220px; }
+.trial-adv-st { display: inline-block; padding: 2px 8px; border-radius: 999px; font-weight: 700; font-size: 12px; }
+.trial-adv-st.is-done { color: #136442; background: #dcf5e5; }
+.trial-adv-st.is-error { color: #a22d31; background: #fbe1e1; }
+.trial-adv-none td { background: #fff7f7; }
+.trial-adv-none-text { color: #a22d31; font-weight: 600; }
+.trial-adv-where a.badge { text-decoration: none; margin-left: 4px; }
+@media (max-width: 700px) { .trial-adv-wrap { max-height: 60vh; } .trial-adv-table td.trial-mail { position: sticky; left: 40px; z-index: 1; } }
