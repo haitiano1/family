@@ -1,3 +1,24 @@
+**Sao lưu tự động qua Telegram · Dọn thống kê cũ ở Nháp trial · Đồng bộ nhẹ hơn.**
+
+Sao lưu tự động qua Telegram:
+- **Sao lưu / Chuyển dữ liệu → Cài sao lưu tự động**: bật, chọn giờ, đặt **Mật khẩu sao lưu** (ít nhất 8 ký tự). Mỗi ngày, sau giờ đã chọn (giờ Việt Nam), web gửi **1 file sao lưu** (đủ dữ liệu như nút Tải file sao lưu) về đúng Telegram của Thông báo Telegram. Có nút **Gửi ngay 1 bản** để thử.
+- File được **mã hóa** (AES-256-GCM, khóa lấy từ mật khẩu sao lưu): ai cầm file mà không có mật khẩu thì không mở được. Máy chủ chỉ giữ khóa đã tính từ mật khẩu, không giữ mật khẩu. **Quên mật khẩu sao lưu là không mở được các file đã gửi**: ghi lại ở chỗ an toàn ngoài Telegram.
+- Hộp sao lưu hiện lần gửi gần nhất, dung lượng, và lỗi nếu lần gửi hỏng (tự thử lại sau 30 phút).
+- **Khôi phục**: chọn file `.enc.json` tải từ Telegram, nhập mật khẩu sao lưu vào ô mới. Sai mật khẩu thì báo, không khôi phục gì.
+- Bản hosting: gửi khi có người mở web sau giờ đã chọn (trang quản lý đang mở cũng tính), người mở không phải chờ. Muốn đúng giờ kể cả khi không ai mở web: thêm Cron chạy mỗi giờ `php …/family-private/cron.php` (đường dẫn hiện trong hộp cài đặt). Bản máy tính/Node tự kiểm tra mỗi 5 phút.
+
+Nháp trial: giới hạn dòng và Dọn thống kê cũ:
+- Mỗi luồng giữ tối đa **3.000 dòng, tính cả dòng chỉ còn ở Thống kê**. Thống kê theo ngày giờ hiện «Luồng đang giữ X/3.000 dòng».
+- Từ 80% hiện thông báo vàng «Luồng sắp đầy» ngay trên bảng; đầy thì đỏ «Luồng đã đầy» (mail dán thêm sẽ bị bỏ qua).
+- Nút **🧹 Dọn thống kê cũ**: chọn giữ lại 7 / 14 / 30 / 60 / 90 ngày gần nhất, xem trước sẽ dọn bao nhiêu dòng. Chỉ dọn dòng ✓/✗ **đã rời bảng** (dòng còn trong bảng không đụng tới). Bấm **Tải file và dọn**: web tải file .txt đủ thông tin các dòng đó (Gmail, mật khẩu, mail khôi phục, 2FA, trạng thái, ngày, ghi chú) rồi xóa hẳn khỏi luồng. Không đưa vào Mail trial lưu trữ để khỏi đẩy mất mail lưu trữ cũ. Log ghi một dòng gọn; lỡ tay thì bấm ↶ Hoàn tác khi trang còn mở.
+
+Đồng bộ nhẹ hơn:
+- Trang quản lý vẫn hỏi dữ liệu mỗi 10 giây, nhưng khi không có gì thay đổi máy chủ chỉ trả lời «không đổi» (không tải lại toàn bộ dữ liệu, không vẽ lại trang). Tab đang ẩn thì tạm dừng, mở lại là cập nhật ngay. Đỡ tốn 4G và pin điện thoại.
+
+Dùng Cập nhật một chạm. Không đổi cấu trúc dữ liệu.
+
+---
+
 **Sửa: Toàn màn hình ngang trên điện thoại hiện không đủ bảng.**
 
 - Lỗi: bấm Toàn màn hình trên điện thoại, bảng ngang bị hỏng — cột #, Mật khẩu… co lại gần như mất, cột Gmail đè lên cột bên cạnh, hàng công cụ (lọc, tìm…) bị ép mất ở bảng dài.
