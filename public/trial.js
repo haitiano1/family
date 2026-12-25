@@ -1094,24 +1094,22 @@ function advResults(view, text) {
   return `<div class="trial-adv-head"><span>Tìm <b>${wanted.length}</b> mail: thấy <b class="trial-n-done">${found.length}</b>${missing.length ? ` · không thấy <b class="trial-n-error">${missing.length}</b>` : ''}</span><span class="row-actions">${copy(lines, found.length + ' dòng', 'Copy cả dòng')}${copy(found.join('\n'), found.length + ' Gmail', 'Copy Gmail thấy')}${copy(missing.join('\n'), missing.length + ' Gmail', 'Copy Gmail không thấy')}</span></div>`
     + advTable(view, wanted, byMail, Date.now());
 }
-let advText = '';
-function showAdvSearch(view) {
-  view.ctx.modal('Tìm kiếm nâng cao', `<div class="trial-adv"><label for="trial-adv-input" class="subtext">Dán danh sách Gmail, mỗi dòng một mail (tối đa ${ADV_MAX}). Tìm trong mọi luồng, Thống kê theo ngày và Mail trial lưu trữ.</label>`
-    + `<textarea id="trial-adv-input" rows="5" spellcheck="false" autocomplete="off" placeholder="abc@gmail.com&#10;xyz@gmail.com">${escape(advText)}</textarea>`
-    + `<div class="trial-adv-actions"><button type="button" class="primary" data-trial-adv-go>🔍 Tìm kiếm</button><button type="button" class="secondary tiny" data-trial-adv-clear>Xóa ô</button><span class="subtext">Ctrl + Enter để tìm</span></div><div class="trial-adv-out" aria-live="polite"></div></div>`, () => {}, 'Đóng');
-  const box = document.querySelector('#modal-fields .trial-adv'); if (!box) return;
-  const input = box.querySelector('#trial-adv-input'), out = box.querySelector('.trial-adv-out');
-  const go = () => { advText = input.value; out.innerHTML = advResults(view, input.value); };
-  box.querySelector('[data-trial-adv-go]').addEventListener('click', go);
-  box.querySelector('[data-trial-adv-clear]').addEventListener('click', () => { input.value = advText = ''; out.innerHTML = ''; input.focus(); });
-  input.addEventListener('keydown', event => { if (event.key === 'Enter' && (event.ctrlKey || event.metaKey)) { event.preventDefault(); go(); } });
-  box.addEventListener('click', event => { if (event.target.closest('a[href]')) document.querySelector('#modal')?.close(); });
-  // Mã 2FA keeps up with the clock while the popup is open.
-  const timer = setInterval(() => {
-    if (!box.isConnected || !document.querySelector('#modal')?.open) return clearInterval(timer);
-    const now = Date.now(); box.querySelectorAll('[data-adv-secret]').forEach(b => { const c = totpCode(keyBytes(view, b.dataset.advSecret), now); if (c) { b.textContent = codeText(c); b.dataset.copy = JSON.stringify(c); } });
-  }, 1000);
-  if (advText) go(); input.focus();
+// A fold like Dán danh sách (closed until tapped); what was pasted and found stays while the page is open.
+let advText = '', advShown = false;
+function advBoxHtml(view) {
+  return `<details class="card trial-adv-box"${view.advOpen ? ' open' : ''}><summary><span class="trial-input-title">🔍 Tìm kiếm nâng cao</span><span class="subtext">Bấm để mở: dán nhiều Gmail, tìm cùng lúc trong mọi luồng, thống kê và Mail trial lưu trữ.</span></summary>`
+    + `<div class="trial-adv"><textarea id="trial-adv-input" rows="4" spellcheck="false" autocomplete="off" aria-label="Danh sách Gmail cần tìm" placeholder="Mỗi dòng một Gmail (dán nguyên dòng tài khoản cũng được), tối đa ${ADV_MAX}:&#10;abc@gmail.com&#10;xyz@gmail.com">${escape(advText)}</textarea>`
+    + `<div class="trial-adv-actions"><button type="button" class="primary" data-trial-adv-go>🔍 Tìm kiếm</button><button type="button" class="secondary tiny" data-trial-adv-clear>Xóa</button><span class="subtext">Ctrl + Enter để tìm</span></div>`
+    + `<div class="trial-adv-out" aria-live="polite">${advShown ? advResults(view, advText) : ''}</div></div></details>`;
+}
+function advGo(view) {
+  const input = view.container.querySelector('#trial-adv-input'), out = view.container.querySelector('.trial-adv-out'); if (!input || !out) return;
+  advText = input.value; advShown = true; out.innerHTML = advResults(view, advText);
+}
+function advClear(view) {
+  advText = ''; advShown = false;
+  const input = view.container.querySelector('#trial-adv-input'), out = view.container.querySelector('.trial-adv-out');
+  if (input) { input.value = ''; input.focus(); } if (out) out.innerHTML = '';
 }
 function summaryHtml(view) {
   const days = trialDays(view.rows), sheet = counts(sheetRows(view)), today = trialDay(Date.now());
@@ -1416,7 +1414,7 @@ function render(view) {
     + `<div class="trial-input-body"><p class="subtext">Mỗi dòng một tài khoản; cột cách nhau bằng khoảng trắng, tab, | hoặc ;</p><textarea id="trial-paste" rows="3" spellcheck="false" autocomplete="off" aria-label="Dán danh sách tài khoản" placeholder="Dán vào đây, xem trước rồi bấm Thêm, ví dụ:&#10;abc@gmail.com matkhau123 ggrk d3av cynm 5y7c jo4r fojw ppnn ieun&#10;abc@gmail.com|matkhau123|khoiphuc@gmail.com|GGRKD3AVCYNM5Y7CJO4RFOJWPPNNIEUN"></textarea>`
     + `<div class="trial-input-foot"><button type="button" class="secondary tiny" data-trial-act="add">Thêm chữ đã gõ vào bảng</button><span class="subtext">Có thể kéo thả file .txt vào đây. Gmail đã có trong bảng hoặc thống kê sẽ được bỏ qua. Dữ liệu lưu mã hóa trên máy chủ: máy tính và điện thoại thấy giống nhau, có trong Sao lưu.</span></div></div></details>`
     + `<section class="card trial-board"><div class="trial-bar"><strong class="trial-focus-name">${escape(trialFlows()[view.flow].name)}</strong><div class="trial-filters" role="group" aria-label="Lọc theo trạng thái"></div><button type="button" class="secondary tiny trial-select-mode" data-trial-select-mode aria-pressed="${sweepMode()}" title="Truyền thống: tích ô vuông từng dòng (Shift để chọn liền). Quét chuột: giữ chuột trên một dòng rồi kéo lên, xuống để chọn nhiều dòng (Ctrl khi kéo để chọn thêm).">Chế độ chọn: ${sweepMode() ? 'Quét chuột' : 'Truyền thống'}</button><span class="trial-count subtext"></span><input id="trial-search" type="search" placeholder="Tìm Gmail, ghi chú…" autocomplete="off" value="${escape(view.search)}" aria-label="Tìm trong bảng"><button type="button" class="icon-button trial-history" data-trial-undo aria-label="Hoàn tác" disabled>↶</button><button type="button" class="icon-button trial-history" data-trial-redo aria-label="Làm lại" disabled>↷</button><button type="button" class="secondary tiny trial-log-open" data-trial-log title="Log: mọi thao tác ở Nháp trial, kèm dữ liệu trước đó">Log</button><button type="button" class="secondary tiny trial-keys-open" data-trial-keys title="Phím tắt (phím ?)" aria-label="Phím tắt">⌨</button>${focusButton()}</div><div class="trial-bulk" role="region" aria-label="Thao tác với dòng đã chọn" hidden></div><div class="trial-area"></div></section></div>`
-    + `<div class="trial-adv-bar"><button type="button" class="secondary" data-trial-adv>🔍 Tìm kiếm nâng cao</button><span class="subtext">Dán nhiều Gmail để tìm cùng lúc trong mọi luồng, thống kê và Mail trial lưu trữ.</span></div>`
+    + advBoxHtml(view)
     + `<section class="card trial-summary" aria-label="Thống kê theo ngày" hidden></section></div>`;
   renderArea(view);
 }
@@ -1437,6 +1435,7 @@ function tick(view) {
     const row = view.rows.find(r => r.id === Number(button.dataset.codeRow)); if (!row?.secret) continue;
     const code = totpCode(keyBytes(view, row.secret), now); button.textContent = codeText(code); button.dataset.copy = JSON.stringify(code);
   }
+  for (const button of view.container.querySelectorAll('[data-adv-secret]')) { const code = totpCode(keyBytes(view, button.dataset.advSecret), now); if (code) { button.textContent = codeText(code); button.dataset.copy = JSON.stringify(code); } }
 }
 function addRows(view, text, source = 'dán') {
   label(`thêm tài khoản (${source})`);
@@ -1814,7 +1813,8 @@ export function mountTrial(container, ctx, flow = '') {
     if (event.target.closest('[data-trial-undo]')) return travel(view, true);
     if (event.target.closest('[data-trial-redo]')) return travel(view, false);
     if (event.target.closest('[data-trial-log]')) return showLog(view);
-    if (event.target.closest('[data-trial-adv]')) return showAdvSearch(view);
+    if (event.target.closest('[data-trial-adv-go]')) return advGo(view);
+    if (event.target.closest('[data-trial-adv-clear]')) return advClear(view);
     if (event.target.closest('[data-trial-keys]')) return showKeys(view);
     if (event.target.closest('[data-trial-select-mode]')) return toggleSweep(view);
     const act = event.target.closest('[data-trial-act]')?.dataset.trialAct;
@@ -1830,6 +1830,7 @@ export function mountTrial(container, ctx, flow = '') {
       if (view.pasteOpen) event.target.querySelector('#trial-paste')?.focus({ preventScroll: true });
       return;
     }
+    if (event.target.classList?.contains('trial-adv-box')) { view.advOpen = event.target.open; if (view.advOpen) event.target.querySelector('#trial-adv-input')?.focus({ preventScroll: true }); return; }
     const day = event.target.closest?.('.trial-day'); if (!day || !view.openDays) return; if (day.open) view.openDays.add(day.dataset.day); else view.openDays.delete(day.dataset.day);
   }, true);
   on(container, 'input', event => {
@@ -1846,7 +1847,7 @@ export function mountTrial(container, ctx, flow = '') {
     if (event.target.id === 'trial-file') { const file = event.target.files?.[0]; event.target.value = ''; addFile(view, file); }
     else if (event.target.classList.contains('trial-note')) { clearTimeout(view.noteTimer); view.noteTimer = 0; const noted = takeNote(event.target); if (noted) label(`ghi chú ${noted.email}`); writeRows(view); renderSummary(view); }
   });
-  on(container, 'keydown', event => { if (event.key === 'Enter' && event.target.classList.contains('trial-note')) event.target.blur(); });
+  on(container, 'keydown', event => { if (event.key === 'Enter' && event.target.classList.contains('trial-note')) event.target.blur(); if (event.key === 'Enter' && (event.ctrlKey || event.metaKey) && event.target.id === 'trial-adv-input') { event.preventDefault(); advGo(view); } });
   on(container, 'dragover', event => { if (event.target.closest('.trial-input') && event.dataTransfer?.types?.includes('Files')) { event.preventDefault(); event.target.closest('.trial-input').classList.add('dragging'); } });
   on(container, 'dragleave', event => { if (!event.relatedTarget || !event.target.closest('.trial-input')?.contains(event.relatedTarget)) container.querySelector('.trial-input')?.classList.remove('dragging'); });
   on(container, 'drop', event => { const zone = event.target.closest('.trial-input'); if (!zone || !event.dataTransfer?.files?.length) return; event.preventDefault(); zone.classList.remove('dragging'); addFile(view, event.dataTransfer.files[0]); });

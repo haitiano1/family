@@ -2075,10 +2075,14 @@ button.secondary.is-busy::before { border-color: rgba(30, 41, 59, .25); border-t
 }
 
 /* 0.74.0 Tìm kiếm nâng cao (Nháp trial): kết quả là bảng giống bảng Nháp trial */
-.trial-adv-bar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 4px 0 12px; }
-#modal:has(.trial-adv) { width: min(1280px, calc(100vw - 32px)); }
+.trial-adv-box { display: block; padding-top: 0; padding-bottom: 0; margin-bottom: 16px; }
+.trial-adv-box > summary { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; padding: 16px 0; cursor: pointer; list-style: none; }
+.trial-adv-box > summary::-webkit-details-marker { display: none; }
+.trial-adv-box > summary::before { content: '›'; display: inline-block; width: 12px; color: #64748b; font-weight: 800; transition: transform .15s; }
+.trial-adv-box[open] > summary::before { transform: rotate(90deg); }
+.trial-adv-box > summary .subtext { margin: 0; font-weight: 400; }
+.trial-adv-box .trial-adv { padding-bottom: 18px; }
 .trial-adv { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; min-width: 0; }
-#modal-fields:has(.trial-adv) { min-width: 0; overflow-x: hidden; }
 .trial-adv textarea { width: 100%; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 13px; resize: vertical; }
 .trial-adv-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .trial-adv-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; padding-top: 8px; border-top: 1px solid var(--border, #e5e7eb); }
@@ -2094,4 +2098,4 @@ button.secondary.is-busy::before { border-color: rgba(30, 41, 59, .25); border-t
 .trial-adv-none td { background: #fff7f7; }
 .trial-adv-none-text { color: #a22d31; font-weight: 600; }
 .trial-adv-where a.badge { text-decoration: none; margin-left: 4px; }
-@media (max-width: 700px) { #modal:has(.trial-adv) { width: calc(100vw - 24px); } .trial-adv-wrap { max-height: 60vh; } .trial-adv-table td.trial-mail { position: sticky; left: 40px; z-index: 1; } }
+@media (max-width: 700px) { .trial-adv-wrap { max-height: 60vh; } .trial-adv-table td.trial-mail { position: sticky; left: 40px; z-index: 1; } }
