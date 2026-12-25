@@ -1066,30 +1066,33 @@ function advSources(view) {
   return list;
 }
 const advLine = row => [row.email, row.password, row.recovery, row.secret, ...(row.extras || [])].map(v => String(v ?? '').replace(/[\t\r\n]+/g, ' ').trim()).join('\t').replace(/\t+$/, '');
-function advStatus(row) {
-  if (row.status === 'done') return `<span class="badge green">✓ Xong${row.status_at ? ' · trial ' + escape(dmyDay(trialDay(row.status_at))) : ''}</span>`;
-  if (row.status === 'error') return `<span class="badge red">✗ Lỗi${row.status_at ? ' · ' + escape(dmyDay(trialDay(row.status_at))) : ''}</span>`;
-  return '<span class="badge">Chưa làm</span>';
-}
-function advCard(view, hit, now) {
-  const { row } = hit, code = row.secret ? totpCode(keyBytes(view, row.secret), now) : '';
-  const field = (label, value, cls = '') => `<div class="trial-adv-field"><span class="trial-adv-label">${label}</span>${copyCell(value, label.toLowerCase(), cls)}</div>`;
-  const where = hit.place === 'Lưu trữ' ? `<a href="#archives">Mail trial lưu trữ</a> · từ luồng «${escape(hit.flowName)}»${row.archived_at ? ' · xóa ' + escape(dmyDay(trialDay(row.archived_at))) : ''}`
-    : `Luồng <a href="#trial/${escape(hit.flow)}">«${escape(hit.flowName)}»</a> · ${hit.place === 'Bảng' ? 'đang trong bảng' : 'chỉ còn ở Thống kê'}`;
-  return `<article class="trial-adv-card"><div class="trial-adv-top">${copyCell(row.email, 'Gmail', ' trial-adv-mail')}<span class="trial-adv-tags">${advStatus(row)}${row.family_id ? ` <a class="badge blue" href="#vault/${Number(row.family_id)}">Đã vào Kho</a>` : ''}</span></div>`
-    + `<p class="subtext trial-adv-where">${where}</p><div class="trial-adv-grid">${field('Mật khẩu', row.password, ' mono')}${row.recovery ? field('Mail khôi phục', row.recovery) : ''}`
-    + (row.secret ? `${field('Khóa 2FA', row.secret, ' mono')}<div class="trial-adv-field"><span class="trial-adv-label">Mã 2FA</span>${code ? `<button type="button" class="trial-code trial-adv-code" data-action="copy-info" data-copy="${escape(JSON.stringify(code))}" data-copy-label="mã 2FA" data-adv-secret="${escape(row.secret)}">${codeText(code)}</button>` : '<span class="trial-empty">—</span>'}</div>` : '')
-    + (row.extras || []).filter(Boolean).map((x, i) => field('Thông tin ' + (i + 1), x)).join('') + (row.note ? field('Ghi chú', row.note) : '') + `</div></article>`;
+// The results look like the sheet above (0.74.0): one row per account, in the order pasted; a mail not found is a red row.
+function advTable(view, wanted, byMail, now) {
+  const hits = wanted.flatMap(e => byMail.get(e) || [{ missing: e }]), found = hits.filter(h => !h.missing);
+  const cols = { recovery: found.some(h => h.row.recovery), secret: found.some(h => h.row.secret), extras: Math.max(0, ...found.map(h => (h.row.extras || []).filter(Boolean).length ? h.row.extras.length : 0)) };
+  const span = 6 + (cols.recovery ? 1 : 0) + (cols.secret ? 2 : 0) + cols.extras;
+  const head = `<tr><th class="trial-num">#</th><th>GMAIL</th><th>MẬT KHẨU</th>${cols.recovery ? '<th>MAIL KHÔI PHỤC</th>' : ''}${cols.secret ? '<th>KHÓA 2FA</th><th>MÃ 2FA</th>' : ''}${Array.from({ length: cols.extras }, (_, i) => `<th>THÔNG TIN ${i + 1}</th>`).join('')}<th>XONG / LỖI</th><th>TRIAL</th><th>GHI CHÚ</th><th>Ở ĐÂU</th></tr>`;
+  const body = hits.map((h, i) => {
+    if (h.missing) return `<tr class="trial-adv-none"><td class="trial-num">${i + 1}</td><td class="trial-mail">${copyCell(h.missing, 'Gmail')}</td><td colspan="${span}"><span class="trial-adv-none-text">Không thấy trong Nháp trial</span></td></tr>`;
+    const { row } = h, code = row.secret ? totpCode(keyBytes(view, row.secret), now) : '', issue = row.secret ? keyIssue(view, row.secret) : '';
+    const where = h.place === 'Lưu trữ' ? `<a href="#archives">Lưu trữ</a> <span class="subtext">(${escape(h.flowName)})</span>` : `<a href="#trial/${escape(h.flow)}">${escape(h.flowName)}</a>${h.place === 'Thống kê' ? ' <span class="subtext">· Thống kê</span>' : ''}`;
+    const status = row.status === 'done' ? '<span class="trial-adv-st is-done">✓ Xong</span>' : row.status === 'error' ? '<span class="trial-adv-st is-error">✗ Lỗi</span>' : '<span class="subtext">Chưa làm</span>';
+    return `<tr${row.status ? ` class="is-${row.status}"` : ''}><td class="trial-num">${i + 1}</td><td class="trial-mail">${copyCell(row.email, 'Gmail')}</td><td class="trial-pass">${copyCell(row.password, 'mật khẩu', ' mono')}</td>`
+      + (cols.recovery ? `<td>${copyCell(row.recovery, 'mail khôi phục')}</td>` : '')
+      + (cols.secret ? `<td class="trial-key${issue ? ' is-bad' : ''}">${copyCell(row.secret, 'khóa 2FA', ' mono', row.secret ? keyShown(row.secret) : '')}</td><td>${code ? `<button type="button" class="trial-code" data-action="copy-info" data-copy="${escape(JSON.stringify(code))}" data-copy-label="mã 2FA" data-adv-secret="${escape(row.secret)}">${codeText(code)}</button>` : '<span class="trial-empty">—</span>'}</td>` : '')
+      + Array.from({ length: cols.extras }, (_, k) => `<td>${copyCell((row.extras || [])[k] || '', 'thông tin')}</td>`).join('')
+      + `<td>${status}</td><td class="trial-ngay">${trialDayHtml(row)}</td><td class="trial-adv-note">${copyCell(row.note, 'ghi chú')}</td><td class="trial-adv-where">${where}${row.family_id ? ` <a class="badge blue" href="#vault/${Number(row.family_id)}">Đã vào Kho</a>` : ''}</td></tr>`;
+  }).join('');
+  return `<div class="trial-adv-wrap"><table class="trial-grid trial-adv-table"><thead>${head}</thead><tbody>${body}</tbody></table></div>`;
 }
 function advResults(view, text) {
   const wanted = advEmails(text); if (!wanted.length) return '<p class="subtext">Chưa thấy Gmail nào trong ô. Mỗi dòng một mail (dán nguyên dòng cũng được).</p>';
-  const sources = advSources(view), byMail = new Map(); for (const s of sources) { const k = s.row.email.toLowerCase(); if (!byMail.has(k)) byMail.set(k, []); byMail.get(k).push(s); }
-  const found = wanted.filter(e => byMail.has(e)), missing = wanted.filter(e => !byMail.has(e)), now = Date.now();
-  const hits = found.flatMap(e => byMail.get(e)), lines = found.map(e => advLine(byMail.get(e)[0].row)).join('\n');
+  const byMail = new Map(); for (const s of advSources(view)) { const k = s.row.email.toLowerCase(); if (!byMail.has(k)) byMail.set(k, []); byMail.get(k).push(s); }
+  const found = wanted.filter(e => byMail.has(e)), missing = wanted.filter(e => !byMail.has(e));
+  const lines = found.map(e => advLine(byMail.get(e)[0].row)).join('\n');
   const copy = (value, label, text) => value ? `<button type="button" class="secondary tiny" data-action="copy-info" data-copy="${escape(JSON.stringify(value))}" data-copy-label="${escape(label)}">${text}</button>` : '';
   return `<div class="trial-adv-head"><span>Tìm <b>${wanted.length}</b> mail: thấy <b class="trial-n-done">${found.length}</b>${missing.length ? ` · không thấy <b class="trial-n-error">${missing.length}</b>` : ''}</span><span class="row-actions">${copy(lines, found.length + ' dòng', 'Copy cả dòng')}${copy(found.join('\n'), found.length + ' Gmail', 'Copy Gmail thấy')}${copy(missing.join('\n'), missing.length + ' Gmail', 'Copy Gmail không thấy')}</span></div>`
-    + (missing.length ? `<details class="trial-adv-missing"><summary>Không thấy ${missing.length} mail</summary><p class="mono">${missing.map(escape).join('<br>')}</p></details>` : '')
-    + `<div class="trial-adv-list">${hits.map(h => advCard(view, h, now)).join('')}</div>`;
+    + advTable(view, wanted, byMail, Date.now());
 }
 let advText = '';
 function showAdvSearch(view) {

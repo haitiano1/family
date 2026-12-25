@@ -2,8 +2,8 @@
 
 - Ngay trên **Thống kê theo ngày** có nút **🔍 Tìm kiếm nâng cao**. Bấm vào mở cửa sổ: dán danh sách Gmail (mỗi dòng một mail, dán nguyên dòng tài khoản cũng được, tối đa 500), bấm **Tìm kiếm** hoặc Ctrl + Enter.
 - Tìm cùng lúc trong **mọi luồng** (cả dòng đang trong bảng lẫn dòng chỉ còn ở Thống kê) và **Mail trial lưu trữ**. Không phân biệt chữ hoa, chữ thường.
-- Mỗi mail thấy được hiện đủ thông tin: Gmail, mật khẩu, mail khôi phục, khóa 2FA, **mã 2FA chạy theo thời gian thực**, thông tin thêm, ghi chú, trạng thái (✓ Xong kèm ngày trial / ✗ Lỗi / Chưa làm), đang ở luồng nào, có «Đã vào Kho» không. Bấm vào ô nào là copy ô đó; bấm tên luồng để mở luồng.
-- Đầu kết quả: «Tìm N mail: thấy X · không thấy Y», nút **Copy cả dòng** (mỗi mail một dòng, cách bằng tab, dán Google Sheets đúng cột), **Copy Gmail thấy**, **Copy Gmail không thấy**, và danh sách mail không thấy.
+- Kết quả hiện thành **bảng giống bảng Nháp trial**, theo đúng thứ tự đã dán: Gmail, mật khẩu, mail khôi phục, khóa 2FA, **mã 2FA chạy theo thời gian thực**, thông tin thêm, Xong / Lỗi, ngày TRIAL, ghi chú, Ở ĐÂU (luồng nào, «· Thống kê» nếu chỉ còn ở thống kê, «Lưu trữ», «Đã vào Kho»). Dòng ✓ nền xanh, ✗ nền đỏ như bảng chính; mail không thấy là dòng đỏ «Không thấy trong Nháp trial». Bấm ô nào là copy ô đó; bấm tên luồng để mở luồng.
+- Đầu kết quả: «Tìm N mail: thấy X · không thấy Y», nút **Copy cả dòng** (mỗi mail một dòng, cách bằng tab, dán Google Sheets đúng cột), **Copy Gmail thấy**, **Copy Gmail không thấy**. Trên điện thoại bảng vuốt ngang, cột Gmail đứng yên.
 - Danh sách đã dán được giữ lại khi đóng, mở lại là thấy kết quả cũ.
 
 Dùng Cập nhật một chạm. Không đổi cấu trúc dữ liệu.
