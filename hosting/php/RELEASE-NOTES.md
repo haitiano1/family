@@ -1,3 +1,13 @@
+**Nháp trial: cột TRIAL (ngày ✓).**
+
+- Bảng Nháp trial có thêm cột **TRIAL** ngay sau Xong/Lỗi, hiện ngày bạn bấm ✓ (ví dụ «23/12»). Dòng chưa ✓ hoặc ✗ thì để trống; bỏ ✓ thì ngày mất.
+- Cột này **chỉ để xem**: bấm vào không copy, và mọi kiểu copy (bấm ô, phím C, Ctrl+C dòng đã chọn, Copy cả dòng, Copy Gmail, thống kê theo ngày, mốc) vẫn chép đúng như cũ, không dính ngày.
+- Cột kéo rộng / hẹp được như các cột khác. Trên điện thoại, ngày hiện thành nhãn «Trial 23/12» dưới nút ✓.
+
+Dùng Cập nhật một chạm. Không đổi cấu trúc dữ liệu.
+
+---
+
 **Nháp trial — Mốc: Copy cả dòng / Copy Gmail.**
 
 - Dòng mốc có thêm 2 nút cạnh bộ đếm: **Copy cả dòng** và **Copy Gmail**.
