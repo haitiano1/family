@@ -1,3 +1,9 @@
+# 0.76.0 — Sao lưu tự động qua Telegram, Dọn thống kê cũ, đồng bộ nhẹ hơn
+
+Dùng **Cập nhật một chạm**. Không đổi cấu trúc dữ liệu (cài đặt sao lưu nằm trong bảng cài đặt sẵn có). Đổi `public_html/api.php`, `app.js`, `trial.js`, `style.css`, `family-private/core.php`, `business.php`, `lookup.php`, `cron.php`. Sau khi cập nhật, tải lại trang.
+
+Muốn sao lưu gửi đúng giờ kể cả khi không ai mở web: hPanel → Cron Jobs → thêm lệnh chạy mỗi giờ `php …/family-private/cron.php` (đường dẫn đầy đủ hiện trong hộp Cài sao lưu tự động). Không thêm cũng được: file vẫn gửi mỗi ngày khi có người mở web sau giờ đã chọn.
+
 # 0.75.1 — Sửa Toàn màn hình ngang trên điện thoại
 
 Dùng **Cập nhật một chạm**. Không đổi cấu trúc dữ liệu. Chỉ đổi `public_html/trial.js`, `style.css`. Sau khi cập nhật, tải lại trang.

@@ -1,4 +1,5 @@
 import http from 'node:http';
+import { createHash } from 'node:crypto';
 import { initDatabase } from './database.js';
 import { readFileSync, createReadStream } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -19,6 +20,7 @@ import { initTransfers } from './transfer.js';
 import { initVault } from './vault.js';
 import { hosting } from './hosting.js';
 import { customerBackup, restoreCustomers } from './backup.js';
+import { isSealedBackup, openBackup } from './backup-crypto.js';
 import { initLookup } from './lookup.js';
 
 const root = path.dirname(fileURLToPath(import.meta.url));
@@ -39,7 +41,7 @@ const issues=initIssues(db,{fail,text,email,log,familyStatus:(familyId,event)=>l
 const transferMember=initTransfers(db,{fail,email,log});
 const vaultRoute=initVault(db,{fail,email,text,calendarDate,service,commonPassword:process.env.ACCESS_PASSWORD||'',secure:access.enabled,switchFamily:(...args)=>lookup.switchFamily(...args)});
 const archive = initArchive(db, { fail,log,today });
-const lookup=initLookup(db,{fail,email,text,calendarDate,log,mediaDir:path.join(dir,'media'),replaceManager:(...args)=>issues.replaceManager(...args),requireNoOpenIssue:(...args)=>issues.requireNoOpenIssue(...args)});
+const lookup=initLookup(db,{fail,email,text,calendarDate,log,mediaDir:path.join(dir,'media'),replaceManager:(...args)=>issues.replaceManager(...args),requireNoOpenIssue:(...args)=>issues.requireNoOpenIssue(...args),backupData:()=>customerBackup(db)});
 await withAudit(db,'Tự động lưu trữ',()=>archive.sweep(),'Hệ thống');
 let requestQueue=Promise.resolve();
 const housekeeper = setInterval(() => { requestQueue=requestQueue.then(()=>withAudit(db,'Tự động lưu trữ',()=>archive.sweep(),'Hệ thống')).catch(()=>console.error('Archive sweep failed. Retry on the next interval.')); },60000); housekeeper.unref();
@@ -92,6 +94,12 @@ async function lookupRequest(req,res,url){
   if(req.method==='POST'&&route==='/api/lookup/problem')return send(res,200,lookup.customerProblem(address,await body(req),(process.env.PUBLIC_ORIGIN||process.env.RENDER_EXTERNAL_URL||(req.headers.host?'http://'+req.headers.host:'')).replace(/\/$/,'')));
   fail('Không tìm thấy.',404);
 }
+// Đồng bộ nhẹ (0.76.0): the page asks for the state every 10 seconds with the tag of what it has; nothing changed, the
+// answer is an empty 304 (no download, no redraw).
+function sendState(req,res,value){const text=JSON.stringify(value),tag='"'+createHash('sha1').update(text).digest('base64url')+'"';
+  const core=v=>String(v||'').trim().replace(/^W\//,'').replace(/^"|"$/g,'').replace(/-(gzip|br|deflate)$/,'');
+  if(core(req.headers['if-none-match'])===core(tag)){res.writeHead(304,{ETag:tag,'Cache-Control':'no-store'});return res.end();}
+  res.writeHead(200,{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store',ETag:tag});res.end(text);}
 function send(res, status, value) { if(res.famCapture){res.famPending={status,value};return;}  res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' }); res.end(JSON.stringify(value)); }
 async function handle(req, res) {
   try {
@@ -152,6 +160,8 @@ async function handle(req, res) {
     if(req.method==='PATCH'&&/^\/api\/customer-reports\/\d+$/.test(url.pathname))return send(res,200,lookup.handleReport(Number(url.pathname.split('/')[3]),await body(req)));
     if(req.method==='POST'&&url.pathname==='/api/telegram')return send(res,200,await lookup.connectTelegram(await body(req)));
     if(req.method==='POST'&&url.pathname==='/api/telegram/test')return send(res,200,await lookup.testTelegram());
+    if(req.method==='POST'&&url.pathname==='/api/backup-auto')return send(res,200,lookup.saveBackupAuto(await body(req)));
+    if(req.method==='POST'&&url.pathname==='/api/backup-auto/send')return send(res,200,await lookup.sendBackup(true));
     if(req.method==='DELETE'&&url.pathname==='/api/telegram')return send(res,200,lookup.disconnectTelegram());
     if(req.method==='POST'&&url.pathname==='/api/todos')return send(res,201,lookup.saveTodo(null,await body(req)));
     // Family cần xử lý: Hold, Bỏ hold, Gia hạn, Đổi Family.
@@ -176,7 +186,7 @@ async function handle(req, res) {
       res.setHeader('Content-Disposition',`attachment; filename="family-backup-${today()}.json"`);
       return send(res,200,customerBackup(db));
     }
-    if (req.method==='POST' && url.pathname==='/api/restore') return send(res,200,restoreCustomers(db,await body(req,32000000),fail));
+    if (req.method==='POST' && url.pathname==='/api/restore') {let data=await body(req,32000000);if(isSealedBackup(data))data=openBackup(data,data.password,fail);return send(res,200,restoreCustomers(db,data,fail));}
     if (['POST','PATCH'].includes(req.method) && /^\/api\/other-products(?:\/\d+)?$/.test(url.pathname)) {
       const id=req.method === 'PATCH' ? Number(url.pathname.split('/').pop()) : null;
       if (req.method === 'POST' && url.pathname !== '/api/other-products') fail('Không tìm thấy.',404);
@@ -326,8 +336,11 @@ const server=http.createServer(async(req,res)=>{
     const audited=path==='/api/state'||(!['GET','HEAD'].includes(req.method)&&path.startsWith('/api/')&&!path.startsWith('/api/access')&&!path.startsWith('/api/vault/')&&!path.startsWith('/api/media')&&!['/api/lookup/verify','/api/lookup/logout'].includes(path));
     if(!audited)return handle(req,res);
     beginAudit(db,auditAction(req.method,path),path==='/api/state'?'Hệ thống':path.startsWith('/api/lookup/')?'Khách tra cứu':'Cá nhân');res.famCapture=true;
-    try{await handle(req,res);const pending=res.famPending;if(!pending)throw Error('Missing response');if(pending.status>=400)cancelAudit(db);else finishAudit(db);res.famCapture=false;send(res,pending.status,pending.value);}
+    try{await handle(req,res);const pending=res.famPending;if(!pending)throw Error('Missing response');if(pending.status>=400)cancelAudit(db);else finishAudit(db);res.famCapture=false;if(path==='/api/state'&&pending.status===200)sendState(req,res,pending.value);else send(res,pending.status,pending.value);}
     catch(error){try{cancelAudit(db);}catch{}res.famCapture=false;send(res,500,{error:'Không thể lưu thao tác và nhật ký. Dữ liệu chưa thay đổi.'});}
   }).catch(()=>{if(!res.writableEnded)send(res,500,{error:'Lỗi hệ thống.'});});
 });
 server.listen(Number(process.env.PORT || 3000), process.env.HOST || '127.0.0.1', () => console.log(`Fam Manager started on port ${server.address().port}`));
+// Sao lưu tự động qua Telegram (0.76.0): looked at every 5 minutes, sent once a day after the hour chosen.
+const backupTickMs=Number(process.env.FAMILY_BACKUP_TICK_MS)||300000;
+setTimeout(()=>lookup.backupTick(),Math.min(60000,backupTickMs)).unref();setInterval(()=>lookup.backupTick(),backupTickMs).unref();

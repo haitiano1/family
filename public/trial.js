@@ -323,6 +323,9 @@ function travel(view, back) {
 // before: accounts added, removed (whole, with Thêm lại) and changed (old → new). The writes of one click are one
 // entry, like Hoàn tác; undo and redo are entries too. Changes from other devices show in their own Log entries.
 let logStep = null, logLabel = '';
+// Dọn thống kê cũ (0.76.0): thousands of rows leave at once; the Log keeps one line for them, not every row (they are in
+// the .txt file downloaded just before).
+const logSummary = new Map();
 const copyOf = value => value == null ? null : JSON.parse(JSON.stringify(value));
 function logTrack(name) {
   if (name === TRIAL_LOG || name === TRIAL_LOG_OLD || trialStatus() !== 'ready') return;
@@ -338,6 +341,7 @@ function closeLog() {
     const after = trialDoc(name);
     if (name.startsWith('flow:')) {
       const key = name.slice(5); if (quietFlow(key)) continue;
+      if (logSummary.has(name)) { notes.push(logSummary.get(name)); continue; }
       const diff = trialLogDiff(before?.rows, after?.rows);
       if (diff.added.length || diff.removed.length || diff.changed.length) parts.push({ flow: key, flow_name: names[key]?.name || before?.name || key, ...diff });
     } else if (name === 'flows') {
@@ -353,6 +357,7 @@ function closeLog() {
       if (gone.length) parts.push({ flow: 'archive', flow_name: 'Mail trial lưu trữ', added: [], removed: gone.map(r => ({ ...trialRows([{ ...r, id: r.aid }])[0], id: r.aid })), changed: [] });
     }
   }
+  logSummary.clear();
   if (!parts.length && !notes.length) return;
   const entry = { id: Date.now() * 1000 + Math.floor(Math.random() * 1000), at: new Date().toISOString(), label: text === 'thay đổi' && notes.length ? notes.join('; ') : text, parts, notes: text === 'thay đổi' ? [] : notes };
   let recent = [...(trialDoc(TRIAL_LOG)?.entries || []), entry];
@@ -1144,7 +1149,7 @@ function summaryHtml(view) {
   const days = trialDays(view.rows), sheet = counts(sheetRows(view)), today = trialDay(Date.now());
   const done = days.reduce((n, d) => n + d.rows.filter(r => r.status === 'done').length, 0), error = days.reduce((n, d) => n + d.rows.filter(r => r.status === 'error').length, 0);
   if (!view.openDays) view.openDays = new Set(days.length ? [days[0].key] : []);
-  const head = `<div class="trial-summary-head"><h2>Thống kê theo ngày</h2><span class="subtext">${days.length ? `Tổng <b>${done}</b> xong · <b>${error}</b> lỗi trong ${days.length} ngày` : 'Đánh dấu ✓ hoặc ✗ trong bảng là tài khoản vào thống kê của ngày hôm đó.'}</span></div>`
+  const head = `<div class="trial-summary-head"><h2>Thống kê theo ngày</h2><span class="trial-cap-line subtext">${capLine(view)}<button type="button" class="secondary tiny" data-trial-clean>🧹 Dọn thống kê cũ</button></span><span class="subtext">${days.length ? `Tổng <b>${done}</b> xong · <b>${error}</b> lỗi trong ${days.length} ngày` : 'Đánh dấu ✓ hoặc ✗ trong bảng là tài khoản vào thống kê của ngày hôm đó.'}</span></div>`
     + (sheet.all ? `<div class="trial-progress-line"><span class="subtext">Bảng hiện tại: đã làm <b>${sheet.done + sheet.error}/${sheet.all}</b>${sheet.todo ? ` · còn ${sheet.todo} chưa làm` : ''}</span><progress class="trial-progress" max="${sheet.all}" value="${sheet.done + sheet.error}" aria-label="Đã làm ${sheet.done + sheet.error} trên ${sheet.all}"></progress></div>` : '');
   const list = days.map(day => {
     const c = counts(day.rows);
@@ -1406,6 +1411,7 @@ function renderArea(view) {
   view.container.querySelector('.trial-grid')?.trialWatch?.disconnect();
   view.container.querySelector('.trial-area').innerHTML = areaHtml(view, now);
   applyWidths(view); historyButtons();
+  const capSlot = view.container.querySelector('.trial-cap-slot'); if (capSlot) capSlot.innerHTML = capHtml(view);
   view.step = Math.floor(now / 1000 / PERIOD);
   syncPicks(view);
   const sheet = view.container.querySelector('.trial-sheet'); if (sheet) { sheet.scrollLeft = left; sheet.scrollTop = top; }
@@ -1442,7 +1448,7 @@ function render(view) {
     + `<div class="trial-work"><details class="card trial-input"${view.pasteOpen ? ' open' : ''}><summary><span class="trial-input-title">Dán danh sách</span><span class="subtext">${pasteHint(view.pasteOpen)}</span></summary>`
     + `<div class="trial-input-body"><p class="subtext">Mỗi dòng một tài khoản; cột cách nhau bằng khoảng trắng, tab, | hoặc ;</p><textarea id="trial-paste" rows="3" spellcheck="false" autocomplete="off" aria-label="Dán danh sách tài khoản" placeholder="Dán vào đây, xem trước rồi bấm Thêm, ví dụ:&#10;abc@gmail.com matkhau123 ggrk d3av cynm 5y7c jo4r fojw ppnn ieun&#10;abc@gmail.com|matkhau123|khoiphuc@gmail.com|GGRKD3AVCYNM5Y7CJO4RFOJWPPNNIEUN"></textarea>`
     + `<div class="trial-input-foot"><button type="button" class="secondary tiny" data-trial-act="add">Thêm chữ đã gõ vào bảng</button><span class="subtext">Có thể kéo thả file .txt vào đây. Gmail đã có trong bảng hoặc thống kê sẽ được bỏ qua. Dữ liệu lưu mã hóa trên máy chủ: máy tính và điện thoại thấy giống nhau, có trong Sao lưu.</span></div></div></details>`
-    + `<section class="card trial-board"><div class="trial-bar"><strong class="trial-focus-name">${escape(trialFlows()[view.flow].name)}</strong><div class="trial-filters" role="group" aria-label="Lọc theo trạng thái"></div><button type="button" class="secondary tiny trial-select-mode" data-trial-select-mode aria-pressed="${sweepMode()}" title="Truyền thống: tích ô vuông từng dòng (Shift để chọn liền). Quét chuột: giữ chuột trên một dòng rồi kéo lên, xuống để chọn nhiều dòng (Ctrl khi kéo để chọn thêm).">Chế độ chọn: ${sweepMode() ? 'Quét chuột' : 'Truyền thống'}</button><span class="trial-count subtext"></span><input id="trial-search" type="search" placeholder="Tìm Gmail, ghi chú…" autocomplete="off" value="${escape(view.search)}" aria-label="Tìm trong bảng"><button type="button" class="icon-button trial-history" data-trial-undo aria-label="Hoàn tác" disabled>↶</button><button type="button" class="icon-button trial-history" data-trial-redo aria-label="Làm lại" disabled>↷</button><button type="button" class="secondary tiny trial-log-open" data-trial-log title="Log: mọi thao tác ở Nháp trial, kèm dữ liệu trước đó">Log</button><button type="button" class="secondary tiny trial-keys-open" data-trial-keys title="Phím tắt (phím ?)" aria-label="Phím tắt">⌨</button>${focusButton()}</div><div class="trial-bulk" role="region" aria-label="Thao tác với dòng đã chọn" hidden></div><div class="trial-area"></div></section></div>`
+    + `<div class="trial-cap-slot"></div><section class="card trial-board"><div class="trial-bar"><strong class="trial-focus-name">${escape(trialFlows()[view.flow].name)}</strong><div class="trial-filters" role="group" aria-label="Lọc theo trạng thái"></div><button type="button" class="secondary tiny trial-select-mode" data-trial-select-mode aria-pressed="${sweepMode()}" title="Truyền thống: tích ô vuông từng dòng (Shift để chọn liền). Quét chuột: giữ chuột trên một dòng rồi kéo lên, xuống để chọn nhiều dòng (Ctrl khi kéo để chọn thêm).">Chế độ chọn: ${sweepMode() ? 'Quét chuột' : 'Truyền thống'}</button><span class="trial-count subtext"></span><input id="trial-search" type="search" placeholder="Tìm Gmail, ghi chú…" autocomplete="off" value="${escape(view.search)}" aria-label="Tìm trong bảng"><button type="button" class="icon-button trial-history" data-trial-undo aria-label="Hoàn tác" disabled>↶</button><button type="button" class="icon-button trial-history" data-trial-redo aria-label="Làm lại" disabled>↷</button><button type="button" class="secondary tiny trial-log-open" data-trial-log title="Log: mọi thao tác ở Nháp trial, kèm dữ liệu trước đó">Log</button><button type="button" class="secondary tiny trial-keys-open" data-trial-keys title="Phím tắt (phím ?)" aria-label="Phím tắt">⌨</button>${focusButton()}</div><div class="trial-bulk" role="region" aria-label="Thao tác với dòng đã chọn" hidden></div><div class="trial-area"></div></section></div>`
     + advBoxHtml(view)
     + `<section class="card trial-summary" aria-label="Thống kê theo ngày" hidden></section></div>`;
   renderArea(view);
@@ -1477,7 +1483,7 @@ function addRows(view, text, source = 'dán') {
   if (added.length) { view.filter = 'all'; view.search = ''; const search = view.container.querySelector('#trial-search'); if (search) search.value = ''; }
   renderArea(view);
   const has = key => added.filter(r => r[key]).length, found = [['mật khẩu', has('password')], ['mail khôi phục', has('recovery')], ['2FA', has('secret')]].filter(([, n]) => n).map(([label, n]) => `${n} có ${label}`);
-  const notes = [duplicate && `bỏ qua ${duplicate} Gmail đã có`, skipped && `${skipped} dòng không có Gmail`, over && `${over} dòng vượt giới hạn ${TRIAL_MAX_ROWS} tài khoản`].filter(Boolean);
+  const notes = [duplicate && `bỏ qua ${duplicate} Gmail đã có`, skipped && `${skipped} dòng không có Gmail`, over && `${over} dòng vượt giới hạn ${num(TRIAL_MAX_ROWS)} dòng của luồng (bấm 🧹 Dọn thống kê cũ ở Thống kê)`].filter(Boolean);
   const tail = notes.join(' · ');
   view.ctx.toast(`${added.length ? `Đã thêm ${added.length} tài khoản${found.length ? ` (${found.join(', ')})` : ''}.` : 'Không thêm tài khoản mới.'}${tail ? ' ' + tail[0].toUpperCase() + tail.slice(1) + '.' : ''}`, 8000);
   if (added.length) {
@@ -1531,12 +1537,61 @@ async function addFile(view, file) {
 // Everything, sheet and statistics, with status, day and note: a backup to keep or open in Google Sheets.
 function exportRows(view) {
   if (!view.rows.length) { view.ctx.toast('Chưa có dữ liệu.'); return; }
-  const cols = columnsOf(view.rows), clean = v => String(v ?? '').replace(/[\t\r\n]+/g, ' ');
+  downloadRows(view.rows, `nhap-trial-${trialSlug(trialFlowName(view.flow)) || view.flow}-${trialDay(Date.now())}.txt`);
+}
+// Tải .txt: one account per line, tab between columns (Google Sheets fills the right cells; pasting back into Nháp trial
+// works too: the heading line has no Gmail and is skipped).
+function downloadRows(rows, name) {
+  const cols = columnsOf(rows), clean = v => String(v ?? '').replace(/[\t\r\n]+/g, ' ');
   const head = ['Gmail', 'Mật khẩu', 'Mail khôi phục', 'Khóa 2FA', ...Array.from({ length: cols.extras }, (_, i) => `Khác ${i + 1}`), 'Trạng thái', 'Ngày làm', 'Ghi chú'];
-  const lines = view.rows.map(r => [r.email, r.password, r.recovery, r.secret, ...Array.from({ length: cols.extras }, (_, i) => r.extras[i] || ''), statusText[r.status], r.status ? trialDay(r.status_at).split('-').reverse().join('/') : '', r.note].map(clean).join('\t'));
-  const url = URL.createObjectURL(new Blob(['﻿' + [head.join('\t'), ...lines].join('\r\n') + '\r\n'], { type: 'text/plain;charset=utf-8' }));
-  const link = document.createElement('a'); link.href = url; link.download = `nhap-trial-${trialSlug(trialFlowName(view.flow)) || view.flow}-${trialDay(Date.now())}.txt`;
+  const lines = rows.map(r => [r.email, r.password, r.recovery, r.secret, ...Array.from({ length: cols.extras }, (_, i) => r.extras[i] || ''), statusText[r.status], r.status ? trialDay(r.status_at).split('-').reverse().join('/') : '', r.note].map(clean).join('\t'));
+  const url = URL.createObjectURL(new Blob(['\ufeff' + [head.join('\t'), ...lines].join('\r\n') + '\r\n'], { type: 'text/plain;charset=utf-8' }));
+  const link = document.createElement('a'); link.href = url; link.download = name;
   document.body.append(link); link.click(); link.remove(); setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+// ---------- Giới hạn dòng và Dọn thống kê cũ (0.76.0) ----------
+// A flow holds TRIAL_MAX_ROWS rows, the sheet and Thống kê together. The count shows in Thống kê; from 80% a notice shows
+// above the sheet. Dọn thống kê cũ takes away the statistics older than the days kept (only rows already off the
+// sheet), after downloading them as .txt. They are deleted for good, not put in Mail trial lưu trữ (thousands there
+// would push its oldest mail out). Ctrl+Z brings them back while the page is open.
+const CAP_WARN = 0.8, CLEAN_DAYS = [7, 14, 30, 60, 90], DAY_MS = 864e5;
+const num = n => Number(n).toLocaleString('vi-VN');
+const cleanCut = days => trialDay(Date.now() - (days - 1) * DAY_MS);
+const cleanable = (view, days) => { const cut = cleanCut(days); return view.rows.filter(r => r.hidden && r.status && r.status_at && trialDay(r.status_at) < cut); };
+const capLine = view => `Luồng đang giữ <b>${num(view.rows.length)}/${num(TRIAL_MAX_ROWS)}</b> dòng (bảng + thống kê)`;
+function capHtml(view) {
+  const n = view.rows.length; if (n < TRIAL_MAX_ROWS * CAP_WARN) return '';
+  const full = n >= TRIAL_MAX_ROWS;
+  return `<div class="trial-cap${full ? ' is-full' : ''}" role="status"><span>${full ? '⛔ Luồng đã đầy' : '⚠ Luồng sắp đầy'}: <b>${num(n)}/${num(TRIAL_MAX_ROWS)}</b> dòng (bảng + thống kê). ${full ? 'Mail dán thêm sẽ bị bỏ qua.' : `Tới ${num(TRIAL_MAX_ROWS)} dòng thì không dán thêm được nữa.`}</span><button type="button" class="secondary tiny" data-trial-clean>🧹 Dọn thống kê cũ</button></div>`;
+}
+function cleanPreview(view, days) {
+  const rows = cleanable(view, days), onSheet = view.rows.filter(r => !r.hidden && r.status).length;
+  const done = rows.filter(r => r.status === 'done').length, error = rows.length - done, dayKeys = rows.map(r => trialDay(r.status_at)).sort();
+  const sheetNote = onSheet ? `<p class="subtext">${num(onSheet)} dòng ✓/✗ vẫn còn trong bảng nên không bị dọn (bấm <b>Xóa nháp</b> để đưa chúng ra khỏi bảng, chúng vẫn ở Thống kê).</p>` : '';
+  if (!rows.length) return `<p>Không có thống kê nào cũ hơn ${days} ngày đã rời bảng. ${capLine(view)}.</p>${sheetNote}`;
+  return `<p>Sẽ dọn <b>${num(rows.length)}</b> dòng thống kê (✓ ${num(done)} · ✗ ${num(error)}), ngày ${escape(dateText(dayKeys[0]))} → ${escape(dateText(dayKeys.at(-1)))}. Sau khi dọn luồng còn <b>${num(view.rows.length - rows.length)}/${num(TRIAL_MAX_ROWS)}</b> dòng.</p>${sheetNote}`;
+}
+function cleanStats(view) {
+  const options = CLEAN_DAYS.map(d => `<option value="${d}"${d === 30 ? ' selected' : ''}>Giữ ${d} ngày gần nhất</option>`).join('');
+  view.ctx.modal('Dọn thống kê cũ', `<p class="subtext">${capLine(view)}. Chỉ dọn các dòng ✓/✗ đã rời bảng (chỉ còn ở Thống kê) và cũ hơn số ngày giữ lại.</p>`
+    + `<label for="trial-clean-days">Giữ lại thống kê</label><select id="trial-clean-days" name="days" data-trial-clean-days>${options}</select>`
+    + `<div class="trial-clean-preview" aria-live="polite">${cleanPreview(view, 30)}</div>`
+    + `<p class="trial-clean-warn">Trước khi dọn, web <b>tự tải file .txt</b> chứa đủ các dòng này (Gmail, mật khẩu, mail khôi phục, 2FA, trạng thái, ngày, ghi chú). Các dòng bị <b>xóa hẳn</b>, không vào Mail trial lưu trữ; dán lại các Gmail này sẽ không còn bị báo «đã có», Tìm kiếm nâng cao cũng không thấy nữa (tra trong file đã tải). Lỡ tay: bấm ↶ Hoàn tác ngay khi trang còn mở.</p>`,
+    async data => {
+      const days = Number(data.days); if (!CLEAN_DAYS.includes(days)) throw Error('Chọn số ngày giữ lại.');
+      // The rows as they are now (another device may have changed them while the dialog was open).
+      const rows = cleanable(view, days); if (!rows.length) throw Error(`Không có thống kê nào cũ hơn ${days} ngày để dọn.`);
+      const name = trialFlowName(view.flow), file = `don-thong-ke-${trialSlug(name) || view.flow}-${trialDay(Date.now())}.txt`;
+      downloadRows([...rows].sort((a, b) => a.status_at.localeCompare(b.status_at) || a.id - b.id), file);
+      const before = dateText(cleanCut(days)), drop = new Set(rows.map(r => r.id));
+      label(`dọn ${num(rows.length)} dòng thống kê trước ${before}`);
+      logSummary.set(trialFlowDoc(view.flow), `Luồng «${name}»: xóa hẳn ${num(rows.length)} dòng thống kê trước ${before} (đã tải file ${file}).`);
+      carryMarks(view, drop); view.rows = view.rows.filter(r => !drop.has(r.id)); view.selected.clear();
+      if (!writeRows(view)) return; renderArea(view);
+      view.ctx.toast(`Đã dọn ${num(rows.length)} dòng thống kê cũ (đã tải ${file}). Luồng còn ${num(view.rows.length)}/${num(TRIAL_MAX_ROWS)} dòng.`, 7000);
+    }, 'Tải file và dọn');
+  const select = document.querySelector('#modal-fields [data-trial-clean-days]'), preview = document.querySelector('#modal-fields .trial-clean-preview');
+  select?.addEventListener('change', () => { if (preview) preview.innerHTML = cleanPreview(view, Number(select.value)); });
 }
 // Giờ ✓ (0.71.1): in flow Bên tôi, ✓ on a row with no note writes the time of the ✓ (13h50); taking the ✓ off again
 // clears it while the note is still just that time. The note stays editable as usual.
@@ -1842,6 +1897,7 @@ export function mountTrial(container, ctx, flow = '') {
     if (event.target.closest('[data-trial-undo]')) return travel(view, true);
     if (event.target.closest('[data-trial-redo]')) return travel(view, false);
     if (event.target.closest('[data-trial-log]')) return showLog(view);
+    if (event.target.closest('[data-trial-clean]')) return cleanStats(view);
     if (event.target.closest('[data-trial-adv-go]')) return advGo(view);
     if (event.target.closest('[data-trial-adv-clear]')) return advClear(view);
     if (event.target.closest('[data-trial-keys]')) return showKeys(view);

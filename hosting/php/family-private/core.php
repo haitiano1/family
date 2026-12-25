@@ -11,6 +11,17 @@ function reply(mixed $data,int $status=200): never {
     http_response_code($status);header('Content-Type: application/json; charset=utf-8');header('Cache-Control: no-store');
     echo json_encode($data,JSON_UNESCAPED_UNICODE|JSON_UNESCAPED_SLASHES|JSON_THROW_ON_ERROR);exit;
 }
+// Đồng bộ nhẹ (0.76.0): the page asks for the state every 10 seconds with the tag of what it has; nothing changed, the
+// answer is an empty 304 (no download, no redraw).
+function replyState(array $data): never {
+    $text=json_encode($data,JSON_UNESCAPED_UNICODE|JSON_UNESCAPED_SLASHES|JSON_THROW_ON_ERROR);$tag='"'.rtrim(strtr(base64_encode(sha1($text,true)),'+/','-_'),'=').'"';
+    if(function_exists('finishAudit'))finishAudit(true);
+    header('Cache-Control: no-store');header('ETag: '.$tag);
+    // A proxy may give the tag back weak (W/) or with -gzip added.
+    $core=fn(string $v)=>preg_replace('/-(gzip|br|deflate)$/','',trim(preg_replace('~^W/~','',trim($v)),'"'));
+    if($core((string)($_SERVER['HTTP_IF_NONE_MATCH']??''))===$core($tag)){http_response_code(304);exit;}
+    http_response_code(200);header('Content-Type: application/json; charset=utf-8');echo $text;exit;
+}
 function config(): array {
     $file=__DIR__.'/config.php';
     if (!is_readable($file)) fail('Chưa cấu hình Family. Điền file family-private/config.php theo hướng dẫn cài đặt.',503);

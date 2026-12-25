@@ -3,6 +3,7 @@
 import { createHash, createHmac, randomBytes, randomInt, timingSafeEqual } from 'node:crypto';
 import { appendFileSync, closeSync, existsSync, mkdirSync, openSync, readSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
+import { BACKUP_ITERATIONS, backupKey, backupPasswordOk, sealBackup } from './backup-crypto.js';
 import { today, expiry, familyStatusLabels, inviteExpiry, familyDue, familyRenewalNote, holdUntil } from './domain.js';
 
 export const familyStatuses = ['active', 'checking', 'scanned', 'disabled'];
@@ -56,7 +57,7 @@ export function isGoogleInviteUrl(value) {
   return url.protocol === 'https:' && !url.username && !url.password && (host === 'google.com' || host.endsWith('.google.com') || host.endsWith('.googleapis.com') || host === 'g.co');
 }
 
-export function initLookup(db, { fail, email, text, calendarDate, log, mediaDir = '', replaceManager = null, requireNoOpenIssue = () => {} }) {
+export function initLookup(db, { fail, email, text, calendarDate, log, mediaDir = '', replaceManager = null, requireNoOpenIssue = () => {}, backupData = null }) {
   const one = (sql, ...args) => db.prepare(sql).get(...args);
   const all = (sql, ...args) => db.prepare(sql).all(...args);
   const run = (sql, ...args) => db.prepare(sql).run(...args);
@@ -624,6 +625,73 @@ export function initLookup(db, { fail, email, text, calendarDate, log, mediaDir 
     return { ok: true, telegram: telegramState() };
   }
 
+  // ---- Sao lưu tự động qua Telegram (0.76.0) ----
+  // Once a day, from the hour chosen (Vietnam time), the whole backup goes to the Telegram chat as a file, encrypted with
+  // Mật khẩu sao lưu (backup-crypto.js). Only the derived key is kept here. A failed send is tried again after 30 minutes;
+  // a send that worked (on its own or with Gửi ngay) is the backup of that day.
+  const BACKUP_RETRY = 30 * 60000;
+  const vnHour = (date = new Date()) => Number(new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Ho_Chi_Minh', hour: '2-digit', hourCycle: 'h23' }).format(date));
+  const backupHour = () => { const h = Number(stored('backup_hour') || 2); return Number.isInteger(h) && h >= 0 && h <= 23 ? h : 2; };
+  function backupAutoState() {
+    const key = !!stored('backup_key');
+    return { enabled: stored('backup_auto') === '1' && key, hour: backupHour(), has_password: key, telegram: telegramState().enabled, runner: 'server',
+      last_at: stored('backup_last_at'), last_size: Number(stored('backup_last_size')) || 0, last_error: stored('backup_last_error'), last_error_at: stored('backup_last_error_at') };
+  }
+  function saveBackupAuto(data) {
+    const hour = Number(data?.hour), enabled = data?.enabled === true, password = typeof data?.password === 'string' ? data.password : '';
+    if (!Number.isInteger(hour) || hour < 0 || hour > 23) fail('Chọn giờ gửi từ 0 đến 23.');
+    if (password && !backupPasswordOk(password)) fail('Mật khẩu sao lưu cần ít nhất 8 ký tự.');
+    if (enabled && !password && !stored('backup_key')) fail('Đặt mật khẩu sao lưu trước khi bật.');
+    if (enabled && !telegramState().enabled) fail('Bật thông báo Telegram trước (Tra cứu & chuyển nhóm → Thông báo Telegram).', 409);
+    const salt = password ? randomBytes(16) : null, key = password ? backupKey(password, salt).toString('base64') : '';
+    return atomic('backup_auto', () => {
+      if (password) { storeSetting('backup_salt', salt.toString('base64')); storeSetting('backup_key', key); storeSetting('backup_iter', String(BACKUP_ITERATIONS)); }
+      storeSetting('backup_auto', enabled ? '1' : '0'); storeSetting('backup_hour', String(hour));
+      log(`Cá nhân: ${enabled ? `bật sao lưu tự động qua Telegram (sau ${hour}h mỗi ngày)` : 'tắt sao lưu tự động qua Telegram'}${password ? ', đặt mật khẩu sao lưu mới' : ''}`);
+      return { ok: true, backup_auto: backupAutoState() };
+    });
+  }
+  async function telegramUpload(token, chat, name, bytes, caption) {
+    const form = new FormData(); form.append('chat_id', chat); form.append('caption', caption); form.append('document', new Blob([bytes], { type: 'application/json' }), name);
+    let response;
+    try { response = await fetch(`${telegramApi}/bot${token}/sendDocument`, { method: 'POST', body: form, signal: AbortSignal.timeout(120000) }); }
+    catch { fail('Không kết nối được Telegram. Kiểm tra mạng rồi thử lại.', 502); }
+    let value = {}; try { value = await response.json(); } catch {}
+    if (!value.ok) fail('Telegram báo lỗi: ' + (value.description || response.status), 502);
+  }
+  let backupRunning = null;
+  function sendBackup(manual = false) {
+    if (backupRunning) return backupRunning;
+    backupRunning = (async () => {
+      const token = stored('telegram_token'), chat = stored('telegram_chat'), key = stored('backup_key'), salt = stored('backup_salt'), iterations = Number(stored('backup_iter')) || BACKUP_ITERATIONS;
+      if (!token || !chat) fail('Bật thông báo Telegram trước (Tra cứu & chuyển nhóm → Thông báo Telegram).', 409);
+      if (!key || !salt) fail('Đặt mật khẩu sao lưu trước.', 409);
+      if (typeof backupData !== 'function') fail('Bản này chưa hỗ trợ sao lưu tự động.', 501);
+      const at = new Date(); storeSetting('backup_last_try', at.toISOString());
+      try {
+        const bytes = Buffer.from(JSON.stringify(sealBackup(backupData(), Buffer.from(key, 'base64'), Buffer.from(salt, 'base64'), iterations)));
+        const when = new Intl.DateTimeFormat('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh', hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit', year: 'numeric' }).format(at);
+        const kb = Math.max(1, Math.round(bytes.length / 1024));
+        await telegramUpload(token, chat, `sao-luu-${today(at)}.enc.json`, bytes,
+          `🗄 Sao lưu ${manual ? 'gửi ngay' : 'tự động'} · ${when} · ${kb.toLocaleString('vi-VN')} KB · đã mã hóa.\nKhôi phục: Sao lưu / Chuyển dữ liệu → chọn file này → nhập mật khẩu sao lưu.`);
+        storeSetting('backup_last_day', today(at)); storeSetting('backup_last_at', at.toISOString()); storeSetting('backup_last_size', String(bytes.length)); storeSetting('backup_last_error', ''); storeSetting('backup_last_error_at', '');
+        log(`Hệ thống: ${manual ? 'gửi ngay' : 'sao lưu tự động'} file sao lưu mã hóa lên Telegram (${kb.toLocaleString('vi-VN')} KB)`);
+        return { ok: true, size: bytes.length, backup_auto: backupAutoState() };
+      } catch (error) {
+        storeSetting('backup_last_error', String(error?.message || 'Không gửi được.').slice(0, 300)); storeSetting('backup_last_error_at', new Date().toISOString());
+        throw error;
+      }
+    })().finally(() => { backupRunning = null; });
+    return backupRunning;
+  }
+  // Called every few minutes by the server (and by any request on the PHP build): sends when the day's backup is due.
+  function backupDue(now = new Date()) {
+    if (stored('backup_auto') !== '1' || !stored('backup_key') || !telegramState().enabled || typeof backupData !== 'function') return false;
+    if (stored('backup_last_day') === today(now) || vnHour(now) < backupHour()) return false;
+    const tried = Date.parse(stored('backup_last_try')); return !(tried && now - tried < BACKUP_RETRY);
+  }
+  async function backupTick() { if (backupDue() && !backupRunning) { try { await sendBackup(false); } catch { /* kept in backup_last_error, shown on the page */ } } }
+
   function inviteUrl(value) {
     const url = text(value, 2000); if (!url) fail('Dán link mời vào nhóm.');
     if (!isGoogleInviteUrl(url)) fail('Link mời cần là link https của Google, ví dụ myaccount.google.com hoặc notifications.googleapis.com.');
@@ -788,7 +856,7 @@ export function initLookup(db, { fail, email, text, calendarDate, log, mediaDir 
       invite_mails: all('SELECT id,family_id,email,created_at,auto_assign FROM invite_mails ORDER BY id'), invite_base_email: inviteMailInbox,
       // Open reports, and the ones handled in the last week for context.
       customer_reports: all("SELECT * FROM customer_reports WHERE handled_at='' OR handled_at>? ORDER BY id DESC LIMIT 300", new Date(Date.now() - 7 * 86400000).toISOString()),
-      problem_reasons: problemReasons, telegram: telegramState(), todos: todoList(), gen_mails: genMails(), family_followups: followupList(), followup_order: followupOrder()
+      problem_reasons: problemReasons, telegram: telegramState(), backup_auto: backupAutoState(), todos: todoList(), gen_mails: genMails(), family_followups: followupList(), followup_order: followupOrder()
     };
   }
 
@@ -1023,5 +1091,5 @@ export function initLookup(db, { fail, email, text, calendarDate, log, mediaDir 
     return { ok: true, trial_date: day, reused: done.reused, name: done.name, waiting_customers: handover.waiting, retired_links: handover.retired, ...(handover.invite_mails ? { invite_mails: handover.invite_mails } : {}) };
   }
 
-  return { mediaStart, mediaChunk, mediaFinish, mediaFile, deleteInvites, saveNotice, saveMessageTemplates, saveAmountPresets, setHolder, autoAssign, assignFamilyLinks, saveRecipients, todoList, saveTodo, deleteTodo, followupList, holdFamily, unholdFamily, hideHandled, orderFollowups, renewFamily, switchFamily, adminState, settings, saveSettings, rotateCode, generateInviteMails, deleteInviteMails, generateGenMails, saveGenMailNote, deleteGenMail, markInviteSent, handOver, issueStatus, ownerReplaced, saveStatus, customerProblem, handleReport, connectTelegram, testTelegram, disconnectTelegram, saveInvite, deleteInvite, bulkMove, updateMove, result, verify, sessionEmail, logout, customerOpen, customerJoined, customerReport };
+  return { mediaStart, mediaChunk, mediaFinish, mediaFile, deleteInvites, saveNotice, saveMessageTemplates, saveAmountPresets, setHolder, autoAssign, assignFamilyLinks, saveRecipients, todoList, saveTodo, deleteTodo, followupList, holdFamily, unholdFamily, hideHandled, orderFollowups, renewFamily, switchFamily, adminState, settings, saveSettings, rotateCode, generateInviteMails, deleteInviteMails, generateGenMails, saveGenMailNote, deleteGenMail, markInviteSent, handOver, issueStatus, ownerReplaced, saveStatus, customerProblem, handleReport, connectTelegram, testTelegram, disconnectTelegram, saveBackupAuto, sendBackup, backupTick, backupDue, saveInvite, deleteInvite, bulkMove, updateMove, result, verify, sessionEmail, logout, customerOpen, customerJoined, customerReport };
 }
