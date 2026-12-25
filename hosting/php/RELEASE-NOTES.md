@@ -1,3 +1,14 @@
+**Sửa: Toàn màn hình ngang trên điện thoại hiện không đủ bảng.**
+
+- Lỗi: bấm Toàn màn hình trên điện thoại, bảng ngang bị hỏng — cột #, Mật khẩu… co lại gần như mất, cột Gmail đè lên cột bên cạnh, hàng công cụ (lọc, tìm…) bị ép mất ở bảng dài.
+- Nguyên nhân: độ rộng cột được đo lúc bảng còn ở dạng thẻ (đầu bảng đang ẩn, đo ra 0) hoặc lúc khung đang xoay (đo nhầm chiều cao thành chiều rộng).
+- Đã sửa: vào / ra Toàn màn hình thì bảng được vẽ lại và đo đúng; khi khung xoay, mọi phép đo (độ rộng cột, kéo đổi độ rộng, kéo chọn nhiều dòng, kéo di chuyển dòng, cuộn tới dòng đang chọn / mốc) đều tính theo chiều của bảng. Hàng công cụ luôn giữ chiều cao. Vẫn đứng ở đúng dòng đang xem khi chuyển qua lại.
+- Bảng ngang giống máy tính: cột # và Gmail đứng yên, vuốt ngang để xem các cột còn lại.
+
+Dùng Cập nhật một chạm. Không đổi cấu trúc dữ liệu.
+
+---
+
 **Nháp trial: Toàn màn hình trên điện thoại hiện xoay ngang, giống máy tính.**
 
 - Trên điện thoại, bấm nút **Toàn màn hình** ở Nháp trial: bảng hiện **như trên máy tính** (đủ cột Gmail, mật khẩu, mail khôi phục, khóa 2FA, mã 2FA, Xong/Lỗi, TRIAL, ghi chú…) thay cho dạng thẻ, và **xoay ngang**.
