@@ -1,3 +1,14 @@
+**Nháp trial: Toàn màn hình trên điện thoại hiện xoay ngang, giống máy tính.**
+
+- Trên điện thoại, bấm nút **Toàn màn hình** ở Nháp trial: bảng hiện **như trên máy tính** (đủ cột Gmail, mật khẩu, mail khôi phục, khóa 2FA, mã 2FA, Xong/Lỗi, TRIAL, ghi chú…) thay cho dạng thẻ, và **xoay ngang**.
+- Android (Chrome): màn hình tự xoay ngang thật. iPhone, hoặc máy đang khóa xoay dọc: khung bảng được xoay 90°, chỉ cần nghiêng điện thoại sang ngang để xem. Nếu tự xoay điện thoại sang ngang thì bảng cũng hiện bình thường.
+- Ở chế độ này chỉ giữ bảng và một hàng công cụ (lọc, tìm, ↶ ↷, Log…; dài thì vuốt ngang); khay Dán danh sách, Tìm kiếm nâng cao và Thống kê tạm ẩn. Thông báo cũng xoay theo bảng.
+- Bấm lại nút Toàn màn hình để về dạng thẻ như cũ. Máy tính, máy tính bảng không đổi.
+
+Dùng Cập nhật một chạm. Không đổi cấu trúc dữ liệu.
+
+---
+
 **Tìm kiếm nâng cao: đếm số mail khi dán.**
 
 - Dán hoặc gõ vào ô Tìm kiếm nâng cao là thấy ngay số lượng, ví dụ «12 mail», cạnh nút Tìm kiếm. Mỗi dòng có chữ tính là 1 mail, dòng trống không tính.
