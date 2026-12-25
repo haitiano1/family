@@ -9,4 +9,7 @@ return [
     'db_user' => 'YOUR_FULL_DATABASE_USERNAME',
     'db_password' => 'YOUR_DATABASE_PASSWORD',
     'access_password' => 'YOUR_PRIVATE_APP_PASSWORD',
+    // Only when the GitHub repo is private: a fine-grained token, this repo only, Contents: Read-only (github_pat_…).
+    // Leave it empty while the repo is public. Used by Cập nhật một chạm, sent only to api.github.com.
+    'github_token' => '',
 ];

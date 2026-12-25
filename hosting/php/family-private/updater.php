@@ -20,6 +20,20 @@ final class FamilyUpdater {
         @chmod($this->work,0700);
     }
     private function error(string $message,int $status=400): never {throw new FamilyUpdateError($message,$status);}
+    // Repo riêng tư (0.76.1): a read-only GitHub token in config.php ('github_token'). It goes only to api.github.com
+    // (never to the hosts GitHub redirects downloads to) and the packages then come through the API asset endpoint.
+    private function githubToken(): string {
+        $token=$this->config['github_token']??'';if($token===''||$token===null)return '';
+        if(!is_string($token)||!preg_match('/^(github_pat_|ghp_)[A-Za-z0-9_]{20,250}$/D',trim($token)))$this->error('Mã GitHub (github_token) trong config.php không đúng dạng. Copy lại mã bắt đầu bằng github_pat_.',503);
+        return trim($token);
+    }
+    private function headers(string $url,bool $binary): array {
+        $headers=[$binary?'Accept: application/octet-stream':'Accept: application/json, application/octet-stream','User-Agent: Family-Hostinger-Updater/1'];
+        $token=$this->githubToken();
+        if($token!==''&&strtolower((string)parse_url($url,PHP_URL_HOST))==='api.github.com')array_push($headers,'Authorization: Bearer '.$token,'X-GitHub-Api-Version: 2022-11-28');
+        return $headers;
+    }
+    private function assetUrl(mixed $url): string {return is_string($url)&&preg_match('~\Ahttps://api\.github\.com/repos/'.preg_quote(self::REPOSITORY,'~').'/releases/assets/\d{1,15}\z~',$url)?$url:'';}
     private function read(string $path): ?array {
         if(!is_file($path)||filesize($path)>1048576)return null;
         $data=json_decode((string)@file_get_contents($path),true);return is_array($data)?$data:null;
@@ -61,17 +75,18 @@ final class FamilyUpdater {
         $parts=parse_url($url);$hosts=$redirect?['api.github.com','github.com','release-assets.githubusercontent.com','objects.githubusercontent.com']:['api.github.com','github.com'];
         if(!$parts||($parts['scheme']??'')!=='https'||!in_array(strtolower($parts['host']??''),$hosts,true)||isset($parts['user'])||isset($parts['pass'])||isset($parts['fragment'])||(isset($parts['port'])&&$parts['port']!==443))$this->error('Nguồn tải bản cập nhật không hợp lệ.',502);
     }
-    private function download(string $url,int $limit): string {
+    private function download(string $url,int $limit,bool $binary=false): string {
         $this->url($url);
-        if($this->fetch){$value=($this->fetch)($url,$limit);if(!is_string($value)||strlen($value)>$limit)$this->error('Bản cập nhật vượt giới hạn tải.',502);return $value;}
+        if($this->fetch){$value=($this->fetch)($url,$limit,$binary);if(!is_string($value)||strlen($value)>$limit)$this->error('Bản cập nhật vượt giới hạn tải.',502);return $value;}
         if(!function_exists('curl_init'))$this->error('Bật extension cURL của PHP để tải cập nhật.',503);
         for($i=0;$i<6;$i++){
-            $this->url($url,true);$body='';$location='';$tooLarge=false;$ch=curl_init($url);
-            curl_setopt_array($ch,[CURLOPT_FOLLOWLOCATION=>false,CURLOPT_CONNECTTIMEOUT=>8,CURLOPT_TIMEOUT=>60,CURLOPT_PROTOCOLS=>CURLPROTO_HTTPS,CURLOPT_SSL_VERIFYPEER=>true,CURLOPT_SSL_VERIFYHOST=>2,CURLOPT_HTTPHEADER=>['Accept: application/json, application/octet-stream','User-Agent: Family-Hostinger-Updater/1'],CURLOPT_HEADERFUNCTION=>function($ch,$line)use(&$location){if(stripos($line,'Location:')===0)$location=trim(substr($line,9));return strlen($line);},CURLOPT_WRITEFUNCTION=>function($ch,$chunk)use(&$body,&$tooLarge,$limit){if(strlen($body)+strlen($chunk)>$limit){$tooLarge=true;return 0;}$body.=$chunk;return strlen($chunk);}]);
+            $this->url($url,true);$body='';$location='';$tooLarge=false;$ch=curl_init($url);$token=$this->githubToken();$headers=$this->headers($url,$binary);
+            curl_setopt_array($ch,[CURLOPT_FOLLOWLOCATION=>false,CURLOPT_CONNECTTIMEOUT=>8,CURLOPT_TIMEOUT=>60,CURLOPT_PROTOCOLS=>CURLPROTO_HTTPS,CURLOPT_SSL_VERIFYPEER=>true,CURLOPT_SSL_VERIFYHOST=>2,CURLOPT_HTTPHEADER=>$headers,CURLOPT_HEADERFUNCTION=>function($ch,$line)use(&$location){if(stripos($line,'Location:')===0)$location=trim(substr($line,9));return strlen($line);},CURLOPT_WRITEFUNCTION=>function($ch,$chunk)use(&$body,&$tooLarge,$limit){if(strlen($body)+strlen($chunk)>$limit){$tooLarge=true;return 0;}$body.=$chunk;return strlen($chunk);}]);
             $ok=curl_exec($ch);$status=curl_getinfo($ch,CURLINFO_RESPONSE_CODE);curl_close($ch);
             if(!$ok)$this->error($tooLarge?'Gói vượt giới hạn tải.':'Chưa kết nối được GitHub. Website vẫn giữ bản hiện tại.',502);
             if(in_array($status,[301,302,303,307,308],true)&&$location!==''&&strlen($location)<=8192){$url=$location;continue;}
-            if($status===404)$this->error('GitHub chưa có bản phát hành công khai kèm gói cập nhật.',404);
+            if(in_array($status,[401,403],true)&&$token!=='')$this->error('GitHub từ chối mã truy cập (github_token): mã sai, đã hết hạn hoặc thiếu quyền Contents: Read-only của repo. Tạo mã mới rồi dán vào config.php.',502);
+            if($status===404)$this->error($token!==''?'GitHub không thấy bản phát hành. Kiểm tra mã (github_token) có quyền đọc repo '.self::REPOSITORY.'.':'GitHub chưa có bản phát hành công khai kèm gói cập nhật. Nếu repo đã chuyển sang riêng tư, dán mã GitHub chỉ đọc vào config.php (github_token).',404);
             if($status!==200)$this->error('GitHub chưa cho phép tải bản phát hành. Thử lại sau.',502);
             return $body;
         }
@@ -120,19 +135,22 @@ final class FamilyUpdater {
     public function check(): array {
         $release=json_decode($this->download('https://api.github.com/repos/'.self::REPOSITORY.'/releases/latest',1048576),true);
         if(!is_array($release)||($release['draft']??true)||($release['prerelease']??true)||!is_array($release['assets']??null))$this->error('Chưa có bản phát hành ổn định hợp lệ.',502);
-        $assets=[];foreach($release['assets'] as $asset)if(is_array($asset)&&is_string($asset['name']??null))$assets[$asset['name']]=$asset['browser_download_url']??'';
+        $assets=[];$apis=[];foreach($release['assets'] as $asset)if(is_array($asset)&&is_string($asset['name']??null)){$assets[$asset['name']]=$asset['browser_download_url']??'';$apis[$asset['name']]=$this->assetUrl($asset['url']??null);}
         if(!isset($assets['family-latest.json'],$assets['family-php-release.zip']))$this->error('Bản phát hành thiếu gói cập nhật tự động.',404);
         $tag=$release['tag_name']??'';if(!is_string($tag)||!$this->version(substr($tag,1))||$tag[0]!=='v')$this->error('Tên bản phát hành không hợp lệ.',502);
         $base='https://github.com/'.self::REPOSITORY.'/releases/download/'.$tag.'/';
         if($assets['family-latest.json']!==$base.'family-latest.json'||$assets['family-php-release.zip']!==$base.'family-php-release.zip')$this->error('Đường dẫn phát hành không thuộc dự án.',502);
-        $manifest=$this->manifest(json_decode($this->download($assets['family-latest.json'],65536),true));
+        // A private repo (token set): the files come through the API asset endpoint, the same release assets.
+        $private=$this->githubToken()!=='';
+        if($private&&($apis['family-latest.json']===''||$apis['family-php-release.zip']===''))$this->error('Đường dẫn phát hành không thuộc dự án.',502);
+        $manifest=$this->manifest(json_decode($private?$this->download($apis['family-latest.json'],65536,true):$this->download($assets['family-latest.json'],65536),true));
         if($tag!=='v'.$manifest['version']||$assets['family-php-release.zip']!==$manifest['url'])$this->error('Phiên bản và gói phát hành chưa khớp.',502);
         preg_match('/\A.{0,4000}/us',is_string($release['body']??null)?$release['body']:'',$notes);
-        $this->json($this->work.'/latest.json',['release'=>$manifest,'checked'=>time(),'notes'=>$notes[0]??'']);
+        $this->json($this->work.'/latest.json',['release'=>$manifest,'checked'=>time(),'notes'=>$notes[0]??'','asset'=>$private?$apis['family-php-release.zip']:'']);
         return $this->status();
     }
-    private function stage(array $candidate,string $dir): array {
-        $bytes=$this->download($candidate['url'],self::LIMIT);
+    private function stage(array $candidate,string $dir,string $asset=''): array {
+        $asset=$this->assetUrl($asset);$bytes=$asset!==''&&$this->githubToken()!==''?$this->download($asset,self::LIMIT,true):$this->download($candidate['url'],self::LIMIT);
         if(strlen($bytes)!==$candidate['size']||!hash_equals($candidate['sha256'],hash('sha256',$bytes)))$this->error('Gói tải về không khớp mã kiểm tra. Chưa thay file nào.',502);
         $zip=$dir.'/release.zip';$this->write($zip,$bytes,0600);
         try{
@@ -193,7 +211,7 @@ final class FamilyUpdater {
             if(version_compare(PHP_VERSION,$candidate['min_php'],'<'))$this->error('PHP chưa đáp ứng bản cập nhật.',409);
             $missing=$this->requirements();if($missing)$this->error(implode(' ',$missing),503);
             $id=bin2hex(random_bytes(12));$dir=$this->work.'/'.$id;if(!@mkdir($dir,0700)||!@mkdir($dir.'/before',0700))$this->error('Không tạo được bản sao cập nhật.',503);
-            $files=$this->stage($candidate,$dir);$entries=[];
+            $files=$this->stage($candidate,$dir,(string)($cache['asset']??''));$entries=[];
             foreach($files as $name=>$bytes){$target=$this->target($name);if(!is_writable(dirname($target))||(is_file($target)&&!is_readable($target)))$this->error('PHP chưa có quyền thay các file ứng dụng.',503);}
             $this->lockRuntime();
             $this->databaseBackup($dir);
