@@ -2073,3 +2073,27 @@ button.secondary.is-busy::before { border-color: rgba(30, 41, 59, .25); border-t
   .trial-page .trial-sheet .trial-grid td.trial-ngay { order: 10; grid-column: 1 / -1; text-align: left; margin-top: -4px; }
   .trial-page .trial-sheet .trial-grid td.trial-ngay .trial-day-tag::before { content: "Trial "; font-weight: 600; }
 }
+
+/* 0.74.0 Tìm kiếm nâng cao (Nháp trial) */
+.trial-adv-bar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 4px 0 12px; }
+#modal:has(.trial-adv) { width: min(860px, calc(100vw - 32px)); }
+.trial-adv { display: grid; gap: 10px; min-width: 0; }
+.trial-adv textarea { width: 100%; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 13px; resize: vertical; }
+.trial-adv-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.trial-adv-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; padding: 8px 0; border-top: 1px solid var(--line, #e5e7eb); }
+.trial-adv-head .row-actions { display: flex; gap: 6px; flex-wrap: wrap; }
+.trial-adv-missing summary { cursor: pointer; color: #a22d31; font-weight: 600; }
+.trial-adv-missing p { margin: 6px 0 0; font-size: 13px; }
+.trial-adv-list { display: grid; gap: 10px; max-height: 56vh; overflow: auto; padding-right: 2px; }
+.trial-adv-card { border: 1px solid var(--line, #e5e7eb); border-radius: 12px; padding: 10px 12px; background: #fff; }
+.trial-adv-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
+.trial-adv-card .trial-adv-mail { font-weight: 700; }
+.trial-adv-tags { display: flex; gap: 6px; flex-wrap: wrap; }
+.trial-adv-tags a.badge { text-decoration: none; }
+.trial-adv-where { margin: 4px 0 8px; }
+.trial-adv-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 6px 14px; }
+.trial-adv-field { display: grid; gap: 2px; min-width: 0; }
+.trial-adv-label { font-size: 11px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: #6b7280; }
+.trial-adv-field .trial-cell { text-align: left; overflow-wrap: anywhere; }
+@media (max-width: 700px) { #modal:has(.trial-adv) { width: calc(100vw - 24px); } .trial-adv-list { max-height: none; } .trial-adv-grid { grid-template-columns: 1fr; } }
+.trial-adv-code { justify-self: start; min-width: 120px; }
