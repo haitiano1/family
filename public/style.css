@@ -2065,3 +2065,11 @@ button.secondary.is-busy::before { border-color: rgba(30, 41, 59, .25); border-t
 /* Mốc: Copy cả dòng / Copy Gmail các mail ✓ kể từ mốc (0.73.3) */
 .trial-mark-copy { display: inline-flex; gap: 6px; margin-left: 8px; }
 .trial-mark-copy .tiny { padding: 3px 9px; font-size: 12px; min-height: 26px; }
+/* Nháp trial: cột TRIAL = ngày ✓, chỉ để xem, không copy (0.73.4) */
+.trial-grid td.trial-ngay { white-space: nowrap; text-align: center; cursor: default; }
+.trial-day-tag { display: inline-block; padding: 1px 8px; border-radius: 999px; background: #e8f0fe; color: #1d4ed8; font-size: 12px; font-weight: 650; font-variant-numeric: tabular-nums; user-select: none; -webkit-user-select: none; }
+@media (max-width: 700px) {
+  .trial-page .trial-sheet .trial-grid td.trial-ngay:empty { display: none; }
+  .trial-page .trial-sheet .trial-grid td.trial-ngay { order: 10; grid-column: 1 / -1; text-align: left; margin-top: -4px; }
+  .trial-page .trial-sheet .trial-grid td.trial-ngay .trial-day-tag::before { content: "Trial "; font-weight: 600; }
+}

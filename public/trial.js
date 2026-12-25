@@ -657,6 +657,8 @@ function toggleForever(view, id) {
   view.ctx.toast(on ? `${row.email}: không hết hạn, đã lên đầu danh sách.` : `${row.email}: đếm lại ${TRIAL_KEEP_DAYS} ngày từ hôm nay.`, 4500);
 }
 const dmyDay = day => day ? `${day.slice(8, 10)}/${day.slice(5, 7)}/${day.slice(0, 4)}` : '';
+// Ngày trial (0.73.4): the day of the ✓, shown beside Xong/Lỗi. Only to look at: no copy button, not part of any copied line.
+const trialDayHtml = row => row.status === 'done' && row.status_at ? `<span class="trial-day-tag" title="Ngày ✓ (ngày trial)">${escape(dmyDay(trialDay(row.status_at)).slice(0, 5))}</span>` : '';
 function rowHtml(view, row, n, cols, now) {
   const code = row.secret ? totpCode(keyBytes(view, row.secret), now) : '', issue = row.secret ? keyIssue(view, row.secret) : '';
   const picked = view.selected.has(row.id), classes = [row.status && 'is-' + row.status, picked && 'is-picked', view.lastCopied === row.id && 'is-copied', view.sent?.has(row.id) && 'is-sent', view.cursor === row.id && 'is-cursor'].filter(Boolean).join(' ');
@@ -666,7 +668,7 @@ function rowHtml(view, row, n, cols, now) {
     + (cols.secret ? `<td class="trial-key${issue ? ' is-bad' : ''}"${issue ? ` title="${escape(issue)}"` : ''}>${copyCell(row.secret, 'khóa 2FA', ' mono', keyShown(row.secret))}${issue ? '<span class="trial-key-warn" aria-hidden="true">⚠ Khóa nghi lỗi</span>' : ''}</td><td class="trial-code-cell">${code ? `<button type="button" class="trial-code" data-action="copy-info" data-copy="${escape(JSON.stringify(code))}" data-copy-label="mã 2FA" data-code-row="${row.id}" title="Bấm để sao chép mã 2FA">${codeText(code)}</button>` : '<span class="trial-empty">—</span>'}</td>` : '')
     + Array.from({ length: cols.extras }, (_, i) => { const typo = trialKeyTypo(row.extras[i]); return `<td class="trial-extra${typo ? ' is-bad' : ''}"${typo ? ` title="Giống khóa 2FA gõ sai. ${escape(typo)}"` : ''}>${copyCell(row.extras[i] || '', 'thông tin')}${typo ? '<span class="trial-key-warn" aria-hidden="true">⚠ Giống khóa 2FA gõ sai</span>' : ''}</td>`; }).join('')
     + (cols.kept ? keptCell(row) : '')
-    + `<td class="trial-state"><div><button type="button" class="trial-ok" data-trial-status="done" data-id="${row.id}" aria-pressed="${row.status === 'done'}" title="Đánh dấu xong" aria-label="Xong: ${escape(row.email)}">✓</button><button type="button" class="trial-bad" data-trial-status="error" data-id="${row.id}" aria-pressed="${row.status === 'error'}" title="Đánh dấu lỗi" aria-label="Lỗi: ${escape(row.email)}">✗</button><span class="trial-kho-slot">${khoHtml(row, view)}</span></div></td>`
+    + `<td class="trial-state"><div><button type="button" class="trial-ok" data-trial-status="done" data-id="${row.id}" aria-pressed="${row.status === 'done'}" title="Đánh dấu xong" aria-label="Xong: ${escape(row.email)}">✓</button><button type="button" class="trial-bad" data-trial-status="error" data-id="${row.id}" aria-pressed="${row.status === 'error'}" title="Đánh dấu lỗi" aria-label="Lỗi: ${escape(row.email)}">✗</button><span class="trial-kho-slot">${khoHtml(row, view)}</span></div></td><td class="trial-ngay">${trialDayHtml(row)}</td>`
     + `<td class="trial-note-cell"><input class="trial-note" data-id="${row.id}" value="${escape(row.note)}" maxlength="${NOTE_MAX}" placeholder="Ghi chú…" autocomplete="off" aria-label="Ghi chú: ${escape(row.email)}"><button type="button" class="trial-note-clear" data-trial-note-clear="${row.id}" title="Xóa ghi chú" aria-label="Xóa ghi chú: ${escape(row.email)}">×</button></td>`
     + `<td class="trial-actions"><div>${cols.kept ? (row.restored_at ? `<span class="trial-mini trial-restore is-restored" title="Đã khôi phục ${escape(dmyDay(trialDay(row.restored_at)))} (Ctrl+Z để hoàn tác)">Đã khôi phục</span>` : `<button type="button" class="trial-mini trial-restore" data-trial-restore="${row.id}" title="Khôi phục: giữ ở Lưu trữ, đưa lên đầu danh sách (vẫn tự mất khi hết 45 ngày)" aria-label="Khôi phục ${escape(row.email)}">Khôi phục</button>`) : ''}<button type="button" class="trial-mini trial-mark-btn${row.mark_at ? ' is-on' : ''}" data-trial-mark="${row.id}" aria-pressed="${!!row.mark_at}" title="${row.mark_at ? 'Bỏ mốc dưới dòng này' : 'Đặt mốc «Đã làm đến đây» dưới dòng này'}" aria-label="Mốc dưới dòng ${n}">⚑</button><button type="button" class="trial-mini" data-trial-edit="${row.id}" title="Sửa dòng" aria-label="Sửa dòng ${n}">✎</button><button type="button" class="trial-mini trial-delete" data-trial-delete="${row.id}" title="Xóa dòng">×</button></div></td></tr>`
     + (row.mark_at ? markHtml(view, row, cols) : '');
@@ -675,7 +677,7 @@ function rowHtml(view, row, n, cols, now) {
 // A divider under a row (row.mark_at): what is above was done and sent; the rows above the last divider are dimmed so
 // the new ones stand out. ⚑ on a row, or Đặt mốc with rows picked (under the last of them). When the row leaves
 // (deleted, moved, ✗ to the bottom) the divider stays where it was: it goes to the row just above.
-const markSpan = cols => 7 + (cols.recovery ? 1 : 0) + (cols.secret ? 2 : 0) + cols.extras + (cols.kept ? 1 : 0);
+const markSpan = cols => 8 + (cols.recovery ? 1 : 0) + (cols.secret ? 2 : 0) + cols.extras + (cols.kept ? 1 : 0);
 // 0.71.0: the name can be changed (✎), a count shows what was done since the divider (down to the next one), and the
 // dimming above can be turned off for the flow (Làm mờ phía trên).
 // The rows from a divider down to the next one (or the end of the sheet).
@@ -1008,9 +1010,9 @@ function areaHtml(view, now) {
   const rows = sheetRows(view);
   if (!rows.length) return `<div class="trial-blank"><strong>Bảng đang trống.</strong><span>Bấm vào ô Dán danh sách ở trên rồi dán danh sách vào ô, hoặc bấm Nhập file .txt.</span>${view.rows.length ? '<span>Các tài khoản đã làm vẫn nằm trong Thống kê theo ngày ở dưới.</span>' : ''}</div>`;
   const cols = { ...columnsOf(rows), kept: view.flow === TRIAL_KEPT_FLOW }, list = visible(view);
-  const head = `<tr><th class="trial-num" data-col="num"><label class="trial-pick-label"><input type="checkbox" class="trial-pick-all" aria-label="Chọn tất cả dòng đang hiện"><span>#</span></label></th>${headCell('mail', 'GMAIL', 'trial-mail')}${headCell('password', 'MẬT KHẨU')}${cols.recovery ? headCell('recovery', 'MAIL KHÔI PHỤC') : ''}${cols.secret ? headCell('secret', 'KHÓA 2FA') + headCell('code', 'MÃ 2FA', 'trial-code-head', ' <span class="trial-ttl" aria-live="off"></span>') : ''}${Array.from({ length: cols.extras }, (_, i) => headCell(`extra${i + 1}`, `KHÁC ${i + 1}`)).join('')}${cols.kept ? headCell('expires', 'HẾT HẠN') : ''}${headCell('status', 'XONG/LỖI')}${headCell('note', 'GHI CHÚ')}<th data-col="actions"></th></tr>`;
+  const head = `<tr><th class="trial-num" data-col="num"><label class="trial-pick-label"><input type="checkbox" class="trial-pick-all" aria-label="Chọn tất cả dòng đang hiện"><span>#</span></label></th>${headCell('mail', 'GMAIL', 'trial-mail')}${headCell('password', 'MẬT KHẨU')}${cols.recovery ? headCell('recovery', 'MAIL KHÔI PHỤC') : ''}${cols.secret ? headCell('secret', 'KHÓA 2FA') + headCell('code', 'MÃ 2FA', 'trial-code-head', ' <span class="trial-ttl" aria-live="off"></span>') : ''}${Array.from({ length: cols.extras }, (_, i) => headCell(`extra${i + 1}`, `KHÁC ${i + 1}`)).join('')}${cols.kept ? headCell('expires', 'HẾT HẠN') : ''}${headCell('status', 'XONG/LỖI')}${headCell('trial', 'TRIAL', 'trial-day-head')}${headCell('note', 'GHI CHÚ')}<th data-col="actions"></th></tr>`;
   view.sent = sentRows(view);
-  const body = list.length ? list.map(({ row, n }) => rowHtml(view, row, n, cols, now)).join('') : `<tr><td class="trial-none" colspan="${6 + (cols.recovery ? 1 : 0) + (cols.secret ? 2 : 0) + cols.extras}">Không có dòng nào khớp.</td></tr>`;
+  const body = list.length ? list.map(({ row, n }) => rowHtml(view, row, n, cols, now)).join('') : `<tr><td class="trial-none" colspan="${7 + (cols.recovery ? 1 : 0) + (cols.secret ? 2 : 0) + cols.extras}">Không có dòng nào khớp.</td></tr>`;
   return `<div class="trial-sheet" tabindex="-1"><table class="trial-grid"><thead>${head}</thead><tbody>${body}</tbody></table></div>`;
 }
 
@@ -1476,6 +1478,7 @@ function setStatus(view, id, status) {
   if (tr) {
     tr.classList.remove('is-done', 'is-error'); if (row.status) tr.classList.add('is-' + row.status);
     tr.querySelectorAll('[data-trial-status]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.trialStatus === row.status)));
+    const dayCell = tr.querySelector('.trial-ngay'); if (dayCell) dayCell.innerHTML = trialDayHtml(row);
     const slot = tr.querySelector('.trial-kho-slot'); if (slot) slot.innerHTML = khoHtml(row, view);
   }
   if (view.selected.has(id)) syncPicks(view);
