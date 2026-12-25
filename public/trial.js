@@ -1099,9 +1099,11 @@ let advText = '', advShown = false;
 function advBoxHtml(view) {
   return `<details class="card trial-adv-box"${view.advOpen ? ' open' : ''}><summary><span class="trial-input-title">🔍 Tìm kiếm nâng cao</span><span class="subtext">Bấm để mở: dán nhiều Gmail, tìm cùng lúc trong mọi luồng, thống kê và Mail trial lưu trữ.</span></summary>`
     + `<div class="trial-adv"><textarea id="trial-adv-input" rows="4" spellcheck="false" autocomplete="off" aria-label="Danh sách Gmail cần tìm" placeholder="Mỗi dòng một Gmail (dán nguyên dòng tài khoản cũng được), tối đa ${ADV_MAX}:&#10;abc@gmail.com&#10;xyz@gmail.com">${escape(advText)}</textarea>`
-    + `<div class="trial-adv-actions"><button type="button" class="primary" data-trial-adv-go>🔍 Tìm kiếm</button><button type="button" class="secondary tiny" data-trial-adv-clear>Xóa</button><span class="subtext">Ctrl + Enter để tìm</span></div>`
+    + `<div class="trial-adv-actions"><button type="button" class="primary" data-trial-adv-go>🔍 Tìm kiếm</button><button type="button" class="secondary tiny" data-trial-adv-clear>Xóa</button><span class="trial-adv-count" aria-live="polite">${advCount(advText)}</span><span class="subtext">Ctrl + Enter để tìm</span></div>`
     + `<div class="trial-adv-out" aria-live="polite">${advShown ? advResults(view, advText) : ''}</div></div></details>`;
 }
+// Counts while typing or pasting: one non-empty line is one mail (0.74.1).
+const advCount = text => { const n = String(text).split(/\r?\n/).filter(l => l.trim()).length; return n ? `<b>${n}</b> mail` : ''; };
 function advGo(view) {
   const input = view.container.querySelector('#trial-adv-input'), out = view.container.querySelector('.trial-adv-out'); if (!input || !out) return;
   advText = input.value; advShown = true; out.innerHTML = advResults(view, advText);
@@ -1834,6 +1836,7 @@ export function mountTrial(container, ctx, flow = '') {
     const day = event.target.closest?.('.trial-day'); if (!day || !view.openDays) return; if (day.open) view.openDays.add(day.dataset.day); else view.openDays.delete(day.dataset.day);
   }, true);
   on(container, 'input', event => {
+    if (event.target.id === 'trial-adv-input') { advText = event.target.value; const tag = view.container.querySelector('.trial-adv-count'); if (tag) tag.innerHTML = advCount(event.target.value); return; }
     if (event.target.id === 'trial-search') { clearTimeout(view.searchTimer); view.searchTimer = setTimeout(() => { view.search = event.target.value; view.selected.clear(); renderArea(view); }, 150); return; }
     if (event.target.classList.contains('trial-note')) {
       const field = event.target; if (!takeNote(field)) return;
