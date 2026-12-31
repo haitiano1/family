@@ -1,3 +1,7 @@
+# 0.77.0 — Tìm kiếm nâng cao: toàn màn hình, sắp xếp theo ngày trial, tải báo cáo
+
+Dùng **Cập nhật một chạm**. Không đổi cấu trúc dữ liệu. Chỉ đổi `public_html/trial.js`, `style.css`. Sau khi cập nhật, tải lại trang.
+
 # 0.76.0 — Sao lưu tự động qua Telegram, Dọn thống kê cũ, đồng bộ nhẹ hơn
 
 Dùng **Cập nhật một chạm**. Không đổi cấu trúc dữ liệu (cài đặt sao lưu nằm trong bảng cài đặt sẵn có). Đổi `public_html/api.php`, `app.js`, `trial.js`, `style.css`, `family-private/core.php`, `business.php`, `lookup.php`, `cron.php`. Sau khi cập nhật, tải lại trang.

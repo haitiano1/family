@@ -2143,3 +2143,25 @@ html.trial-focus .trial-cap { margin: 0; }
 .backup-auto-status .bad, #modal-fields p.bad { color: #b4232c; }
 .backup-auto-switch { align-items: center; margin-top: 12px; font-weight: 600; }
 .backup-cron { display: inline-block; margin-top: 4px; padding: 2px 6px; border-radius: 6px; background: #eef2f7; font-size: 12px; overflow-wrap: anywhere; user-select: all; }
+
+/* 0.77.0 Tìm kiếm nâng cao: sắp xếp, lọc ngày trial, tải báo cáo, xem kết quả toàn màn hình */
+.trial-adv-out { min-width: 0; }
+.trial-adv-tools { display: flex; align-items: center; gap: 8px 14px; flex-wrap: wrap; margin: 8px 0; }
+.trial-adv-tools label { display: inline-flex; align-items: center; gap: 6px; margin: 0; color: var(--muted); font-size: 13px; font-weight: 600; white-space: nowrap; }
+.trial-adv-tools select { width: auto; min-height: 36px; height: 36px; margin: 0; padding: 0 28px 0 10px; font-size: 13px; }
+.trial-adv-tools .row-actions { display: flex; align-items: center; gap: 6px; margin-left: auto; }
+.trial-adv-table th .trial-adv-sort { min-height: 0; padding: 4px 6px; margin: 0 -6px; border: 0; border-radius: 6px; background: none; box-shadow: none; color: inherit; font: inherit; letter-spacing: inherit; cursor: pointer; white-space: nowrap; }
+.trial-adv-table th .trial-adv-sort:hover, .trial-adv-table th .trial-adv-sort:focus-visible, .trial-adv-table th:is([aria-sort="ascending"], [aria-sort="descending"]) .trial-adv-sort { color: var(--blue); }
+html.trial-adv-full-on .trial-adv-out { position: fixed; inset: 0; z-index: 80; display: flex; flex-direction: column; padding: max(12px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) max(14px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left)); background: var(--canvas); }
+html.trial-adv-full-on .trial-adv-out > * { flex: 0 0 auto; }
+html.trial-adv-full-on .trial-adv-out > .trial-adv-head { padding-top: 0; border-top: 0; }
+html.trial-adv-full-on .trial-adv-out > .trial-adv-wrap { flex: 1 1 auto; min-height: 0; max-height: none; overscroll-behavior: contain; }
+/* Điện thoại (dọc hoặc ngang): mỗi hàng công cụ một dòng, dài thì vuốt ngang, để chỗ cho bảng. */
+@media (max-width: 700px), (max-height: 500px) {
+  html.trial-adv-full-on .trial-adv-out { padding-left: max(10px, env(safe-area-inset-left)); padding-right: max(10px, env(safe-area-inset-right)); }
+  html.trial-adv-full-on .trial-adv-out > :is(.trial-adv-head, .trial-adv-tools) { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; white-space: nowrap; }
+  html.trial-adv-full-on .trial-adv-out > :is(.trial-adv-head, .trial-adv-tools)::-webkit-scrollbar { display: none; }
+  html.trial-adv-full-on .trial-adv-out > :is(.trial-adv-head, .trial-adv-tools) > * { flex: 0 0 auto; }
+  html.trial-adv-full-on .trial-adv-out .row-actions { flex-wrap: nowrap; }
+  html.trial-adv-full-on .trial-adv-tools .row-actions { position: sticky; right: 0; padding-left: 8px; background: var(--canvas); }
+}

@@ -462,7 +462,7 @@ if (typeof document !== 'undefined') {
       if (['Escape', 'Enter'].includes(event.key) && event.target.matches?.('.trial-note') && view.container.contains(event.target)) { const id = Number(event.target.dataset.id); event.target.blur(); cursorTo(view, id); }
       return;
     }
-    if (!view.container.querySelector('.trial-grid')) return;
+    if (advFull || !view.container.querySelector('.trial-grid')) return; // the sheet is behind the full-screen results (0.77.0)
     // Space / Enter on a button outside the sheet presses it; inside the sheet (a copied cell keeps the focus) they are
     // the shortcuts: the focus leaves the button so it is not pressed as well.
     const button = event.target.closest?.('button, a, summary');
@@ -909,9 +909,15 @@ function setFocus(on) {
     if (sheetNow && row) sheetNow.scrollTop = Math.max(0, row.offsetTop - headOf(sheetNow));
   }
   if (on) {
-    // Android turns the screen for real once in full screen; where it can't (iPhone, locked rotation) the CSS turns the sheet.
-    try { Promise.resolve(document.documentElement.requestFullscreen?.({ navigationUI: 'hide' })).then(() => phone && screen.orientation?.lock?.('landscape')).catch(() => {}); } catch { /* not here: the page alone */ }
+    browserFull(true, phone);
     document.querySelector('[data-trial-focus]')?.focus({ preventScroll: true });
+  } else browserFull(false);
+}
+// The browser's own full screen, where it has one. Android turns the screen for real once in it; where it can't
+// (iPhone, locked rotation) the CSS turns the sheet.
+function browserFull(on, phone = false) {
+  if (on) {
+    try { Promise.resolve(document.documentElement.requestFullscreen?.({ navigationUI: 'hide' })).then(() => phone && screen.orientation?.lock?.('landscape')).catch(() => {}); } catch { /* not here: the page alone */ }
   } else {
     try { screen.orientation?.unlock?.(); } catch { /* nothing locked */ }
     if (document.fullscreenElement) document.exitFullscreen?.()?.catch?.(() => {});
@@ -1099,11 +1105,11 @@ function advSources(view) {
 }
 const advLine = row => [row.email, row.password, row.recovery, row.secret, ...(row.extras || [])].map(v => String(v ?? '').replace(/[\t\r\n]+/g, ' ').trim()).join('\t').replace(/\t+$/, '');
 // The results look like the sheet above (0.74.0): one row per account, in the order pasted; a mail not found is a red row.
-function advTable(view, wanted, byMail, now) {
-  const hits = wanted.flatMap(e => byMail.get(e) || [{ missing: e }]), found = hits.filter(h => !h.missing);
+function advTable(view, hits, now) {
+  const found = hits.filter(h => !h.missing), [mark, aria] = { old: [' ↑', 'ascending'], new: [' ↓', 'descending'] }[advSort] || [' ↕', 'none'];
   const cols = { recovery: found.some(h => h.row.recovery), secret: found.some(h => h.row.secret), extras: Math.max(0, ...found.map(h => (h.row.extras || []).filter(Boolean).length ? h.row.extras.length : 0)) };
   const span = 6 + (cols.recovery ? 1 : 0) + (cols.secret ? 2 : 0) + cols.extras;
-  const head = `<tr><th class="trial-num">#</th><th>GMAIL</th><th>MẬT KHẨU</th>${cols.recovery ? '<th>MAIL KHÔI PHỤC</th>' : ''}${cols.secret ? '<th>KHÓA 2FA</th><th>MÃ 2FA</th>' : ''}${Array.from({ length: cols.extras }, (_, i) => `<th>THÔNG TIN ${i + 1}</th>`).join('')}<th>XONG / LỖI</th><th>TRIAL</th><th>GHI CHÚ</th><th>Ở ĐÂU</th></tr>`;
+  const head = `<tr><th class="trial-num">#</th><th>GMAIL</th><th>MẬT KHẨU</th>${cols.recovery ? '<th>MAIL KHÔI PHỤC</th>' : ''}${cols.secret ? '<th>KHÓA 2FA</th><th>MÃ 2FA</th>' : ''}${Array.from({ length: cols.extras }, (_, i) => `<th>THÔNG TIN ${i + 1}</th>`).join('')}<th>XONG / LỖI</th><th aria-sort="${aria}"><button type="button" class="trial-adv-sort" data-trial-adv-sort title="Sắp xếp theo ngày trial">TRIAL${mark}</button></th><th>GHI CHÚ</th><th>Ở ĐÂU</th></tr>`;
   const body = hits.map((h, i) => {
     if (h.missing) return `<tr class="trial-adv-none"><td class="trial-num">${i + 1}</td><td class="trial-mail">${copyCell(h.missing, 'Gmail')}</td><td colspan="${span}"><span class="trial-adv-none-text">Không thấy trong Nháp trial</span></td></tr>`;
     const { row } = h, code = row.secret ? totpCode(keyBytes(view, row.secret), now) : '', issue = row.secret ? keyIssue(view, row.secret) : '';
@@ -1117,14 +1123,77 @@ function advTable(view, wanted, byMail, now) {
   }).join('');
   return `<div class="trial-adv-wrap"><table class="trial-grid trial-adv-table"><thead>${head}</thead><tbody>${body}</tbody></table></div>`;
 }
-function advResults(view, text) {
-  const wanted = advEmails(text); if (!wanted.length) return '<p class="subtext">Chưa thấy Gmail nào trong ô. Mỗi dòng một mail (dán nguyên dòng cũng được).</p>';
+// Order, day and full screen of the results (0.77.0). The table, the copy buttons and the report all follow them.
+let advSort = 'paste', advDay = '', advFull = false;
+const ADV_NO_DAY = 'none';
+const hitDay = hit => hit.row?.status === 'done' && hit.row.status_at ? trialDay(hit.row.status_at) : '';
+// sort: 'paste' (as pasted), 'old' or 'new' (by the ✓ day; without one always last). day: '' all, 'none' without a day, or yyyy-mm-dd.
+export function trialAdvView(hits, sort = 'paste', day = '') {
+  const list = day ? hits.filter(h => (hitDay(h) || ADV_NO_DAY) === day) : hits.slice();
+  if (sort === 'paste') return list;
+  return list.sort((a, b) => { const x = hitDay(a), y = hitDay(b); return !x || !y ? !x - !y : (sort === 'old' ? 1 : -1) * x.localeCompare(y); });
+}
+// The report for a partner: totals, ✓ per day, then the mails by result. Only the Gmail, result and day go in it: never
+// a password, 2FA key, recovery mail, note or flow name. A mail in several places counts once, by its latest ✓ / ✗.
+export function trialReport(hits, sort = 'paste', day = '', now = Date.now()) {
+  const latest = new Map();
+  for (const h of hits) {
+    const key = (h.missing || h.row.email).toLowerCase(), old = latest.get(key), at = x => x.row?.status && Date.parse(x.row.status_at) || 0;
+    if (!old || at(h) > at(old)) latest.set(key, h);
+  }
+  const list = trialAdvView([...latest.values()], sort, day), vn = key => key.split('-').reverse().join('/');
+  const of = status => list.filter(h => !h.missing && h.row.status === status), done = of('done');
+  const groups = [['Xong', done], ['Lỗi', of('error')], ['Chưa làm', of('')], ['Không thấy', list.filter(h => h.missing)]].filter(([name, rows]) => name === 'Xong' || rows.length);
+  const days = new Map(); for (const h of done) { const d = hitDay(h); if (d) days.set(d, (days.get(d) || 0) + 1); }
+  const lines = ['BÁO CÁO KẾT QUẢ TRIAL', `Ngày lập: ${vn(trialDay(now))}`, ...(day ? [`Chỉ gồm: ${day === ADV_NO_DAY ? 'mail không có ngày trial' : `ngày trial ${vn(day)}`}`] : []), '', `Tổng: ${list.length} mail`, ...groups.map(([name, rows]) => `- ${name}: ${rows.length}`)];
+  if (days.size) lines.push('', 'SỐ MAIL XONG THEO NGÀY TRIAL', ...[...days].sort(([a], [b]) => a.localeCompare(b)).map(([d, n]) => `- ${vn(d)}: ${n}`));
+  for (const [name, rows] of groups) if (rows.length) lines.push('', `${name.toUpperCase()} (${rows.length})`, ...rows.map((h, i) => `${i + 1}. ${h.missing || h.row.email}${hitDay(h) ? ` - ${vn(hitDay(h))}` : ''}`));
+  return lines;
+}
+function advHits(view, text) {
   const byMail = new Map(); for (const s of advSources(view)) { const k = s.row.email.toLowerCase(); if (!byMail.has(k)) byMail.set(k, []); byMail.get(k).push(s); }
-  const found = wanted.filter(e => byMail.has(e)), missing = wanted.filter(e => !byMail.has(e));
-  const lines = found.map(e => advLine(byMail.get(e)[0].row)).join('\n');
+  return advEmails(text).flatMap(e => byMail.get(e) || [{ missing: e }]);
+}
+const advMails = hits => { const seen = new Set(); return hits.filter(h => { const key = (h.missing || h.row.email).toLowerCase(); return !seen.has(key) && seen.add(key); }); }; // each mail once: its first place
+function advResults(view, text) {
+  const all = advHits(view, text); if (!all.length) return '<p class="subtext">Chưa thấy Gmail nào trong ô. Mỗi dòng một mail (dán nguyên dòng cũng được).</p>';
+  const days = new Map(); for (const h of all) { const d = hitDay(h) || ADV_NO_DAY; days.set(d, (days.get(d) || 0) + 1); }
+  if (advDay && !days.has(advDay)) advDay = '';
+  const hits = trialAdvView(all, advSort, advDay), mails = advMails(all), lost = mails.filter(h => h.missing).length;
+  const shown = advMails(hits), found = shown.filter(h => !h.missing), missing = shown.filter(h => h.missing).map(h => h.missing);
   const copy = (value, label, text) => value ? `<button type="button" class="secondary tiny" data-action="copy-info" data-copy="${escape(JSON.stringify(value))}" data-copy-label="${escape(label)}">${text}</button>` : '';
-  return `<div class="trial-adv-head"><span>Tìm <b>${wanted.length}</b> mail: thấy <b class="trial-n-done">${found.length}</b>${missing.length ? ` · không thấy <b class="trial-n-error">${missing.length}</b>` : ''}</span><span class="row-actions">${copy(lines, found.length + ' dòng', 'Copy cả dòng')}${copy(found.join('\n'), found.length + ' Gmail', 'Copy Gmail thấy')}${copy(missing.join('\n'), missing.length + ' Gmail', 'Copy Gmail không thấy')}</span></div>`
-    + advTable(view, wanted, byMail, Date.now());
+  const option = (value, text, current) => `<option value="${value}"${value === current ? ' selected' : ''}>${text}</option>`;
+  const dayOptions = [...days].filter(([d]) => d !== ADV_NO_DAY).sort(([a], [b]) => b.localeCompare(a)).map(([d, n]) => option(d, `${d.split('-').reverse().join('/')} (${n})`, advDay)).join('');
+  const fullTitle = advFull ? 'Thoát toàn màn hình' : 'Xem kết quả toàn màn hình';
+  return `<div class="trial-adv-head"><span>Tìm <b>${mails.length}</b> mail: thấy <b class="trial-n-done">${mails.length - lost}</b>${lost ? ` · không thấy <b class="trial-n-error">${lost}</b>` : ''}${advDay ? ` · đang hiện <b>${shown.length}</b>` : ''}</span><span class="row-actions">${copy(found.map(h => advLine(h.row)).join('\n'), found.length + ' dòng', 'Copy cả dòng')}${copy(found.map(h => h.row.email.toLowerCase()).join('\n'), found.length + ' Gmail', 'Copy Gmail thấy')}${copy(missing.join('\n'), missing.length + ' Gmail', 'Copy Gmail không thấy')}</span></div>`
+    + `<div class="trial-adv-tools"><label>Sắp xếp <select id="trial-adv-sort">${option('paste', 'Thứ tự đã dán', advSort)}${option('old', 'Ngày trial: cũ → mới', advSort)}${option('new', 'Ngày trial: mới → cũ', advSort)}</select></label>`
+    + `<label>Ngày trial <select id="trial-adv-day">${option('', 'Tất cả', advDay)}${dayOptions}${days.has(ADV_NO_DAY) ? option(ADV_NO_DAY, `Không có ngày (${days.get(ADV_NO_DAY)})`, advDay) : ''}</select></label>`
+    + `<span class="row-actions"><button type="button" class="secondary tiny" data-trial-adv-report title="File .txt ngắn gọn để gửi đối tác: chỉ có Gmail, kết quả và ngày trial (không có mật khẩu, 2FA, ghi chú)">⬇ Tải báo cáo</button><button type="button" class="icon-button trial-focus-toggle trial-adv-full" data-trial-adv-full aria-pressed="${advFull}" title="${fullTitle}" aria-label="${fullTitle}"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">${FOCUS_ICONS[advFull ? 'off' : 'on']}</svg></button></span></div>`
+    + advTable(view, hits, Date.now());
+}
+// Draws the results again after a change of order, day or full screen, the focus back on the control used.
+function advRedraw(view, focus) {
+  const out = view?.container.querySelector('.trial-adv-out'); if (!out || !advShown) return;
+  out.innerHTML = advResults(view, advText); out.querySelector(focus)?.focus({ preventScroll: true });
+}
+function advReport(view) {
+  const lines = trialReport(advHits(view, advText), advSort, advDay);
+  saveText(lines, `bao-cao-trial-${advDay && advDay !== ADV_NO_DAY ? `ngay-${advDay}` : trialDay(Date.now())}.txt`);
+  view.ctx.toast('Đã tải báo cáo. File chỉ có Gmail, kết quả và ngày trial.', 5000);
+}
+function setAdvFull(on) {
+  if (advFull === on) return;
+  const top = active?.container.querySelector('.trial-adv-wrap')?.scrollTop || 0;
+  advFull = on; document.documentElement.classList.toggle('trial-adv-full-on', on);
+  advRedraw(active, '[data-trial-adv-full]');
+  const wrap = active?.container.querySelector('.trial-adv-wrap'); if (wrap) wrap.scrollTop = top;
+  browserFull(on, on && isPhone());
+}
+if (typeof window !== 'undefined') {
+  window.addEventListener('hashchange', () => setAdvFull(false));
+  // One Esc is enough: leaving the browser's full screen closes this too.
+  document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement) setAdvFull(false); });
+  document.addEventListener('keydown', event => { if (event.key === 'Escape' && advFull && !document.querySelector('dialog[open]')) setAdvFull(false); });
 }
 // A fold like Dán danh sách (closed until tapped); what was pasted and found stays while the page is open.
 let advText = '', advShown = false;
@@ -1138,10 +1207,10 @@ function advBoxHtml(view) {
 const advCount = text => { const n = String(text).split(/\r?\n/).filter(l => l.trim()).length; return n ? `<b>${n}</b> mail` : ''; };
 function advGo(view) {
   const input = view.container.querySelector('#trial-adv-input'), out = view.container.querySelector('.trial-adv-out'); if (!input || !out) return;
-  advText = input.value; advShown = true; out.innerHTML = advResults(view, advText);
+  advText = input.value; advShown = true; advDay = ''; out.innerHTML = advResults(view, advText);
 }
 function advClear(view) {
-  advText = ''; advShown = false;
+  advText = ''; advShown = false; advDay = '';
   const input = view.container.querySelector('#trial-adv-input'), out = view.container.querySelector('.trial-adv-out');
   if (input) { input.value = ''; input.focus(); } if (out) out.innerHTML = '';
 }
@@ -1545,7 +1614,10 @@ function downloadRows(rows, name) {
   const cols = columnsOf(rows), clean = v => String(v ?? '').replace(/[\t\r\n]+/g, ' ');
   const head = ['Gmail', 'Mật khẩu', 'Mail khôi phục', 'Khóa 2FA', ...Array.from({ length: cols.extras }, (_, i) => `Khác ${i + 1}`), 'Trạng thái', 'Ngày làm', 'Ghi chú'];
   const lines = rows.map(r => [r.email, r.password, r.recovery, r.secret, ...Array.from({ length: cols.extras }, (_, i) => r.extras[i] || ''), statusText[r.status], r.status ? trialDay(r.status_at).split('-').reverse().join('/') : '', r.note].map(clean).join('\t'));
-  const url = URL.createObjectURL(new Blob(['\ufeff' + [head.join('\t'), ...lines].join('\r\n') + '\r\n'], { type: 'text/plain;charset=utf-8' }));
+  saveText([head.join('\t'), ...lines], name);
+}
+function saveText(lines, name) {
+  const url = URL.createObjectURL(new Blob(['\ufeff' + lines.join('\r\n') + '\r\n'], { type: 'text/plain;charset=utf-8' }));
   const link = document.createElement('a'); link.href = url; link.download = name;
   document.body.append(link); link.click(); link.remove(); setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
@@ -1900,6 +1972,9 @@ export function mountTrial(container, ctx, flow = '') {
     if (event.target.closest('[data-trial-clean]')) return cleanStats(view);
     if (event.target.closest('[data-trial-adv-go]')) return advGo(view);
     if (event.target.closest('[data-trial-adv-clear]')) return advClear(view);
+    if (event.target.closest('[data-trial-adv-full]')) return setAdvFull(!advFull);
+    if (event.target.closest('[data-trial-adv-report]')) return advReport(view);
+    if (event.target.closest('[data-trial-adv-sort]')) { advSort = { paste: 'old', old: 'new', new: 'paste' }[advSort]; return advRedraw(view, '[data-trial-adv-sort]'); }
     if (event.target.closest('[data-trial-keys]')) return showKeys(view);
     if (event.target.closest('[data-trial-select-mode]')) return toggleSweep(view);
     const act = event.target.closest('[data-trial-act]')?.dataset.trialAct;
@@ -1927,6 +2002,8 @@ export function mountTrial(container, ctx, flow = '') {
     }
   });
   on(container, 'change', event => {
+    if (event.target.id === 'trial-adv-sort') { advSort = event.target.value; return advRedraw(view, '#trial-adv-sort'); }
+    if (event.target.id === 'trial-adv-day') { advDay = event.target.value; return advRedraw(view, '#trial-adv-day'); }
     if (event.target.matches('[data-trial-nolock]')) return toggleNoLock(view, event.target.checked);
     if (event.target.matches('[data-trial-mark-dim]')) return toggleDim(view, event.target.checked);
     if (event.target.matches('[data-trial-move]')) { const to = event.target.value; event.target.value = ''; if (to) bulk(view, 'move', { dataset: { to } }); return; }
