@@ -15,7 +15,7 @@ export const TRIAL_LEGACY = 'fam-trial-v1';
 export const TRIAL_DOC_MAX = 4 * 1024 * 1024;
 export const TRIAL_MAX_EXTRAS = 6, TRIAL_NOTE_MAX = 500, TRIAL_ARCHIVE_MAX = 5000;
 export const trialFlowDoc = key => 'flow:' + key;
-const DOC_NAME = /^(flows|archive|log|log-old|flow:[a-z][a-z0-9]{1,23})$/, CUSTOM_KEY = /^c[a-z0-9]{6,20}$/, BUILT_IN = ['mine', 'others', 'kept'];
+const DOC_NAME = /^(flows|archive|log|log-old|reports|flow:[a-z][a-z0-9]{1,23})$/, CUSTOM_KEY = /^c[a-z0-9]{6,20}$/, BUILT_IN = ['mine', 'others', 'kept'];
 const LOCKED_TEXT = 'Nháp trial đã khóa. Nhập mật khẩu Kho để mở.';
 const PULL_EVERY = 15000, RETRY_AFTER = 8000, BATCH_BYTES = 6 * 1024 * 1024, BATCH_DOCS = 30;
 
@@ -130,11 +130,18 @@ export function trialMergeLog(base, local, remote) {
   }
   return [...out.values()].sort((a, b) => a.id - b.id);
 }
+// Lịch sử báo cáo (0.78.0): the reports downloaded in Tìm kiếm nâng cao, {entries: [{id, at, name, text}]}, merged like the Log.
+export const TRIAL_REPORTS = 'reports', TRIAL_REPORTS_MAX = 100, TRIAL_REPORTS_CHARS = 1e6;
+export function trialReportAdd(entries, entry) {
+  const list = [...(Array.isArray(entries) ? entries : []), entry].slice(-TRIAL_REPORTS_MAX);
+  let size = JSON.stringify(list).length; while (list.length > 1 && size > TRIAL_REPORTS_CHARS) size -= JSON.stringify(list.shift()).length + 1;
+  return list;
+}
 // One document: null when it is gone. A flow removed on one side stays removed (its accounts went to Mail trial lưu trữ).
 export function trialMergeDoc(name, base, local, remote) {
   if (base && (!local || !remote)) return null;
   if (!local || !remote) return local || remote || null;
-  if (name === TRIAL_LOG || name === TRIAL_LOG_OLD) return { ...remote, ...local, entries: trialMergeLog(base?.entries, local.entries, remote.entries) };
+  if (name === TRIAL_LOG || name === TRIAL_LOG_OLD || name === TRIAL_REPORTS) return { ...remote, ...local, entries: trialMergeLog(base?.entries, local.entries, remote.entries) };
   if (name === 'flows') return { ...remote, ...local, flows: trialMergeNames(base?.flows, local.flows, remote.flows) };
   return { ...remote, ...local, rows: name === 'archive' ? trialMergeList(base?.rows, local.rows, remote.rows, 'aid', ARCHIVE_FIELDS) : trialMergeList(base?.rows, local.rows, remote.rows) };
 }

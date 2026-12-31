@@ -1,3 +1,7 @@
+# 0.78.0 — Báo cáo gọn hơn, Lịch sử báo cáo
+
+Dùng **Cập nhật một chạm**. Không đổi cấu trúc dữ liệu. Đổi `public_html/trial.js`, `trial-store.js`, `style.css`, `family-private/vault.php`. Sau khi cập nhật, tải lại trang.
+
 # 0.77.0 — Tìm kiếm nâng cao: toàn màn hình, sắp xếp theo ngày trial, tải báo cáo
 
 Dùng **Cập nhật một chạm**. Không đổi cấu trúc dữ liệu. Chỉ đổi `public_html/trial.js`, `style.css`. Sau khi cập nhật, tải lại trang.

@@ -1,3 +1,13 @@
+**Tìm kiếm nâng cao: báo cáo gọn hơn, Lịch sử báo cáo.**
+
+- Báo cáo bỏ số thứ tự trước mỗi mail; «Xong» đổi thành **Tổng số … mail** (số mail ✓). Nếu có mail lỗi, chưa làm hoặc không thấy thì ghi riêng ở dòng «Ngoài ra».
+- **🕘 Lịch sử báo cáo** (cạnh nút Tìm kiếm): mỗi lần Tải báo cáo, file được lưu lại đúng như lúc tải. Xem nội dung, tải lại, copy, xóa từng báo cáo hoặc xóa tất cả (bấm hai lần để xóa). Giữ tối đa 100 bản gần nhất.
+- Lịch sử được mã hóa trong Kho cùng Nháp trial: máy tính và điện thoại thấy giống nhau, có trong file sao lưu. Báo cáo tải trước bản này không có trong lịch sử.
+
+Dùng Cập nhật một chạm. Không đổi cấu trúc dữ liệu.
+
+---
+
 **Tìm kiếm nâng cao: xem toàn màn hình, sắp xếp theo ngày trial, tải báo cáo gửi đối tác.**
 
 - Nút **Toàn màn hình** ở góc phải trên bảng kết quả: chỉ còn kết quả tìm kiếm trên màn hình. Bấm lại hoặc bấm Esc để thoát.

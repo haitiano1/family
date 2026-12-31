@@ -5,7 +5,7 @@
 // lives in the Kho, encrypted with the Kho key (trial-store.js): the computer and the phone see the same data once
 // the Kho is open (same password as Kho tài khoản), and backups carry it encrypted. Before, it stayed in one browser.
 import { trialDoc, trialWrite, trialFlowDoc, trialRows, trialArchiveRows, trialStatus, trialMessage, trialOnChange, trialCheck, trialUnlock, trialLock,
-  trialTouch, trialExpires, trialKeep, trialLogDiff, TRIAL_LOG, TRIAL_LOG_OLD, TRIAL_LOG_RECENT, TRIAL_LOG_MAX, TRIAL_LOG_CHARS, trialKhoOpen, trialKhoConfigured, trialPending, trialLegacy, trialLegacyCount, trialToKho, TRIAL_MAX_EXTRAS, TRIAL_NOTE_MAX, TRIAL_ARCHIVE_MAX, TRIAL_DOC_MAX } from './trial-store.js';
+  trialTouch, trialExpires, trialKeep, trialLogDiff, TRIAL_LOG, TRIAL_LOG_OLD, TRIAL_LOG_RECENT, TRIAL_LOG_MAX, TRIAL_LOG_CHARS, TRIAL_REPORTS, TRIAL_REPORTS_MAX, trialReportAdd, trialKhoOpen, trialKhoConfigured, trialPending, trialLegacy, trialLegacyCount, trialToKho, TRIAL_MAX_EXTRAS, TRIAL_NOTE_MAX, TRIAL_ARCHIVE_MAX, TRIAL_DOC_MAX } from './trial-store.js';
 export const TRIAL_FLOWS = { mine: { name: 'Bên tôi', hint: 'Tài khoản trial tôi tự làm cho mình.' }, others: { name: 'Làm cho người khác', hint: 'Tài khoản người khác gửi nhờ làm.' } , kept: { name: 'Lưu trữ', hint: 'Mail chủ cũ sau Đổi Family ở Family cần xử lý, đủ thông tin để dùng lại; mỗi mail giữ 45 ngày rồi tự mất (bấm ∞ để giữ mãi, Khôi phục để đưa lên đầu).' } };
 // Lưu trữ (0.51.0): a built-in flow the server fills itself: Đổi Family keeps the old owner's Gmail, password, 2FA,
 // mail khôi phục and Note there (vault.js keepOldOwner). Each row counts down 45 days from kept_at (HẾT HẠN), then
@@ -1133,7 +1133,7 @@ export function trialAdvView(hits, sort = 'paste', day = '') {
   if (sort === 'paste') return list;
   return list.sort((a, b) => { const x = hitDay(a), y = hitDay(b); return !x || !y ? !x - !y : (sort === 'old' ? 1 : -1) * x.localeCompare(y); });
 }
-// The report for a partner: totals, ✓ per day, then the mails by result. Only the Gmail, result and day go in it: never
+// The report for a partner: the total (the ✓ mails; the others are named beside it), ✓ per day, then the mails by result. Only the Gmail, result and day go in it: never
 // a password, 2FA key, recovery mail, note or flow name. A mail in several places counts once, by its latest ✓ / ✗.
 export function trialReport(hits, sort = 'paste', day = '', now = Date.now()) {
   const latest = new Map();
@@ -1143,11 +1143,13 @@ export function trialReport(hits, sort = 'paste', day = '', now = Date.now()) {
   }
   const list = trialAdvView([...latest.values()], sort, day), vn = key => key.split('-').reverse().join('/');
   const of = status => list.filter(h => !h.missing && h.row.status === status), done = of('done');
-  const groups = [['Xong', done], ['Lỗi', of('error')], ['Chưa làm', of('')], ['Không thấy', list.filter(h => h.missing)]].filter(([name, rows]) => name === 'Xong' || rows.length);
+  const others = [['Lỗi', of('error')], ['Chưa làm', of('')], ['Không thấy', list.filter(h => h.missing)]].filter(([, rows]) => rows.length);
   const days = new Map(); for (const h of done) { const d = hitDay(h); if (d) days.set(d, (days.get(d) || 0) + 1); }
-  const lines = ['BÁO CÁO KẾT QUẢ TRIAL', `Ngày lập: ${vn(trialDay(now))}`, ...(day ? [`Chỉ gồm: ${day === ADV_NO_DAY ? 'mail không có ngày trial' : `ngày trial ${vn(day)}`}`] : []), '', `Tổng: ${list.length} mail`, ...groups.map(([name, rows]) => `- ${name}: ${rows.length}`)];
-  if (days.size) lines.push('', 'SỐ MAIL XONG THEO NGÀY TRIAL', ...[...days].sort(([a], [b]) => a.localeCompare(b)).map(([d, n]) => `- ${vn(d)}: ${n}`));
-  for (const [name, rows] of groups) if (rows.length) lines.push('', `${name.toUpperCase()} (${rows.length})`, ...rows.map((h, i) => `${i + 1}. ${h.missing || h.row.email}${hitDay(h) ? ` - ${vn(hitDay(h))}` : ''}`));
+  const lines = ['BÁO CÁO KẾT QUẢ TRIAL', `Ngày lập: ${vn(trialDay(now))}`, ...(day ? [`Chỉ gồm: ${day === ADV_NO_DAY ? 'mail không có ngày trial' : `ngày trial ${vn(day)}`}`] : []), '', `Tổng số ${done.length} mail`];
+  if (others.length) lines.push(`Ngoài ra: ${others.map(([name, rows]) => `${rows.length} ${name.toLowerCase()}`).join(', ')}`);
+  if (days.size) lines.push('', 'SỐ MAIL THEO NGÀY TRIAL', ...[...days].sort(([a], [b]) => a.localeCompare(b)).map(([d, n]) => `- ${vn(d)}: ${n}`));
+  for (const [title, rows] of [[`TỔNG SỐ ${done.length} MAIL`, done], ...others.map(([name, rows]) => [`${name.toUpperCase()} (${rows.length})`, rows])])
+    if (rows.length) lines.push('', title, ...rows.map(h => `${h.missing || h.row.email}${hitDay(h) ? ` - ${vn(hitDay(h))}` : ''}`));
   return lines;
 }
 function advHits(view, text) {
@@ -1177,9 +1179,37 @@ function advRedraw(view, focus) {
   out.innerHTML = advResults(view, advText); out.querySelector(focus)?.focus({ preventScroll: true });
 }
 function advReport(view) {
-  const lines = trialReport(advHits(view, advText), advSort, advDay);
-  saveText(lines, `bao-cao-trial-${advDay && advDay !== ADV_NO_DAY ? `ngay-${advDay}` : trialDay(Date.now())}.txt`);
-  view.ctx.toast('Đã tải báo cáo. File chỉ có Gmail, kết quả và ngày trial.', 5000);
+  const lines = trialReport(advHits(view, advText), advSort, advDay), at = new Date().toISOString();
+  const name = `bao-cao-trial-${advDay && advDay !== ADV_NO_DAY ? `ngay-${advDay}` : trialDay(at)}.txt`;
+  saveText(lines, name);
+  const kept = trialWrite(TRIAL_REPORTS, { entries: trialReportAdd(reportEntries(), { id: Date.now() * 1000 + Math.floor(Math.random() * 1000), at, name, text: lines.join('\n') }) });
+  view.ctx.toast(kept ? 'Đã tải báo cáo và lưu vào Lịch sử báo cáo.' : 'Đã tải báo cáo, nhưng chưa lưu được vào Lịch sử báo cáo (Nháp trial đang khóa).', kept ? 5000 : 8000);
+}
+// Lịch sử báo cáo (0.78.0): every report downloaded, kept as it was in the Kho (all devices see it), until deleted.
+const reportEntries = () => trialDoc(TRIAL_REPORTS)?.entries || [];
+function reportHtml(entry) {
+  const text = String(entry.text || ''), total = text.split('\n').filter(l => /^(Tổng số |Ngoài ra: |Chỉ gồm: )/.test(l)).join(' · ');
+  const when = new Date(entry.at).toLocaleString('vi-VN', { timeZone: ZONE, hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit', year: 'numeric' });
+  return `<li class="trial-log-entry"><div class="trial-log-head"><strong>${escape(when)}</strong><span class="subtext">${escape(total)}</span></div>`
+    + `<details class="trial-report-view"><summary>Xem nội dung</summary><pre>${escape(text)}</pre></details>`
+    + `<div class="row-actions"><button type="button" class="secondary tiny" data-report-save="${Number(entry.id)}">⬇ Tải lại</button><button type="button" class="secondary tiny" data-action="copy-info" data-copy="${escape(JSON.stringify(text))}" data-copy-label="báo cáo">Copy</button><button type="button" class="danger tiny" data-report-drop="${Number(entry.id)}">Xóa</button></div></li>`;
+}
+function showReports(view) {
+  const html = () => { const list = [...reportEntries()].sort((a, b) => b.id - a.id); return list.length
+    ? `<div class="trial-report-top"><p class="subtext">${list.length} báo cáo, mới nhất trước (giữ tối đa ${TRIAL_REPORTS_MAX} bản gần nhất). Nội dung giữ nguyên như lúc tải.</p><button type="button" class="danger tiny" data-report-drop="all">Xóa tất cả</button></div><ol class="trial-log">${list.map(reportHtml).join('')}</ol>`
+    : '<p>Chưa có báo cáo nào. Mỗi lần bấm Tải báo cáo, file được lưu vào đây.</p>'; };
+  view.ctx.modal('Lịch sử báo cáo', `<div class="trial-log-box">${html()}</div>`, () => {}, 'Đóng');
+  const box = document.querySelector('#modal-fields .trial-log-box');
+  box?.addEventListener('click', event => {
+    const again = event.target.closest('[data-report-save]'), drop = event.target.closest('[data-report-drop]');
+    if (again) { const entry = reportEntries().find(e => e.id === Number(again.dataset.reportSave)); if (entry) saveText(entry.text.split('\n'), entry.name); return; }
+    if (!drop) return;
+    // Tap twice: a report deleted is gone for good.
+    if (!drop.dataset.sure) { drop.dataset.sure = '1'; const text = drop.textContent; drop.textContent = 'Bấm lần nữa để xóa'; setTimeout(() => { if (drop.isConnected) { delete drop.dataset.sure; drop.textContent = text; } }, 4000); return; }
+    const id = drop.dataset.reportDrop, entries = id === 'all' ? [] : reportEntries().filter(e => e.id !== Number(id));
+    if (!trialWrite(TRIAL_REPORTS, { entries })) { view.ctx.toast(LOCKED_SAVE, 10000); return; }
+    const top = box.scrollTop; box.innerHTML = html(); box.scrollTop = top;
+  });
 }
 function setAdvFull(on) {
   if (advFull === on) return;
@@ -1200,7 +1230,7 @@ let advText = '', advShown = false;
 function advBoxHtml(view) {
   return `<details class="card trial-adv-box"${view.advOpen ? ' open' : ''}><summary><span class="trial-input-title">🔍 Tìm kiếm nâng cao</span><span class="subtext">Bấm để mở: dán nhiều Gmail, tìm cùng lúc trong mọi luồng, thống kê và Mail trial lưu trữ.</span></summary>`
     + `<div class="trial-adv"><textarea id="trial-adv-input" rows="4" spellcheck="false" autocomplete="off" aria-label="Danh sách Gmail cần tìm" placeholder="Mỗi dòng một Gmail (dán nguyên dòng tài khoản cũng được), tối đa ${ADV_MAX}:&#10;abc@gmail.com&#10;xyz@gmail.com">${escape(advText)}</textarea>`
-    + `<div class="trial-adv-actions"><button type="button" class="primary" data-trial-adv-go>🔍 Tìm kiếm</button><button type="button" class="secondary tiny" data-trial-adv-clear>Xóa</button><span class="trial-adv-count" aria-live="polite">${advCount(advText)}</span><span class="subtext">Ctrl + Enter để tìm</span></div>`
+    + `<div class="trial-adv-actions"><button type="button" class="primary" data-trial-adv-go>🔍 Tìm kiếm</button><button type="button" class="secondary tiny" data-trial-adv-clear>Xóa</button><button type="button" class="secondary tiny" data-trial-reports title="Các báo cáo đã tải: xem, tải lại, copy, xóa">🕘 Lịch sử báo cáo</button><span class="trial-adv-count" aria-live="polite">${advCount(advText)}</span><span class="subtext">Ctrl + Enter để tìm</span></div>`
     + `<div class="trial-adv-out" aria-live="polite">${advShown ? advResults(view, advText) : ''}</div></div></details>`;
 }
 // Counts while typing or pasting: one non-empty line is one mail (0.74.1).
@@ -1973,6 +2003,7 @@ export function mountTrial(container, ctx, flow = '') {
     if (event.target.closest('[data-trial-adv-go]')) return advGo(view);
     if (event.target.closest('[data-trial-adv-clear]')) return advClear(view);
     if (event.target.closest('[data-trial-adv-full]')) return setAdvFull(!advFull);
+    if (event.target.closest('[data-trial-reports]')) return showReports(view);
     if (event.target.closest('[data-trial-adv-report]')) return advReport(view);
     if (event.target.closest('[data-trial-adv-sort]')) { advSort = { paste: 'old', old: 'new', new: 'paste' }[advSort]; return advRedraw(view, '[data-trial-adv-sort]'); }
     if (event.target.closest('[data-trial-keys]')) return showKeys(view);

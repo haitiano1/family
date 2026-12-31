@@ -31,6 +31,8 @@ check(!one($db,"SELECT id FROM vault_trial WHERE name='archive'"),'nothing writt
 $next=vaultTrialSave($db,$key,['docs'=>['flow:mine'=>['version'=>1,'text'=>'{"rows":[]}'],'archive'=>['version'=>0,'text'=>'{"rows":[]}']]]);
 check($next['ok']===true&&json_encode($next['versions'])==='{"flow:mine":2,"archive":1}','update and create together');
 check(vaultTrialSave($db,$key,['docs'=>['flow:mine'=>['version'=>2,'text'=>null]]])['ok']===true&&!one($db,"SELECT id FROM vault_trial WHERE name='flow:mine'"),'null removes a document');
+// Lịch sử báo cáo (0.78.0): a document of its own.
+foreach([[0,'{"entries":[]}'],[1,null]] as [$version,$text2])check(vaultTrialSave($db,$key,['docs'=>['reports'=>['version'=>$version,'text'=>$text2]]])['ok']===true,'reports document');
 check(json_encode(vaultTrialSync($db,$key,['versions'=>['flow:mine'=>2]])['deleted'])==='["flow:mine"]','removed document is reported');
 
 foreach([['bad'=>['version'=>0,'text'=>'{}']],['flow:Mine'=>['version'=>0,'text'=>'{}']],['flow:mine'=>['version'=>0,'text'=>'[1]']],['flow:mine'=>['version'=>0,'text'=>'{"a":']],['flow:mine'=>['version'=>-1,'text'=>'{}']],['flow:mine'=>['version'=>'0','text'=>'{}']],['flow:mine'=>['version'=>0]],['flow:mine'=>['version'=>0,'text'=>5]],[]] as $docs)
