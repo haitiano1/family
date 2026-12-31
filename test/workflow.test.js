@@ -844,7 +844,7 @@ test('Node Nháp trial sealed with the Kho key (before 0.53.0) moves to its own 
  await v('vault/lock','POST',{});assert.equal((await v('vault/status')).trial_open,true);
  const after=await v('vault/trial/sync','POST',{versions:{}});assert.equal(after.docs['flow:mine'].text,mine);assert.equal(after.docs['flow:mine'].version,1);
  // Log (0.53.0): two documents of its own.
- assert.deepEqual((await v('vault/trial/save','POST',{docs:{log:{version:0,text:'{"entries":[]}'},'log-old':{version:0,text:'{"entries":[]}'}}})).versions,{log:1,'log-old':1});await v('vault/trial/save','POST',{docs:{'log-new':{version:0,text:'{}'}}},400);
+ assert.deepEqual((await v('vault/trial/save','POST',{docs:{log:{version:0,text:'{"entries":[]}'},'log-old':{version:0,text:'{"entries":[]}'}}})).versions,{log:1,'log-old':1});assert.deepEqual((await v('vault/trial/save','POST',{docs:{reports:{version:0,text:'{"entries":[]}'}}})).versions,{reports:1});await v('vault/trial/save','POST',{docs:{'log-new':{version:0,text:'{}'}}},400);
  }finally{await f.close();}
 });
 

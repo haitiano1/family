@@ -96,7 +96,7 @@ function vaultInsert(PDO $db,array $item,string $key): int {$now=stamp();$family
 // Nháp trial in the Kho (0.38.0), as vault-trial.js of the Node build: "flows", "archive" and "flow:<key>" JSON documents
 // encrypted with the Kho key and shared by every device that opens the Kho. A save names the version it started from;
 // nothing is written when another device saved in between (the browser merges both and saves again). No journal entry.
-const VAULT_TRIAL_DOC='~^(flows|archive|log|log-old|famarchive|flow:[a-z][a-z0-9]{1,23})$~D';
+const VAULT_TRIAL_DOC='~^(flows|archive|log|log-old|reports|famarchive|flow:[a-z][a-z0-9]{1,23})$~D';
 const VAULT_TRIAL_MAX=4194304;const VAULT_TRIAL_DOCS=60;const VAULT_TRIAL_BATCH=30;
 function vaultTrialInvalid(): never {fail('Dữ liệu Nháp trial không hợp lệ. Tải lại trang rồi thử lại.');}
 function vaultTrialSeal(string $text,string $key,string $name): string {return json_encode(vaultSeal($text,$key,'family-vault-trial-v1:'.$name),JSON_THROW_ON_ERROR);}

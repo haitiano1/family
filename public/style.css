@@ -2165,3 +2165,11 @@ html.trial-adv-full-on .trial-adv-out > .trial-adv-wrap { flex: 1 1 auto; min-he
   html.trial-adv-full-on .trial-adv-out .row-actions { flex-wrap: nowrap; }
   html.trial-adv-full-on .trial-adv-tools .row-actions { position: sticky; right: 0; padding-left: 8px; background: var(--canvas); }
 }
+
+/* 0.78.0 Lịch sử báo cáo (Tìm kiếm nâng cao) */
+.trial-report-top { display: flex; align-items: center; justify-content: space-between; gap: 8px 12px; flex-wrap: wrap; }
+.trial-report-top p { flex: 1 1 240px; margin: 0; }
+.trial-report-view { margin: 8px 0; }
+.trial-report-view > summary { cursor: pointer; color: var(--blue); font-size: 13px; font-weight: 600; }
+.trial-report-view pre { max-height: 300px; margin: 8px 0 0; padding: 10px 12px; overflow: auto; border-radius: 10px; background: #f3f6fa; font-size: 12.5px; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }
+.trial-log-entry > .row-actions { display: flex; gap: 6px; flex-wrap: wrap; }

@@ -235,11 +235,11 @@ test('Tìm kiếm nâng cao: order and filter by trial day; the partner report n
   assert.equal(mails(trialAdvView(hits, 'paste', '2026-12-22')), 'b lai');
   assert.equal(mails(trialAdvView(hits, 'paste', 'none')), 'mat loi moi lai');
   const report = trialReport(hits, 'old', '', Date.parse('2026-12-31T03:00:00Z'));
-  assert.deepEqual(report, ['BÁO CÁO KẾT QUẢ TRIAL', 'Ngày lập: 31/12/2026', '', 'Tổng: 7 mail', '- Xong: 4', '- Lỗi: 1', '- Chưa làm: 1', '- Không thấy: 1', '',
-    'SỐ MAIL XONG THEO NGÀY TRIAL', '- 21/12/2026: 1', '- 22/12/2026: 2', '- 02/01/2027: 1', '',
-    'XONG (4)', '1. a@gmail.com - 21/12/2026', '2. b@gmail.com - 22/12/2026', '3. lai@gmail.com - 22/12/2026', '4. c@gmail.com - 02/01/2027', '',
-    'LỖI (1)', '1. loi@gmail.com', '', 'CHƯA LÀM (1)', '1. moi@gmail.com', '', 'KHÔNG THẤY (1)', '1. mat@gmail.com']);
+  assert.deepEqual(report, ['BÁO CÁO KẾT QUẢ TRIAL', 'Ngày lập: 31/12/2026', '', 'Tổng số 4 mail', 'Ngoài ra: 1 lỗi, 1 chưa làm, 1 không thấy', '',
+    'SỐ MAIL THEO NGÀY TRIAL', '- 21/12/2026: 1', '- 22/12/2026: 2', '- 02/01/2027: 1', '',
+    'TỔNG SỐ 4 MAIL', 'a@gmail.com - 21/12/2026', 'b@gmail.com - 22/12/2026', 'lai@gmail.com - 22/12/2026', 'c@gmail.com - 02/01/2027', '',
+    'LỖI (1)', 'loi@gmail.com', '', 'CHƯA LÀM (1)', 'moi@gmail.com', '', 'KHÔNG THẤY (1)', 'mat@gmail.com']);
   assert.doesNotMatch(report.join('\n'), /MATKHAU|secret|KHOA2FA|THEM|GHICHU|TENLUONG/);
   const oneDay = trialReport(hits, 'paste', '2026-12-22');
-  assert.ok(oneDay.includes('Chỉ gồm: ngày trial 22/12/2026') && oneDay.includes('Tổng: 2 mail'));
+  assert.ok(oneDay.includes('Chỉ gồm: ngày trial 22/12/2026') && oneDay.includes('Tổng số 2 mail') && !oneDay.some(l => l.startsWith('Ngoài ra')));
 });

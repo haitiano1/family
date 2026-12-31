@@ -115,3 +115,12 @@ test('Log (0.53.0): a sheet change gives added, removed (whole) and changed fiel
   assert.deepEqual(trialMergeLog([e(1), e(2)], [e(2), e(3)], [e(1), e(2), e(4)]).map(x => x.id), [2, 3, 4]);
   assert.deepEqual(trialMergeDoc('log', { entries: [e(1)] }, { entries: [e(1), e(5)] }, { entries: [e(1), e(6)] }).entries.map(x => x.id), [1, 5, 6]);
 });
+
+test('Lịch sử báo cáo: newest kept within the limits; two devices keep both new reports, a deleted one stays deleted', async () => {
+  const { trialReportAdd, trialMergeDoc, TRIAL_REPORTS_MAX, TRIAL_REPORTS_CHARS } = await import('../public/trial-store.js');
+  const e = (id, text = 'x') => ({ id, at: '', name: 'a.txt', text });
+  let list; for (let i = 1; i <= TRIAL_REPORTS_MAX + 2; i++) list = trialReportAdd(list, e(i));
+  assert.deepEqual([list.length, list[0].id, list.at(-1).id], [TRIAL_REPORTS_MAX, 3, TRIAL_REPORTS_MAX + 2]);
+  assert.deepEqual(trialReportAdd([e(1, 'y'.repeat(TRIAL_REPORTS_CHARS))], e(2)).map(x => x.id), [2]);
+  assert.deepEqual(trialMergeDoc('reports', { entries: [e(1), e(2)] }, { entries: [e(2), e(3)] }, { entries: [e(1), e(2), e(4)] }).entries.map(x => x.id), [2, 3, 4]);
+});
