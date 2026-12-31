@@ -133,10 +133,10 @@ test('Hold, Bỏ hold, Gia hạn and Đổi Family on the Node server', async ()
     let state = await a('state');
     const hold = state.family_followups.find(r => r.family_id === fam.id && r.action === 'hold');
     assert.equal(hold.until_on, holdUntil(familyDue(trial)));
-    // Due today: back in 3 days.
-    const dueToday = [-28, -29, -30, -31].map(day).find(d => familyDue(d) === today());
+    // Due today: back in 3 days. On the 31st after a 30-day month no ngày trial is due that day: the latest one before it.
+    const dueToday = [-28, -29, -30, -31].map(day).find(d => familyDue(d) <= today());
     const todays = await a('families', 'POST', { name: 'Family 07', manager_email: 'owner07@example.com', trial_date: dueToday }, 201);
-    assert.equal((await a('family-followups', 'POST', { family_id: todays.id, expected_trial_date: dueToday }, 201)).until_on, day(3));
+    assert.equal((await a('family-followups', 'POST', { family_id: todays.id, expected_trial_date: dueToday }, 201)).until_on, holdUntil(familyDue(dueToday)));
     await a('family-followups/' + (await a('state')).family_followups.find(r => r.family_id === todays.id).id, 'DELETE');
     await a('family-followups/' + hold.id, 'DELETE');
     await a('family-followups/' + hold.id, 'DELETE', undefined, 404);
