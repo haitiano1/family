@@ -1,3 +1,14 @@
+**Tìm kiếm nâng cao: xem toàn màn hình, sắp xếp theo ngày trial, tải báo cáo gửi đối tác.**
+
+- Nút **Toàn màn hình** ở góc phải trên bảng kết quả: chỉ còn kết quả tìm kiếm trên màn hình. Bấm lại hoặc bấm Esc để thoát.
+- **Sắp xếp**: thứ tự đã dán, ngày trial cũ → mới, mới → cũ (bấm vào tiêu đề cột TRIAL cũng được). Mail không có ngày trial luôn nằm cuối.
+- **Ngày trial**: chỉ xem một ngày (kèm số lượng từng ngày), hoặc các mail không có ngày trial. Các nút Copy và báo cáo theo đúng thứ tự và ngày đang chọn.
+- **⬇ Tải báo cáo**: file .txt gồm tổng số, số Xong / Lỗi / Chưa làm / Không thấy, số mail xong theo từng ngày trial và danh sách Gmail theo kết quả. **Không có mật khẩu, khóa 2FA, mail khôi phục, ghi chú hay tên luồng.** Mail có ở nhiều nơi chỉ tính một lần, theo lần ✓ / ✗ gần nhất.
+
+Dùng Cập nhật một chạm. Không đổi cấu trúc dữ liệu.
+
+---
+
 **Sao lưu tự động qua Telegram · Dọn thống kê cũ ở Nháp trial · Đồng bộ nhẹ hơn.**
 
 Sao lưu tự động qua Telegram:

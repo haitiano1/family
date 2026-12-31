@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { randomBytes } from 'node:crypto';
-import { trialKeyIssue, trialKeyTypo, parseTrialText, trialImportPlan, secretKey, totpCode, trialDays, trialGroupText, trialDay, trialMoveRows, trialFlowsFrom, trialSlug, trialKhoItem, trialSwitchRows, trialSwitchLabel, TRIAL_CUSTOM_MAX, TRIAL_SWITCH_DAYS, TRIAL_SWITCH_FLOW, TRIAL_KEPT_FLOW, TRIAL_KEEP_DAYS, trialKeptLeft, trialKeptRows, TRIAL_FLOWS } from '../public/trial.js';
+import { trialAdvView, trialReport, trialKeyIssue, trialKeyTypo, parseTrialText, trialImportPlan, secretKey, totpCode, trialDays, trialGroupText, trialDay, trialMoveRows, trialFlowsFrom, trialSlug, trialKhoItem, trialSwitchRows, trialSwitchLabel, TRIAL_CUSTOM_MAX, TRIAL_SWITCH_DAYS, TRIAL_SWITCH_FLOW, TRIAL_KEPT_FLOW, TRIAL_KEEP_DAYS, trialKeptLeft, trialKeptRows, TRIAL_FLOWS } from '../public/trial.js';
 import { trialRows } from '../public/trial-store.js';
 import { normalizeTotp } from '../vault-crypto.js';
 import { totp } from '../vault-crypto.js';
@@ -220,4 +220,26 @@ test('Không hết hạn (0.59.0): a Lưu trữ account marked forever is never 
   const { trialRows } = await import('../public/trial-store.js');
   assert.equal(trialRows([{ id: 3, email: 'c.demo@example.com', forever: true }])[0].forever, true);
   assert.equal('forever' in trialRows([{ id: 4, email: 'd.demo@example.com', forever: 'yes' }])[0], false);
+});
+
+test('Tìm kiếm nâng cao: order and filter by trial day; the partner report never carries a login detail', () => {
+  const row = (email, status, status_at) => ({ row: { email, password: 'MATKHAU', recovery: 'kp@secret.vn', secret: 'KHOA2FA', extras: ['THEM'], note: 'GHICHU', status, status_at }, flowName: 'TENLUONG' });
+  const hits = [row('b@gmail.com', 'done', '2026-12-22T03:00:00Z'), { missing: 'mat@gmail.com' }, row('a@gmail.com', 'done', '2026-12-21T03:00:00Z'),
+    row('loi@gmail.com', 'error', '2026-12-20T03:00:00Z'), row('c@gmail.com', 'done', '2027-01-02T03:00:00Z'), row('moi@gmail.com', '', ''),
+    // The same mail in two places: ✗ first, ✓ later.
+    row('lai@gmail.com', 'error', '2026-12-19T03:00:00Z'), row('lai@gmail.com', 'done', '2026-12-21T18:00:00Z')];
+  const mails = list => list.map(h => h.missing || h.row.email).join(' ').replaceAll('@gmail.com', '');
+  assert.equal(mails(trialAdvView(hits)), 'b mat a loi c moi lai lai');
+  assert.equal(mails(trialAdvView(hits, 'old')), 'a b lai c mat loi moi lai', 'by year too; without a day last; 18:00Z is the next day in Vietnam');
+  assert.equal(mails(trialAdvView(hits, 'new')), 'c b lai a mat loi moi lai');
+  assert.equal(mails(trialAdvView(hits, 'paste', '2026-12-22')), 'b lai');
+  assert.equal(mails(trialAdvView(hits, 'paste', 'none')), 'mat loi moi lai');
+  const report = trialReport(hits, 'old', '', Date.parse('2026-12-31T03:00:00Z'));
+  assert.deepEqual(report, ['BÁO CÁO KẾT QUẢ TRIAL', 'Ngày lập: 31/12/2026', '', 'Tổng: 7 mail', '- Xong: 4', '- Lỗi: 1', '- Chưa làm: 1', '- Không thấy: 1', '',
+    'SỐ MAIL XONG THEO NGÀY TRIAL', '- 21/12/2026: 1', '- 22/12/2026: 2', '- 02/01/2027: 1', '',
+    'XONG (4)', '1. a@gmail.com - 21/12/2026', '2. b@gmail.com - 22/12/2026', '3. lai@gmail.com - 22/12/2026', '4. c@gmail.com - 02/01/2027', '',
+    'LỖI (1)', '1. loi@gmail.com', '', 'CHƯA LÀM (1)', '1. moi@gmail.com', '', 'KHÔNG THẤY (1)', '1. mat@gmail.com']);
+  assert.doesNotMatch(report.join('\n'), /MATKHAU|secret|KHOA2FA|THEM|GHICHU|TENLUONG/);
+  const oneDay = trialReport(hits, 'paste', '2026-12-22');
+  assert.ok(oneDay.includes('Chỉ gồm: ngày trial 22/12/2026') && oneDay.includes('Tổng: 2 mail'));
 });
